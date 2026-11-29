@@ -274,6 +274,7 @@ B. VII B</pre></div></div></div>
     { group: 'Utama' },
     { href: 'beranda', ic: '🏠', label: 'Beranda' },
     { href: 'data', ic: '🗂️', label: 'Kelas, Murid & Mapel' },
+    { href: 'lms', ic: '🏫', label: 'Kelas Online (LMS)', tag: 'Baru', server: true },
     { href: 'kartu', ic: '🪪', label: 'Kartu Ujian' },
     { href: 'absen', ic: '📋', label: 'Absensi Ujian' },
     { href: 'panitia', ic: '🎫', label: 'Kartu Panitia', tag: 'Baru' },
@@ -437,6 +438,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'kuis') out = parts[1] ? viewGameHost(parts[1]) : viewGames();
       else if (r === 'pantau' && S.mode === 'server') out = viewMonitor();
       else if (r === 'kartu') out = viewCards();
+      else if (r === 'lms') out = viewLms();
       else if (r === 'absen') out = viewAbsen();
       else if (r === 'panitia') out = viewPanitia();
       else if (r === 'perpustakaan') out = viewLibrary(parts[1]);
@@ -2306,7 +2308,7 @@ B. VII B</pre></div></div></div>
         <label class="field"><span>Password${mode !== 'login' ? ' (min. 6 karakter)' : ''}</span><input id="au-pw" type="password" required autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></label>
         <button class="btn lg" style="width:100%" type="submit">${mode === 'setup' ? 'Buat Akun & Mulai' : mode === 'register' ? 'Daftar & Mulai Coba Gratis' : 'Masuk'}</button>
       </form>
-      ${mode === 'login' && S.mode === 'server' ? '<div style="margin-top:12px;text-align:center"><a href="#lupa" id="forgot-link" class="small" style="font-weight:700">🔑 Lupa password?</a></div>' : ''}
+      ${mode === 'login' && S.mode === 'server' ? '<div style="margin-top:12px;text-align:center"><a href="#lupa" id="forgot-link" class="small" style="font-weight:700">🔑 Lupa password?</a></div><div class="note" style="margin-top:12px;text-align:center">🎒 Kamu siswa? <a href="belajar.html" style="font-weight:800">Masuk Kelas Online di sini</a> · <a href="gabung.html">Gabung ujian/kuis</a></div>' : ''}
       <div class="small muted" style="margin-top:14px;text-align:center">${S.saas ? '<a href="index.html">← Halaman utama</a> · ' : ''}Murid? <a href="ujian.html">Masuk ke halaman ujian →</a></div>
       <div class="small muted" style="margin-top:8px;text-align:center;opacity:.6">versi ${esc(S.version || '?')}</div>
     </div></div>`;
@@ -3673,6 +3675,172 @@ B. VII B</pre></div></div></div>
         'pn-jpga4': () => { const l = needList(); if (!l) return; busy('Membuat lembar A4', async () => { const d = dims(), svgs = await exportSvgs(l), lay = PC.layoutA4(l.length, d.w, d.h); for (let p = 0; p < lay.pages.length; p++) { const c = await PC.sheetCanvas(svgs, d.w, d.h, lay.pages[p], 8, P.cut); PC.saveBlob(await PC.canvasBlob(c), `Kartu Panitia - lembar ${p + 1}.jpg`); await new Promise(r => setTimeout(r, 350)); } toast(lay.pages.length + ' lembar JPG diunduh.'); }); },
         'pn-pdf': () => { const l = needList(); if (!l) return; busy('Membuat PDF', async () => { const d = dims(), svgs = await exportSvgs(l), lay = PC.layoutA4(l.length, d.w, d.h), pages = []; for (const pg of lay.pages) pages.push({ canvas: await PC.sheetCanvas(svgs, d.w, d.h, pg, 8, P.cut), wmm: 210, hmm: 297 }); PC.saveBlob(PC.pdfFromCanvases(pages), 'Kartu Panitia Ujian (A4).pdf'); toast('PDF siap: ' + pages.length + ' halaman A4.'); }); },
         'pn-pdf1': () => { const l = needList(); if (!l) return; busy('Membuat PDF', async () => { const d = dims(), svgs = await exportSvgs(l), pages = []; for (const sv of svgs) pages.push({ canvas: await PC.cardCanvas(sv, d.w, d.h, 12), wmm: d.w, hmm: d.h }); PC.saveBlob(PC.pdfFromCanvases(pages), 'Kartu Panitia Ujian (per kartu).pdf'); toast('PDF siap: ' + pages.length + ' kartu.'); }); }
+      }
+    };
+  }
+
+  /* ================= Kelas Online (LMS) — sisi guru ================= */
+  const LMS_SUBJ_IC = ['📘', '📗', '📙', '📕', '📒', '📓', '🧪', '🌏', '🧮', '🎨', '⚽', '🎵', '💻', '🕌'];
+  const lmsSubjIc = id => { const i = st().subjects.findIndex(x => x.id === id); return i < 0 ? '📚' : LMS_SUBJ_IC[i % LMS_SUBJ_IC.length]; };
+  const lmsLink = code => location.origin + location.pathname.replace(/[^/]*$/, '') + 'belajar.html?kelas=' + encodeURIComponent(code);
+  const lmsCanEdit = it => !it.ownerId || (S.user && (S.user.role === 'admin' || +it.ownerId === +S.user.id));
+  const dtLocal = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const tglJam = iso => { if (!iso) return ''; const d = new Date(String(iso).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  function viewLms() {
+    setTitle('🏫 Kelas Online', 'Materi & tugas untuk semua mapel. Siswa masuk dengan kode kelas lalu belajar dan mengerjakan tugas dari HP');
+    renderCtx(false);
+    if (S.mode !== 'server') return { html: '<div class="card note warn">Kelas Online membutuhkan mode server (aplikasi dipasang di hosting dengan login guru).</div>' };
+    const s = st(); s.lmsItems = s.lmsItems || [];
+    if (!s.ui.lmsClass || !S.cls(s.ui.lmsClass)) s.ui.lmsClass = (s.classes[0] || {}).id || '';
+    const cls = S.cls(s.ui.lmsClass);
+    let sum = { submitted: {}, viewed: {}, activeStudents: {} };
+    const subjF = s.ui.lmsSubj || '';
+    const html = `
+      <div class="card"><div class="field" style="margin:0"><span>Kelas</span><div class="pz-nums">${s.classes.map(c => `<button class="btn ${c.id === s.ui.lmsClass ? '' : 'soft'} sm" data-act="lms-cls" data-id="${c.id}">${esc(c.name)} <small>(${c.students.length})</small></button>`).join('') || '<span class="muted">Belum ada kelas. Tambahkan di menu Kelas, Murid & Mapel.</span>'}</div></div></div>
+      ${cls ? `<div class="card lms-access" id="lms-access"></div>` : ''}
+      <div class="card"><div class="card-head"><h3>📚 Materi & Tugas ${cls ? '— ' + esc(cls.name) : ''}</h3>
+        <div class="btns"><select id="lms-subj" style="max-width:220px"><option value="">Semua mapel</option>${s.subjects.map(x => `<option value="${x.id}" ${subjF === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        <button class="btn soft" data-act="lms-new" data-k="materi">＋ Materi</button><button class="btn" data-act="lms-new" data-k="tugas">＋ Tugas</button></div></div>
+        <div id="lms-list"></div></div>`;
+    const drawAccess = () => {
+      const box = $('#lms-access'); if (!box || !cls) return;
+      const active = sum.activeStudents[cls.id] || 0;
+      if (!cls.lmsCode) { box.innerHTML = `<div class="lms-acc-empty"><div style="font-size:2.4rem">🔑</div><div><h3 style="margin:0 0 4px">Buka kelas online untuk ${esc(cls.name)}</h3><p class="small muted" style="margin:0 0 10px">Buat kode kelas, lalu bagikan ke siswa. Siswa masuk dengan kode kelas, memilih nama, dan memasukkan NIS.</p><button class="btn" data-act="lms-code">🔑 Buat Kode Kelas</button></div></div>`; return; }
+      const link = lmsLink(cls.lmsCode);
+      box.innerHTML = `<div class="lms-acc"><div><div class="small muted">Kode kelas ${esc(cls.name)}</div><div class="host-code" style="font-size:2.6rem">${esc(cls.lmsCode)}</div>
+          <div class="small" style="word-break:break-all">${esc(link)}</div>
+          <div class="btns" style="margin-top:10px"><button class="btn soft sm" data-act="lms-copy">🔗 Salin tautan</button><button class="btn ok sm" data-act="lms-wa">💬 Bagikan WhatsApp</button><button class="btn ghost sm" data-act="lms-code" data-reset="1" title="Kode lama tidak berlaku & semua siswa kelas ini keluar">♻ Ganti kode</button></div>
+          <p class="small muted" style="margin:8px 0 0">👥 ${active} siswa pernah masuk (30 hari terakhir). Siswa masuk dengan <b>kode kelas + pilih nama + NIS</b>. Siswa hanya melihat materi & tugas yang <b>diterbitkan</b>, tanpa kunci jawaban.</p></div>
+        <div class="lms-qr" id="lms-qr"></div></div>`;
+      loadQR().then(() => { const q = window.qrcode(0, 'M'); q.addData(link); q.make(); const el = $('#lms-qr'); if (el) el.innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }) + '<small>Pindai untuk masuk</small>'; }).catch(() => {});
+    };
+    const drawList = () => {
+      const box = $('#lms-list'); if (!box) return;
+      const items = s.lmsItems.filter(it => (!cls || (it.classIds || []).indexOf(cls.id) >= 0) && (!subjF || it.subjectId === subjF)).slice().sort((a, b) => (b.created || 0) - (a.created || 0));
+      const size = it => (it.classIds || []).reduce((n, id) => n + ((S.cls(id) || { students: [] }).students.length), 0);
+      box.innerHTML = items.length ? items.map(it => {
+        const sub = S.subj(it.subjectId), n = size(it), done = it.kind === 'tugas' ? (sum.submitted[it.id] || 0) : (sum.viewed[it.id] || 0), qs = it.kind === 'tugas' ? S.qset(it.qsetId) : null;
+        const late = it.due && new Date(it.due) < new Date();
+        return `<div class="lms-item ${it.published ? '' : 'draft'}"><div class="lms-ic ${it.kind}">${it.kind === 'tugas' ? '📝' : lmsSubjIc(it.subjectId)}</div>
+          <div class="lms-body"><div class="lms-t"><b>${esc(it.title || '(tanpa judul)')}</b> ${it.published ? '' : '<span class="pill">Draf</span>'} <span class="pill ${it.kind === 'tugas' ? 'pri' : 'ok'}">${it.kind === 'tugas' ? 'Tugas' : 'Materi'}</span></div>
+            <div class="small muted">${esc(sub ? sub.name : 'Tanpa mapel')} · ${esc((it.classIds || []).map(id => (S.cls(id) || {}).name).filter(Boolean).join(', '))}${it.kind === 'tugas' ? ` · ${qs ? qs.questions.length + ' soal' : '<b style="color:var(--bad)">paket soal hilang</b>'}${it.due ? ' · batas ' + esc(tglJam(it.due)) + (late ? ' (lewat)' : '') : ''}` : ''}${it.ownerName ? ' · ' + esc(it.ownerName) : ''}</div>
+            <div class="lms-prog"><div class="bar"><i style="width:${n ? Math.round(done / n * 100) : 0}%"></i></div><span class="small">${done}/${n} ${it.kind === 'tugas' ? 'mengumpulkan' : 'membuka'}</span></div></div>
+          <div class="btns lms-act"><button class="btn soft sm" data-act="lms-res" data-id="${it.id}">📊 Hasil</button>${lmsCanEdit(it) ? `<button class="btn ghost sm" data-act="lms-edit" data-id="${it.id}">✏️</button><button class="btn ghost sm" data-act="lms-pub" data-id="${it.id}" title="${it.published ? 'Sembunyikan dari siswa' : 'Terbitkan ke siswa'}">${it.published ? '🙈' : '🚀'}</button><button class="btn ghost sm" data-act="lms-del" data-id="${it.id}">🗑</button>` : ''}</div></div>`;
+      }).join('') : `<div class="empty" style="padding:26px 10px"><div style="font-size:2.6rem">🗂️</div><p>Belum ada materi atau tugas${cls ? ' untuk ' + esc(cls.name) : ''}.</p><p class="small muted">Klik <b>＋ Materi</b> untuk bahan bacaan/video, atau <b>＋ Tugas</b> untuk soal dari Bank Soal.</p></div>`;
+    };
+    const editor = (kind, it) => {
+      const isNew = !it; it = it ? JSON.parse(JSON.stringify(it)) : { id: S.uid('lm'), kind, title: '', subjectId: subjF || (s.subjects[0] || {}).id || '', classIds: cls ? [cls.id] : [], published: true, attempts: 1, showScore: true, reveal: 'submit', shuffle: true, images: [], links: [] };
+      const qsets = s.questionSets.filter(q => (q.questions || []).length);
+      const m = modal(`<h2>${isNew ? (kind === 'tugas' ? '📝 Tugas Baru' : '📘 Materi Baru') : '✏️ Ubah ' + (kind === 'tugas' ? 'Tugas' : 'Materi')}</h2>
+        <label class="field"><span>Judul</span><input id="lm-title" value="${esc(it.title)}" placeholder="${kind === 'tugas' ? 'mis. Latihan Pecahan Bab 2' : 'mis. Materi Fotosintesis'}"></label>
+        <div class="row"><label class="field"><span>Mata pelajaran</span><select id="lm-subj">${s.subjects.map(x => `<option value="${x.id}" ${it.subjectId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') || '<option value="">(belum ada mapel)</option>'}</select></label>
+          <label class="field" style="max-width:220px"><span>Status</span><select id="lm-pub"><option value="1" ${it.published ? 'selected' : ''}>🚀 Terbitkan ke siswa</option><option value="" ${it.published ? '' : 'selected'}>📝 Simpan sebagai draf</option></select></label></div>
+        <div class="field"><span>Untuk kelas</span><div class="pz-nums">${s.classes.map(c => `<label class="pz-num"><input type="checkbox" value="${c.id}" data-lmc ${(it.classIds || []).indexOf(c.id) >= 0 ? 'checked' : ''}><span style="padding:0 10px">${esc(c.name)}</span></label>`).join('')}</div></div>
+        ${kind === 'materi' ? `
+          <label class="field"><span>Isi materi <small class="muted">(baris baru = paragraf baru; tabel: <span class="kbd">| a | b |</span>; pecahan: <span class="kbd">1/2</span>)</small></span><textarea id="lm-body" style="min-height:180px">${esc(it.body || '')}</textarea></label>
+          <div class="field"><span>Gambar</span><div class="lm-imgs" id="lm-imgs"></div><button class="btn soft sm" id="lm-addimg" style="margin-top:6px">🖼 Tambah gambar</button></div>
+          <label class="field"><span>Video YouTube <small class="muted">(opsional)</small></span><input id="lm-yt" value="${esc(it.youtube || '')}" placeholder="https://youtu.be/…"></label>
+          <label class="field"><span>Tautan lain <small class="muted">(satu per baris: Judul | https://…, mis. Google Drive / PDF)</small></span><textarea id="lm-links" style="min-height:70px">${esc((it.links || []).map(l => (l.t ? l.t + ' | ' : '') + l.u).join('\n'))}</textarea></label>`
+        : `<label class="field"><span>Petunjuk untuk siswa <small class="muted">(opsional)</small></span><textarea id="lm-desc" style="min-height:70px">${esc(it.desc || '')}</textarea></label>
+          <label class="field"><span>Soal dari Bank Soal</span><select id="lm-qs">${qsets.map(q => `<option value="${q.id}" ${it.qsetId === q.id ? 'selected' : ''}>${esc(q.title)} — ${q.questions.length} soal</option>`).join('') || '<option value="">(Bank Soal masih kosong)</option>'}</select></label>
+          <div class="row"><label class="field"><span>Batas waktu <small class="muted">(opsional)</small></span><input type="datetime-local" id="lm-due" value="${dtLocal(it.due)}"></label>
+            <label class="field" style="max-width:150px"><span>Durasi (menit)</span><input type="number" min="0" id="lm-dur" value="${+it.duration || 0}" title="0 = bebas"></label>
+            <label class="field" style="max-width:170px"><span>Kesempatan</span><select id="lm-att">${[[1, '1 kali'], [2, '2 kali'], [3, '3 kali'], [0, 'Tak terbatas']].map(([v, l]) => `<option value="${v}" ${+it.attempts === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+          <div class="row"><label class="field"><span>Pembahasan (kunci) untuk siswa</span><select id="lm-rev">${[['submit', 'Setelah mengumpulkan'], ['due', 'Setelah batas waktu lewat'], ['never', 'Tidak ditampilkan']].map(([v, l]) => `<option value="${v}" ${it.reveal === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+            <div class="field" style="justify-content:flex-end"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-score" ${it.showScore !== false ? 'checked' : ''}> Tampilkan nilai ke siswa</label>
+            <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-shuf" ${it.shuffle ? 'checked' : ''}> Acak urutan soal & pilihan</label>
+            <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-lock" ${it.lockAfterDue ? 'checked' : ''}> Tutup setelah batas waktu</label></div></div>`}
+        <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="lm-ok">💾 Simpan</button></div>`, { wide: true, noFocus: true });
+      let imgs = (it.images || []).slice();
+      const drawImgs = async () => {
+        const box = $('#lm-imgs', m); if (!box) return;
+        box.innerHTML = imgs.map((r, i) => `<div class="lm-img"><span data-ph="${esc(r)}">🖼</span><button class="btn ghost sm" data-rm="${i}">✕</button></div>`).join('') || '<span class="small muted">Belum ada gambar.</span>';
+        $$('[data-rm]', box).forEach(b => b.onclick = () => { imgs.splice(+b.dataset.rm, 1); drawImgs(); });
+        await fillPhotos(box);
+      };
+      if (kind === 'materi') {
+        drawImgs();
+        $('#lm-addimg', m).onclick = async () => {
+          const files = await pickFiles('image/*'); if (!files.length) return;
+          for (const f of files) { try { const url = await resizeImage(f, 1400); const r = await S.api('photos', { body: { data: url.length > 590000 ? await resizeImage(f, 1000) : url } }); imgs.push(r.ref); } catch (e) { toast(e.message, 'bad'); } }
+          drawImgs();
+        };
+      }
+      $('#lm-ok', m).onclick = () => {
+        it.title = $('#lm-title', m).value.trim(); if (!it.title) return toast('Isi judulnya dulu.', 'bad');
+        it.subjectId = $('#lm-subj', m).value; it.published = !!$('#lm-pub', m).value;
+        it.classIds = $$('[data-lmc]:checked', m).map(x => x.value); if (!it.classIds.length) return toast('Centang minimal satu kelas.', 'bad');
+        if (kind === 'materi') {
+          it.body = $('#lm-body', m).value; it.youtube = $('#lm-yt', m).value.trim(); it.images = imgs;
+          it.links = $('#lm-links', m).value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const p = l.split('|').map(x => x.trim()); const u = p[p.length - 1]; return { t: p.length > 1 ? p[0] : '', u: /^https?:\/\//i.test(u) ? u : 'https://' + u }; });
+          if (!it.body.trim() && !it.youtube && !imgs.length && !it.links.length) return toast('Isi materinya: teks, gambar, video, atau tautan.', 'bad');
+        } else {
+          it.desc = $('#lm-desc', m).value; it.qsetId = $('#lm-qs', m).value; if (!it.qsetId) return toast('Pilih paket soal dari Bank Soal.', 'bad');
+          const dv = $('#lm-due', m).value; it.due = dv ? new Date(dv).toISOString() : '';
+          it.duration = Math.max(0, +$('#lm-dur', m).value || 0); it.attempts = +$('#lm-att', m).value; it.reveal = $('#lm-rev', m).value;
+          it.showScore = $('#lm-score', m).checked; it.shuffle = $('#lm-shuf', m).checked; it.lockAfterDue = $('#lm-lock', m).checked;
+        }
+        it.updated = Date.now(); if (!it.created) it.created = Date.now();
+        const i = s.lmsItems.findIndex(x => x.id === it.id); if (i >= 0) s.lmsItems[i] = it; else s.lmsItems.push(it);
+        S.save(); closeModal(); toast(it.published ? 'Tersimpan & terbit untuk siswa.' : 'Tersimpan sebagai draf.'); drawList();
+      };
+    };
+    const results = async it => {
+      const m = modal(`<h2>📊 ${esc(it.title)}</h2><div id="lr" class="muted">Memuat…</div><div class="foot"><button class="btn soft" id="lr-xls">⬇ Excel</button><button class="btn" data-close>Tutup</button></div>`, { wide: true });
+      let d; try { d = await S.api('lms/hasil/' + encodeURIComponent(it.id)); } catch (e) { $('#lr', m).textContent = e.message; return; }
+      const box = $('#lr', m);
+      if (it.kind === 'materi') {
+        const n = d.rows.filter(r => r.viewed).length;
+        box.innerHTML = `<p class="small">${n} dari ${d.rows.length} siswa sudah membuka materi · ${d.rows.filter(r => r.done).length} menandai selesai dipelajari.</p>
+          <div class="table-wrap"><table id="lr-t"><thead><tr><th class="num">No</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Dibuka</th></tr></thead><tbody>${d.rows.map((r, i) => `<tr><td class="num">${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${r.done ? '<span class="pill ok">✔ Selesai</span>' : r.viewed ? '<span class="pill">Dibuka</span>' : '<span class="pill bad">Belum</span>'}</td><td class="small">${esc(tglJam(r.viewed))}</td></tr>`).join('')}</tbody></table></div>`;
+      } else {
+        const done = d.rows.filter(r => r.work.done.length), avg = done.length ? done.reduce((a, r) => a + (r.work.best || 0), 0) / done.length : 0;
+        box.innerHTML = `<p class="small">${done.length} dari ${d.rows.length} siswa sudah mengumpulkan${done.length ? ' · rata-rata nilai terbaik <b>' + fmt(avg, 1) + '</b>' : ''}.</p>
+          <div class="table-wrap"><table id="lr-t"><thead><tr><th class="num">No</th><th>Nama</th><th>Kelas</th><th>Status</th><th class="num">Nilai terbaik</th><th class="num">Percobaan</th><th>Terakhir kumpul</th><th></th></tr></thead><tbody>
+          ${d.rows.map((r, i) => { const w = r.work, last = w.done[w.done.length - 1]; return `<tr><td class="num">${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td>
+            <td>${w.done.length ? (last && last.needsReview ? '<span class="pill warn">Perlu koreksi</span>' : '<span class="pill ok">Selesai</span>') : w.open ? '<span class="pill pri">Mengerjakan</span>' : '<span class="pill bad">Belum</span>'}</td>
+            <td class="num"><b>${w.best === null ? '–' : fmt(w.best, 1)}</b></td><td class="num">${w.done.length}</td><td class="small">${esc(tglJam(last && last.at))}</td>
+            <td class="btns">${w.done.map(x => `<button class="btn ghost sm" data-ans="${esc(r.id)}" data-att="${x.attempt}" data-n="${esc(r.name)}" title="Lihat jawaban percobaan ${x.attempt}">👁 ${x.attempt}</button>`).join('')}${w.done.length || w.open ? `<button class="btn ghost sm" data-redo="${esc(r.id)}" data-n="${esc(r.name)}" title="Hapus jawaban agar siswa bisa mengerjakan ulang">↺</button>` : ''}</td></tr>`; }).join('')}
+          </tbody></table></div>`;
+        $$('[data-ans]', box).forEach(b => b.onclick = async () => {
+          const qs = S.qset(it.qsetId); if (!qs) return toast('Paket soal tidak ditemukan.', 'bad');
+          try {
+            const a = await S.api('lms/jawaban?item=' + encodeURIComponent(it.id) + '&student=' + encodeURIComponent(b.dataset.ans) + '&attempt=' + b.dataset.att);
+            const det = {}; ((a.result && a.result.detail) || []).forEach(x => { det[x.id] = x; });
+            const sm = modal(`<h2>Jawaban ${esc(b.dataset.n)} · percobaan ${b.dataset.att}</h2><p class="small">Nilai <b>${a.score === null ? '–' : fmt(a.score, 1)}</b> · dikumpulkan ${esc(tglJam(a.at))}</p>
+              ${qs.questions.map((q, i) => { const x = det[q.id] || {}; return `<div class="card" style="margin-bottom:8px"><div class="small muted">No. ${i + 1} · ${esc(x.status || '')} · ${fmt(x.got || 0, 1)}/${fmt(x.pts || 0, 1)}</div><div>${QT.rich(q.text)}</div><div style="margin-top:6px"><b>Jawaban:</b> ${QT.answerHTML(q, (a.answers || {})[q.id])}</div><div class="small muted"><b>Kunci:</b> ${esc(QT.keyText(q))}</div></div>`; }).join('')}
+              <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { wide: true });
+            fillPhotos(sm);
+          } catch (e) { toast(e.message, 'bad'); }
+        });
+        $$('[data-redo]', box).forEach(b => b.onclick = async () => {
+          if (!await confirmBox(`Hapus semua jawaban <b>${esc(b.dataset.n)}</b> untuk tugas ini supaya bisa mengerjakan ulang?`, 'Ulangi')) return;
+          try { await S.api('lms/ulang', { body: { itemId: it.id, studentId: b.dataset.redo } }); toast('Siswa bisa mengerjakan ulang.'); closeModal(); results(it); } catch (e) { toast(e.message, 'bad'); }
+        });
+      }
+      $('#lr-xls', m).onclick = () => exportTable($('#lr-t', m), (it.kind === 'tugas' ? 'Tugas_' : 'Materi_') + it.title.replace(/[^\w\s-]/g, ''));
+    };
+    const findIt = id => s.lmsItems.find(x => x.id === id);
+    return {
+      html,
+      async mount(v) {
+        drawList(); drawAccess();
+        $('#lms-subj', v).onchange = e => { s.ui.lmsSubj = e.target.value; S.save(); route(); };
+        try { sum = await S.api('lms/ringkasan'); drawList(); drawAccess(); } catch (e) { /* abaikan */ }
+      },
+      actions: {
+        'lms-cls': el => { s.ui.lmsClass = el.dataset.id; S.save(); route(); },
+        'lms-code': async el => {
+          if (el.dataset.reset && !await confirmBox('Ganti kode kelas? Kode lama tidak berlaku dan <b>semua siswa kelas ini harus masuk lagi</b> dengan kode baru.', 'Ganti Kode')) return;
+          try { const r = await S.api('lms/kode-kelas', { body: { classId: cls.id, reset: !!el.dataset.reset } }); cls.lmsCode = r.code; S.save(); toast('Kode kelas: ' + r.code); drawAccess(); } catch (e) { toast(e.message, 'bad'); }
+        },
+        'lms-copy': () => { const t = lmsLink(cls.lmsCode); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tautan disalin.'), () => prompt('Salin tautan ini:', t)); },
+        'lms-wa': () => window.open('https://wa.me/?text=' + encodeURIComponent(`Kelas Online ${cls.name}\nBuka: ${lmsLink(cls.lmsCode)}\nKode kelas: ${cls.lmsCode}\nMasuk dengan memilih nama lalu isi NIS.`), '_blank'),
+        'lms-new': el => { if (!s.classes.length) return toast('Buat kelas dulu di menu Kelas, Murid & Mapel.', 'bad'); editor(el.dataset.k, null); },
+        'lms-edit': el => { const it = findIt(el.dataset.id); if (it) editor(it.kind, it); },
+        'lms-pub': el => { const it = findIt(el.dataset.id); if (!it) return; it.published = !it.published; S.save(); toast(it.published ? 'Terbit untuk siswa.' : 'Disembunyikan dari siswa.'); drawList(); },
+        'lms-del': async el => { const it = findIt(el.dataset.id); if (!it || !await confirmBox(`Hapus <b>${esc(it.title)}</b>? Siswa tidak bisa melihatnya lagi.`, 'Hapus')) return; s.lmsItems = s.lmsItems.filter(x => x !== it); S.save(); drawList(); },
+        'lms-res': el => { const it = findIt(el.dataset.id); if (it) results(it); }
       }
     };
   }

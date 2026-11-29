@@ -1,0 +1,299 @@
+<?php
+/*
+ * Kelas Online (LMS): materi & tugas per mapel, siswa login dengan kode kelas + NIS.
+ * Siswa TIDAK pernah menerima kunci jawaban (kecuali pembahasan yang sengaja dibuka guru)
+ * dan tidak bisa mengakses data guru: semua rute siswa ada di bawah /siswa/... dengan token siswa sendiri.
+ * Dipanggil dari index.php: lms_route($route, $seg, $method, $body) — keluar dengan out()/bad() bila cocok.
+ */
+
+function lms_schema() {
+  $e = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+  return array(
+    "CREATE TABLE IF NOT EXISTS lms_sessions (
+      token CHAR(64) NOT NULL PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      student_id VARCHAR(64) NOT NULL,
+      class_id VARCHAR(64) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX (tenant_id, student_id)
+    )$e",
+    "CREATE TABLE IF NOT EXISTS lms_work (
+      tenant_id INT UNSIGNED NOT NULL,
+      item_id VARCHAR(64) NOT NULL,
+      student_id VARCHAR(64) NOT NULL,
+      attempt INT NOT NULL DEFAULT 1,
+      answers LONGTEXT NULL,
+      result LONGTEXT NULL,
+      score DECIMAL(6,2) NULL,
+      started_ms BIGINT NOT NULL DEFAULT 0,
+      submitted_at DATETIME NULL,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (tenant_id, item_id, student_id, attempt)
+    )$e",
+    "CREATE TABLE IF NOT EXISTS lms_views (
+      tenant_id INT UNSIGNED NOT NULL,
+      item_id VARCHAR(64) NOT NULL,
+      student_id VARCHAR(64) NOT NULL,
+      viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      done TINYINT NOT NULL DEFAULT 0,
+      PRIMARY KEY (tenant_id, item_id, student_id)
+    )$e"
+  );
+}
+function lms_migrate() { foreach (lms_schema() as $sql) db()->exec($sql); }
+
+function lms_doc($tid, $kind, $id) { $r = one('SELECT data FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array((int)$tid, $kind, (string)$id)); return $r ? json_decode($r['data']) : null; }
+function lms_class_by_code($code) {
+  $code = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)$code));
+  if (strlen($code) < 4) return null;
+  foreach (rows("SELECT tenant_id, id, data FROM docs WHERE kind = 'classes' AND data LIKE ?", array('%"lmsCode":"' . $code . '"%')) as $r) {
+    $c = json_decode($r['data']); if ($c && prop($c, 'lmsCode') === $code) return array('tid' => (int)$r['tenant_id'], 'cls' => $c);
+  }
+  return null;
+}
+function lms_new_code() {
+  $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for ($k = 0; $k < 50; $k++) {
+    $c = ''; for ($i = 0; $i < 6; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
+    if (!lms_class_by_code($c)) return $c;
+  }
+  bad(500, 'Gagal membuat kode kelas.');
+}
+/** Item (materi/tugas) yang boleh dilihat siswa kelas ini. */
+function lms_item_visible($it, $classId) {
+  return $it && prop($it, 'published') && in_array($classId, (array)prop($it, 'classIds', array()), true);
+}
+function lms_items_for($tid, $classId) {
+  $out = array();
+  foreach (rows("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'lmsItems'", array($tid)) as $r) { $it = json_decode($r['data']); if (lms_item_visible($it, $classId)) $out[] = $it; }
+  return $out;
+}
+function lms_due_passed($it) { $d = prop($it, 'due'); return $d && strtotime($d) !== false && strtotime($d) < time(); }
+/** Ringkasan pengerjaan tugas seorang siswa. */
+function lms_work_summary($tid, $itemId, $sid) {
+  $rows = rows('SELECT attempt, score, submitted_at, started_ms, result FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? ORDER BY attempt', array($tid, $itemId, $sid));
+  $done = array(); $open = null; $best = null;
+  foreach ($rows as $r) {
+    if ($r['submitted_at'] === null) { $open = (int)$r['attempt']; continue; }
+    $res = json_decode((string)$r['result'], true);
+    $done[] = array('attempt' => (int)$r['attempt'], 'score' => $r['score'] === null ? null : (float)$r['score'], 'at' => $r['submitted_at'], 'needsReview' => !empty($res['needsReview']));
+    if ($r['score'] !== null && ($best === null || (float)$r['score'] > $best)) $best = (float)$r['score'];
+  }
+  return array('done' => $done, 'open' => $open, 'best' => $best);
+}
+/** Siswa yang sedang login (token siswa). */
+function lms_student() {
+  $t = bearer_token();
+  if (!preg_match('/^[a-f0-9]{64}$/', $t)) bad(401, 'Silakan masuk dulu.');
+  $s = one('SELECT * FROM lms_sessions WHERE token = ?', array($t));
+  if (!$s) bad(401, 'Sesi berakhir, silakan masuk lagi.');
+  $cls = lms_doc($s['tenant_id'], 'classes', $s['class_id']);
+  $st = null; if ($cls) foreach ((array)prop($cls, 'students', array()) as $x) if (prop($x, 'id') === $s['student_id']) $st = $x;
+  if (!$cls || !$st) { q('DELETE FROM lms_sessions WHERE token = ?', array($t)); bad(401, 'Akun siswa tidak ditemukan lagi. Tanyakan guru.'); }
+  $ti = tenant_info((int)$s['tenant_id']);
+  if (!$ti || !$ti['active']) bad(402, 'Kelas online sekolah sedang tidak aktif. Hubungi guru.');
+  if (strtotime($s['last_seen']) < time() - 300) q('UPDATE lms_sessions SET last_seen = NOW() WHERE token = ?', array($t));
+  return array('tid' => (int)$s['tenant_id'], 'sid' => $s['student_id'], 'cid' => $s['class_id'], 'cls' => $cls, 'st' => $st, 'token' => $t);
+}
+function lms_public_item($it, $withBody) {
+  $o = array('id' => $it->id, 'kind' => prop($it, 'kind'), 'title' => prop($it, 'title', ''), 'subjectId' => prop($it, 'subjectId'), 'due' => prop($it, 'due'), 'created' => prop($it, 'created'),
+    'desc' => str_cut((string)prop($it, 'desc', ''), 4000));
+  if (prop($it, 'kind') === 'tugas') {
+    $qs = prop($it, 'qsetId') ? lms_doc($GLOBALS['LMS_TID'], 'questionSets', $it->qsetId) : null;
+    $o['questionCount'] = $qs ? count((array)prop($qs, 'questions', array())) : 0;
+    $o['attempts'] = (int)prop($it, 'attempts', 1); $o['duration'] = (int)prop($it, 'duration', 0);
+    $o['showScore'] = prop($it, 'showScore') !== false; $o['reveal'] = (string)prop($it, 'reveal', 'submit');
+  }
+  if ($withBody) { $o['body'] = (string)prop($it, 'body', ''); $o['images'] = array_values((array)prop($it, 'images', array())); $o['youtube'] = (string)prop($it, 'youtube', ''); $o['links'] = array_values((array)prop($it, 'links', array())); }
+  return $o;
+}
+function lms_questions($tid, $it) {
+  $qs = prop($it, 'qsetId') ? lms_doc($tid, 'questionSets', $it->qsetId) : null;
+  if (!$qs) bad(404, 'Soal tugas tidak ditemukan. Hubungi guru.');
+  $out = array(); foreach ((array)prop($qs, 'questions', array()) as $q) if (in_array(prop($q, 'type'), q_types(), true)) $out[] = $q;
+  return array($out, $qs);
+}
+
+function lms_route($route, $seg, $method, $body) {
+  if (!$seg || ($seg[0] !== 'siswa' && $seg[0] !== 'lms')) return;
+  if (!has_table(db(), 'lms_work') || !has_table(db(), 'lms_views')) lms_migrate();
+
+  /* ================= SISWA ================= */
+  if ($seg[0] === 'siswa') {
+    $act = isset($seg[1]) ? $seg[1] : '';
+    // 1. masukkan kode kelas → daftar nama
+    if ($act === 'kelas' && $method === 'POST') {
+      $k = lock_key('lmscode'); if (is_locked($k, 30)) bad(429, 'Terlalu banyak percobaan. Tunggu 10 menit.');
+      $f = lms_class_by_code(prop($body, 'code', ''));
+      if (!$f) { add_fail($k); bad(404, 'Kode kelas tidak ditemukan. Periksa lagi kode dari guru.'); }
+      $ti = tenant_info($f['tid']); if (!$ti || !$ti['active']) bad(402, 'Kelas online sekolah sedang tidak aktif. Hubungi guru.');
+      $set = lms_doc($f['tid'], 'settings', 'main');
+      $list = array(); foreach ((array)prop($f['cls'], 'students', array()) as $s) $list[] = array('id' => $s->id, 'name' => prop($s, 'name', ''), 'needNis' => trim((string)prop($s, 'nis', '')) !== '');
+      out(array('className' => prop($f['cls'], 'name', ''), 'schoolName' => $set ? prop($set, 'schoolName', '') : '', 'students' => $list));
+    }
+    // 2. masuk: pilih nama + NIS
+    if ($act === 'masuk' && $method === 'POST') {
+      $f = lms_class_by_code(prop($body, 'code', '')); if (!$f) bad(404, 'Kode kelas tidak ditemukan.');
+      $sid = (string)prop($body, 'studentId', '');
+      $k = lock_key('lms:' . $f['tid'] . ':' . $sid); if (is_locked($k)) bad(429, 'Terlalu banyak percobaan. Tunggu 10 menit.');
+      $st = null; foreach ((array)prop($f['cls'], 'students', array()) as $s) if ($s->id === $sid) $st = $s;
+      if (!$st) bad(400, 'Pilih nama kamu dari daftar.');
+      $nis = trim((string)prop($st, 'nis', '')); $nisn = trim((string)prop($st, 'nisn', '')); $in = strtolower(trim((string)prop($body, 'nis', '')));
+      if ($nis !== '' && $in !== strtolower($nis) && ($nisn === '' || $in !== strtolower($nisn))) { add_fail($k); bad(401, 'NIS tidak cocok. Tanyakan NIS kamu ke guru.'); }
+      clear_fail($k);
+      $tok = bin2hex(random_bytes(32));
+      q('INSERT INTO lms_sessions (token, tenant_id, student_id, class_id) VALUES (?,?,?,?)', array($tok, $f['tid'], $sid, $f['cls']->id));
+      out(array('token' => $tok));
+    }
+    $me = lms_student(); $tid = $me['tid']; $GLOBALS['LMS_TID'] = $tid;
+    if ($act === 'keluar' && $method === 'POST') { q('DELETE FROM lms_sessions WHERE token = ?', array($me['token'])); out(array('ok' => true)); }
+    // 3. beranda siswa
+    if ($act === 'beranda' && $method === 'GET') {
+      $set = lms_doc($tid, 'settings', 'main');
+      $subs = array(); foreach (rows("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'subjects'", array($tid)) as $r) { $s = json_decode($r['data']); if ($s) $subs[$s->id] = prop($s, 'name', ''); }
+      $items = array(); $used = array();
+      $views = array(); foreach (rows('SELECT item_id, done FROM lms_views WHERE tenant_id = ? AND student_id = ?', array($tid, $me['sid'])) as $v) $views[$v['item_id']] = (int)$v['done'];
+      foreach (lms_items_for($tid, $me['cid']) as $it) {
+        $o = lms_public_item($it, false);
+        if ($o['kind'] === 'tugas') { $w = lms_work_summary($tid, $it->id, $me['sid']); $o['work'] = array('count' => count($w['done']), 'open' => $w['open'] !== null, 'best' => $o['showScore'] ? $w['best'] : null); $o['late'] = lms_due_passed($it); }
+        else $o['read'] = isset($views[$it->id]) ? ($views[$it->id] ? 'done' : 'seen') : '';
+        $items[] = $o; if ($o['subjectId']) $used[$o['subjectId']] = true;
+      }
+      usort($items, function ($a, $b) { return strcmp((string)$b['created'], (string)$a['created']); });
+      $subjects = array(); foreach ($used as $id => $_) if (isset($subs[$id])) $subjects[] = array('id' => $id, 'name' => $subs[$id]);
+      out(array('student' => array('name' => prop($me['st'], 'name', ''), 'nis' => prop($me['st'], 'nis', '')), 'className' => prop($me['cls'], 'name', ''),
+        'schoolName' => $set ? prop($set, 'schoolName', '') : '', 'subjects' => $subjects, 'items' => $items));
+    }
+    // gambar di materi
+    if ($act === 'media' && isset($seg[2]) && $method === 'GET') {
+      $id = preg_replace('/[^a-f0-9]/', '', $seg[2]); $ok = false;
+      foreach (lms_items_for($tid, $me['cid']) as $it) if (in_array('media:' . $id, (array)prop($it, 'images', array()), true)) $ok = true;
+      if (!$ok) bad(404, 'Gambar tidak ditemukan.');
+      $m = one('SELECT data FROM media WHERE id = ? AND tenant_id = ?', array($id, $tid)); if (!$m) bad(404, 'Gambar tidak ditemukan.');
+      out(array('data' => $m['data']));
+    }
+    if ($act === 'item' && isset($seg[2])) {
+      $it = lms_doc($tid, 'lmsItems', clean_id($seg[2]));
+      if (!lms_item_visible($it, $me['cid'])) bad(404, 'Materi/tugas tidak ditemukan.');
+      $sub = isset($seg[3]) ? $seg[3] : '';
+      if ($sub === '' && $method === 'GET') {
+        $o = lms_public_item($it, true);
+        if ($o['kind'] === 'materi') { q('INSERT INTO lms_views (tenant_id, item_id, student_id) VALUES (?,?,?) ON DUPLICATE KEY UPDATE viewed_at = NOW()', array($tid, $it->id, $me['sid'])); $v = one('SELECT done FROM lms_views WHERE tenant_id = ? AND item_id = ? AND student_id = ?', array($tid, $it->id, $me['sid'])); $o['done'] = $v && (int)$v['done']; }
+        else { $w = lms_work_summary($tid, $it->id, $me['sid']); if (!$o['showScore']) foreach ($w['done'] as &$d0) $d0['score'] = null; unset($d0); if (!$o['showScore']) $w['best'] = null; $o['work'] = $w; $o['late'] = lms_due_passed($it);
+          $o['canReview'] = $w['done'] && ($o['reveal'] === 'submit' || ($o['reveal'] === 'due' && lms_due_passed($it))); }
+        out(array('item' => $o));
+      }
+      if ($sub === 'selesai' && $method === 'POST') { q('INSERT INTO lms_views (tenant_id, item_id, student_id, done) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE done = 1', array($tid, $it->id, $me['sid'])); out(array('ok' => true)); }
+      if (prop($it, 'kind') !== 'tugas') bad(404, 'Tidak ditemukan.');
+      list($questions, $qs) = lms_questions($tid, $it);
+      $w = lms_work_summary($tid, $it->id, $me['sid']);
+      $max = (int)prop($it, 'attempts', 1);
+      if ($sub === 'mulai' && $method === 'POST') {
+        $att = $w['open'];
+        if ($att === null) {
+          if ($max > 0 && count($w['done']) >= $max) bad(409, 'Kesempatan mengerjakan sudah habis.');
+          if (lms_due_passed($it) && prop($it, 'lockAfterDue')) bad(409, 'Batas waktu tugas sudah lewat.');
+          $att = count($w['done']) + 1;
+          q('INSERT INTO lms_work (tenant_id, item_id, student_id, attempt, answers, started_ms) VALUES (?,?,?,?,?,?)', array($tid, $it->id, $me['sid'], $att, '{}', now_ms()));
+        }
+        $row = one('SELECT answers, started_ms FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, $me['sid'], $att));
+        $pub = array(); foreach ($questions as $q) $pub[] = public_q($q, $it->id . $me['sid'] . $att, (bool)prop($it, 'shuffle'));
+        if (prop($it, 'shuffle')) { mt_srand(crc32($it->id . $me['sid'] . $att)); $pub = shuffle_keep_passages($pub, function ($q) { return isset($q['passage']['id']) ? $q['passage']['id'] : null; }); mt_srand(); }
+        out(array('attempt' => $att, 'questions' => $pub, 'answers' => (object)(json_decode((string)$row['answers'], true) ?: array()), 'startedAt' => (int)$row['started_ms'],
+          'duration' => (int)prop($it, 'duration', 0), 'instructions' => (string)prop($qs, 'instructions', ''), 'serverTime' => now_ms()));
+      }
+      $clean = function () use ($body, $questions, $tid) {
+        $ids = array(); foreach ($questions as $q) $ids[$q->id] = true;
+        $c = array(); $g = prop($body, 'answers'); if (is_object($g)) foreach (get_object_vars($g) as $k => $v) if (isset($ids[$k])) $c[$k] = clean_answer($tid, $v);
+        return $c;
+      };
+      if ($sub === 'simpan' && $method === 'POST') {
+        if ($w['open'] === null) out(array('submitted' => true));
+        q('UPDATE lms_work SET answers = ? WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL', array(jenc((object)$clean()), $tid, $it->id, $me['sid'], $w['open']));
+        out(array('ok' => true));
+      }
+      if ($sub === 'unggah' && $method === 'POST') { if ($w['open'] === null) bad(409, 'Tugas sudah dikumpulkan.'); $ref = store_media($tid, prop($body, 'data', '')); out(array('id' => substr($ref, 6))); }
+      if ($sub === 'kumpul' && $method === 'POST') {
+        if ($w['open'] === null) bad(409, 'Tugas ini sudah dikumpulkan.');
+        $ans = $clean(); $res = grade($questions, $ans);
+        q('UPDATE lms_work SET answers = ?, result = ?, score = ?, submitted_at = NOW() WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL',
+          array(jenc((object)$ans), jenc($res), $res['score'], $tid, $it->id, $me['sid'], $w['open']));
+        $show = prop($it, 'showScore') !== false; $rev = (string)prop($it, 'reveal', 'submit');
+        out(array('ok' => true, 'attempt' => $w['open'], 'result' => $show ? array('score' => $res['score'], 'earned' => $res['earned'], 'total' => $res['total'], 'needsReview' => $res['needsReview']) : null,
+          'canReview' => $rev === 'submit' || ($rev === 'due' && lms_due_passed($it)),
+          'attemptsLeft' => $max > 0 ? max(0, $max - count($w['done']) - 1) : null));
+      }
+      // pembahasan: hanya bila guru membukanya
+      if ($sub === 'pembahasan' && $method === 'GET') {
+        $rev = (string)prop($it, 'reveal', 'submit');
+        if (!($rev === 'submit' || ($rev === 'due' && lms_due_passed($it)))) bad(403, 'Pembahasan belum dibuka oleh guru.');
+        $att = isset($_GET['attempt']) ? (int)$_GET['attempt'] : 0;
+        $row = $att ? one('SELECT answers, result FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NOT NULL', array($tid, $it->id, $me['sid'], $att))
+          : one('SELECT answers, result FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND submitted_at IS NOT NULL ORDER BY attempt DESC LIMIT 1', array($tid, $it->id, $me['sid']));
+        if (!$row) bad(404, 'Belum ada jawaban yang dikumpulkan.');
+        $ans = json_decode((string)$row['answers'], true) ?: array(); $res = json_decode((string)$row['result'], true) ?: array();
+        $st = array(); foreach ((array)(isset($res['detail']) ? $res['detail'] : array()) as $d) $st[$d['id']] = $d;
+        $list = array();
+        foreach ($questions as $q) { $p = public_q($q, '', false); $p['yours'] = isset($ans[$q->id]) ? $ans[$q->id] : ''; $p['key'] = key_text($q); $p['status'] = isset($st[$q->id]) ? $st[$q->id]['status'] : ''; $list[] = $p; }
+        out(array('questions' => $list, 'showScore' => prop($it, 'showScore') !== false, 'score' => prop($it, 'showScore') !== false && isset($res['score']) ? $res['score'] : null));
+      }
+    }
+    bad(404, 'Tidak ditemukan.');
+  }
+
+  /* ================= GURU ================= */
+  $u = auth(); $tid = tenant_of($u);
+  $act = isset($seg[1]) ? $seg[1] : '';
+  $canItem = function ($it) use ($u) { return $u['role'] === 'admin' || !prop($it, 'ownerId') || (int)prop($it, 'ownerId') === (int)$u['id']; };
+  // kode kelas untuk siswa
+  if ($act === 'kode-kelas' && $method === 'POST') {
+    require_active($u);
+    $cid = clean_id(prop($body, 'classId')); $c = lms_doc($tid, 'classes', $cid); if (!$c) bad(404, 'Kelas tidak ditemukan.');
+    if (!prop($c, 'lmsCode') || prop($body, 'reset')) {
+      $c->lmsCode = lms_new_code();
+      q("UPDATE docs SET data = ? WHERE tenant_id = ? AND kind = 'classes' AND id = ?", array(jenc($c), $tid, $cid));
+      if (prop($body, 'reset')) q('DELETE FROM lms_sessions WHERE tenant_id = ? AND class_id = ?', array($tid, $cid));
+    }
+    out(array('code' => $c->lmsCode));
+  }
+  // ringkasan semua item: berapa yang sudah membaca / mengumpulkan
+  if ($act === 'ringkasan' && $method === 'GET') {
+    $sub = array(); foreach (rows('SELECT item_id, COUNT(DISTINCT student_id) n FROM lms_work WHERE tenant_id = ? AND submitted_at IS NOT NULL GROUP BY item_id', array($tid)) as $r) $sub[$r['item_id']] = (int)$r['n'];
+    $vw = array(); foreach (rows('SELECT item_id, COUNT(*) n FROM lms_views WHERE tenant_id = ? GROUP BY item_id', array($tid)) as $r) $vw[$r['item_id']] = (int)$r['n'];
+    $on = array(); foreach (rows('SELECT class_id, COUNT(DISTINCT student_id) n FROM lms_sessions WHERE tenant_id = ? AND last_seen > NOW() - INTERVAL 30 DAY GROUP BY class_id', array($tid)) as $r) $on[$r['class_id']] = (int)$r['n'];
+    out(array('submitted' => (object)$sub, 'viewed' => (object)$vw, 'activeStudents' => (object)$on));
+  }
+  // hasil satu item
+  if ($act === 'hasil' && isset($seg[2]) && $method === 'GET') {
+    $it = lms_doc($tid, 'lmsItems', clean_id($seg[2])); if (!$it) bad(404, 'Tidak ditemukan.');
+    $rows = array();
+    foreach ((array)prop($it, 'classIds', array()) as $cid) {
+      $c = lms_doc($tid, 'classes', $cid); if (!$c) continue;
+      foreach ((array)prop($c, 'students', array()) as $s) {
+        $r = array('id' => $s->id, 'name' => prop($s, 'name', ''), 'cls' => prop($c, 'name', ''), 'classId' => $cid);
+        if (prop($it, 'kind') === 'tugas') { $w = lms_work_summary($tid, $it->id, $s->id); $r['work'] = $w; }
+        else { $v = one('SELECT viewed_at, done FROM lms_views WHERE tenant_id = ? AND item_id = ? AND student_id = ?', array($tid, $it->id, $s->id)); $r['viewed'] = $v ? $v['viewed_at'] : null; $r['done'] = $v ? (int)$v['done'] : 0; }
+        $ls = one('SELECT MAX(last_seen) t FROM lms_sessions WHERE tenant_id = ? AND student_id = ?', array($tid, $s->id)); $r['lastSeen'] = $ls ? $ls['t'] : null;
+        $rows[] = $r;
+      }
+    }
+    out(array('rows' => $rows));
+  }
+  // jawaban seorang siswa (untuk guru)
+  if ($act === 'jawaban' && $method === 'GET') {
+    $it = lms_doc($tid, 'lmsItems', clean_id(isset($_GET['item']) ? $_GET['item'] : '')); if (!$it) bad(404, 'Tidak ditemukan.');
+    $row = one('SELECT answers, result, score, submitted_at FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, (string)(isset($_GET['student']) ? $_GET['student'] : ''), (int)(isset($_GET['attempt']) ? $_GET['attempt'] : 1)));
+    if (!$row) bad(404, 'Belum ada jawaban.');
+    out(array('answers' => json_decode((string)$row['answers']) ?: new stdClass(), 'result' => json_decode((string)$row['result']), 'score' => $row['score'] === null ? null : (float)$row['score'], 'at' => $row['submitted_at']));
+  }
+  // ulangi tugas seorang siswa
+  if ($act === 'ulang' && $method === 'POST') {
+    require_active($u);
+    $it = lms_doc($tid, 'lmsItems', clean_id(prop($body, 'itemId'))); if (!$it) bad(404, 'Tidak ditemukan.');
+    if (!$canItem($it)) bad(403, 'Tugas ini dibuat guru lain.');
+    q('DELETE FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ?', array($tid, $it->id, (string)prop($body, 'studentId', '')));
+    out(array('ok' => true));
+  }
+  bad(404, 'Tidak ditemukan.');
+}

@@ -136,6 +136,15 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Kelas Online (LMS) & login siswa (v5.23)
+
+- **Guru** (menu **🏫 Kelas Online**, mode server): pilih kelas → **Buat Kode Kelas** (tautan + QR + bagikan WhatsApp) → buat **Materi** (teks dengan tabel/pecahan, gambar, video YouTube, tautan PDF/Drive) atau **Tugas** (paket soal dari Bank Soal, semua 17 jenis soal) untuk mapel apa pun dan satu/beberapa kelas.
+  - Tugas: batas waktu, durasi, jumlah kesempatan (1/2/3/tak terbatas, dipakai nilai terbaik), tampilkan nilai, pembahasan (setelah kumpul / setelah batas waktu / tidak), acak soal, tutup setelah batas waktu.
+  - Draf tidak terlihat siswa. Progres: berapa siswa membuka materi / mengumpulkan tugas. Hasil per siswa (nilai terbaik, percobaan, jawaban per soal dengan kunci), ekspor Excel, izinkan mengerjakan ulang.
+- **Siswa** (`belajar.html`, juga dari halaman utama "🎒 Masuk Siswa"): masuk dengan **kode kelas → pilih nama → NIS** (NISN juga diterima). Beranda bergaya Quizizz: tugas yang menunggu, filter mapel, tab Tugas/Materi, kerjakan dengan simpan otomatis & lanjut nanti, nilai + konfeti, pembahasan bila dibuka guru.
+- **Keamanan**: token siswa terpisah dari akun guru (ditolak di semua API guru); siswa hanya menerima soal **tanpa kunci** (kunci hanya di pembahasan yang dibuka guru); NIS tidak dikirim ke daftar nama; gambar materi hanya bisa diambil bila memang ada di materi kelasnya. "Ganti kode" membuat semua siswa kelas itu keluar.
+- Data baru: dokumen `lmsItems` (disinkronkan seperti paket soal, hanya pembuat/admin yang bisa mengubah) dan tabel `lms_sessions`, `lms_work`, `lms_views` (dibuat otomatis).
+
 ## Langganan: QRIS statis & masa coba 3 hari (v5.22)
 
 - **Panel Pemilik** (`app.html#/pemilik`) hanya untuk akun pemilik platform (`is_super`). Admin sekolah yang mendaftar tidak melihat menu ini dan API `owner/*` menolak dengan "Hanya pemilik platform."

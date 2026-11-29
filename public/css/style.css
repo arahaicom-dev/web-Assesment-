@@ -321,7 +321,7 @@ th.sticky-col { z-index: 3; background: var(--surface-2); }
 .hue-slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid var(--primary); cursor: pointer; }
 
 /* ---------- Modal & Toast ---------- */
-.modal-bg { position: fixed; inset: 0; background: hsl(var(--h) 40% 8% / .45); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 100; padding: 16px; animation: fade .2s; }
+.modal-bg { position: fixed; inset: 0; background: hsl(var(--h) 40% 8% / .45); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 170; padding: 16px; animation: fade .2s; }
 .modal { width: min(720px, 100%); max-height: 90vh; overflow: auto; background: var(--surface-solid); border-radius: 22px; padding: 22px; box-shadow: var(--shadow-lg); border: 1px solid var(--border);
   animation: pop .3s cubic-bezier(.2,.9,.3,1.2); transform-origin: center; }
 .modal.wide { width: min(1000px, 100%); }
@@ -1166,3 +1166,25 @@ body.pn-dragging, body.pn-dragging * { cursor: grabbing !important; user-select:
 .qris-pay { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
 .qris-pay img { width: 230px; max-width: 100%; border-radius: 12px; background: #fff; padding: 6px; border: 1px solid var(--border); }
 .qris-pay ol { flex: 1; min-width: 200px; margin: 0; padding-left: 18px; line-height: 1.55; }
+
+/* ---------- Kelas Online (LMS) — guru ---------- */
+.lms-acc { display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.lms-acc > div:first-child { flex: 1 1 320px; min-width: 0; }
+.lms-acc-empty { display: flex; gap: 16px; align-items: center; }
+.lms-qr { background: #fff; color: #1b1663; border-radius: 14px; padding: 8px; text-align: center; font-size: 11px; font-weight: 700; }
+.lms-qr svg { width: 130px; height: 130px; display: block; }
+.lms-item { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 16px; margin-bottom: 10px; background: var(--surface-2); flex-wrap: wrap; }
+.lms-item.draft { opacity: .7; border-style: dashed; }
+.lms-ic { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; flex: none; background: linear-gradient(135deg, #22c55e33, #22c55e11); }
+.lms-ic.tugas { background: linear-gradient(135deg, #7c5cff44, #7c5cff11); }
+.lms-body { flex: 1 1 260px; min-width: 0; }
+.lms-t { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lms-prog { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.lms-prog .bar { flex: 1; max-width: 260px; }
+.lm-imgs { display: flex; gap: 8px; flex-wrap: wrap; }
+.lm-img { position: relative; width: 90px; height: 70px; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+.lm-img span, .lm-img img { width: 100%; height: 100%; object-fit: cover; display: flex; align-items: center; justify-content: center; }
+.lm-img img { display: block; }
+.lm-img button { position: absolute; top: 2px; right: 2px; padding: 2px 6px; }
+.lms-prog .bar { height: 8px; border-radius: 99px; background: hsl(var(--h) 30% 50% / .18); overflow: hidden; }
+.lms-prog .bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #7c5cff); border-radius: 99px; }

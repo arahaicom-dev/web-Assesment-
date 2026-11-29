@@ -32,7 +32,7 @@
         semester: new Date().getMonth() >= 6 ? 'ganjil' : 'genap'
       }),
       theme: { preset: 'galaksi', h: 244, s: 78, mode: 'dark', depth: 1, motion: 'on' },
-      classes: [], subjects: [], assessments: [], scores: {}, questionSets: [], submissions: {},
+      classes: [], subjects: [], assessments: [], scores: {}, questionSets: [], lmsItems: [], submissions: {},
       ui: { classId: null, subjectId: null }
     };
   }
@@ -42,7 +42,7 @@
     d = d || {};
     d.settings = Object.assign(b.settings, d.settings || {});
     d.theme = Object.assign(b.theme, d.theme || {});
-    for (const k of ['classes', 'subjects', 'assessments', 'questionSets']) d[k] = d[k] || [];
+    for (const k of ['classes', 'subjects', 'assessments', 'questionSets', 'lmsItems']) d[k] = d[k] || [];
     d.scores = d.scores || {}; d.submissions = d.submissions || {}; d.ui = d.ui || b.ui;
     return d;
   }
@@ -56,7 +56,7 @@
   /* ---------- Mode server (Node.js + MySQL) ---------- */
   const TOKEN_KEY = 'asesmen-token';
   const UI_KEY = 'asesmen-ui';
-  const DOC_KINDS = ['classes', 'subjects', 'assessments', 'questionSets'];
+  const DOC_KINDS = ['classes', 'subjects', 'assessments', 'questionSets', 'lmsItems'];
   const replacer = (k, v) => (k && k.charAt(0) === '_') ? undefined : v;
 
   /** Ratakan state menjadi peta kunci → JSON, untuk mencari perubahan. */
@@ -176,7 +176,7 @@
       const next = normalize(Object.assign(r.state, { ui: Object.assign({ classId: null, subjectId: null }, ui) }));
       const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true });
       const byCreated = (a, b) => (a.created || 0) - (b.created || 0);
-      next.classes.sort(byName); next.subjects.sort(byName); next.assessments.sort(byCreated); next.questionSets.sort(byCreated);
+      next.classes.sort(byName); next.subjects.sort(byName); next.assessments.sort(byCreated); next.questionSets.sort(byCreated); (next.lmsItems = next.lmsItems || []).sort(byCreated);
       const nextSnap = flatten(next);
       const changed = !sync.snap || !!diff(sync.snap, nextSnap);
       if (changed || force) { this.state = next; sync.snap = nextSnap; }

@@ -131,7 +131,8 @@
       <form id="f"><input id="pname" class="kz-name-in" autocomplete="name" maxlength="60" placeholder="Nama kamu" value="${esc(G.prefName || localStorage.getItem('gabung-nama') || '')}">
       <input id="code" class="kz-code" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="KODE / TOKEN" value="${esc(G.code)}">
       <button class="btn lg kz-go" type="submit">Masuk ▶</button></form>
-      <p class="small muted" style="margin:12px 0 0">Kode kuis = 6 angka di layar guru · Token ujian = 6 huruf/angka dari guru</p></div>`;
+      <p class="small muted" style="margin:12px 0 0">Kode kuis = 6 angka di layar guru · Token ujian = 6 huruf/angka dari guru</p>
+      <p class="small" style="margin:10px 0 0">🎒 Punya <b>kode kelas</b>? <a href="belajar.html" style="font-weight:800">Masuk Kelas Online</a></p></div>`;
     const inp = $('#code'), nmIn = $('#pname'); (nmIn.value ? inp : nmIn).focus();
     inp.oninput = () => { const p = inp.selectionStart; inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); try { inp.setSelectionRange(p, p); } catch (e) { /* */ } };
     $('#f').onsubmit = async e => {

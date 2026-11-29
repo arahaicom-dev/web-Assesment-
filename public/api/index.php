@@ -11,10 +11,11 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.22.0');
+define('APP_VERSION', '5.23.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
+require __DIR__ . '/lms.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -244,14 +245,14 @@ try {
   }
 
   /* ---------- data aplikasi per sekolah ---------- */
-  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets');
+  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems');
   $exam_code_of = function ($kind, $data) {
     return ($kind === 'assessments' && prop($data, 'examOpen') && prop($data, 'examCode')) ? substr(strtoupper((string)$data->examCode), 0, 16) : null;
   };
 
   if ($route === 'state') {
     $u = auth(); $tid = tenant_of($u);
-    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array());
+    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array());
     $names = array(); foreach (rows('SELECT id, name FROM users WHERE tenant_id = ?', array($tid)) as $x) $names[(int)$x['id']] = $x['name'];
     foreach (rows('SELECT kind, data, updated_by FROM docs WHERE tenant_id = ?', array($tid)) as $d) {
       if ($d['kind'] === 'settings') { $settings = $d['data']; continue; }
@@ -290,6 +291,7 @@ try {
       return $o === null ? null : (int)$o;
     };
     $qsOwner = function ($id) use ($docOwner) { return $docOwner('questionSets', $id); };
+    $lmsOwner = function ($id) use ($docOwner) { return $docOwner('lmsItems', $id); };
     $asmCache = array();
     /** Boleh mengubah nilai/jawaban asesmen ini? */
     $canAsm = function ($aid) use ($docOwner, $isAdmin, $uid, &$asmCache) {
@@ -312,6 +314,14 @@ try {
           elseif (!$isAdmin && (int)$owner !== $uid) { $rejected++; continue; }
           else { $data->ownerId = $owner === null ? ($isAdmin ? prop($data, 'ownerId') : $uid) : $owner; }
         }
+        if ($kind === 'lmsItems') {
+          $owner = $lmsOwner($id);
+          if ($owner === false) { if (!prop($data, 'ownerId') || !$isAdmin) { $data->ownerId = $uid; $data->ownerName = $u['name']; } }
+          elseif (!$isAdmin && (int)$owner !== $uid) { $rejected++; continue; }
+          else { $data->ownerId = $owner === null ? ($isAdmin ? prop($data, 'ownerId') : $uid) : $owner; }
+        }
+        // kode kelas online dibuat server: jangan sampai hilang tertimpa data kelas lama dari perangkat lain
+        if ($kind === 'classes' && !prop($data, 'lmsCode')) { $oldC = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'classes' AND id = ?", array($tid, $id)); $oc = $oldC ? json_decode($oldC['data']) : null; if ($oc && prop($oc, 'lmsCode')) $data->lmsCode = $oc->lmsCode; }
         if ($kind === 'assessments') {
           $owner = $docOwner('assessments', $id);
           if ($owner === false || $owner === null) {
@@ -328,6 +338,7 @@ try {
         $kind = prop($d, 'kind'); $id = clean_id(prop($d, 'id'));
         if (!in_array($kind, $DOC_KINDS, true) || !$id) continue;
         if ($kind === 'questionSets' && !$isAdmin) { $owner = $qsOwner($id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
+        if ($kind === 'lmsItems' && !$isAdmin) { $owner = $lmsOwner($id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
         if ($kind === 'assessments' && !$canAsm($id)) { $rejected++; continue; }
         if (($kind === 'classes' || $kind === 'subjects') && !$isAdmin) { $rejected++; continue; }
         q('DELETE FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id)); $n++;
@@ -374,7 +385,7 @@ try {
     try {
       foreach (array('docs', 'scores', 'submissions') as $t) q("DELETE FROM `$t` WHERE tenant_id = ?", array($tid));
       if (is_object(prop($d, 'settings'))) q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'settings', 'main', jenc($d->settings)));
-      foreach (array('classes', 'subjects', 'assessments', 'questionSets') as $kind) {
+      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems') as $kind) {
         foreach ((array)prop($d, $kind, array()) as $it) {
           if (is_object($it) && clean_id(prop($it, 'id'))) q('INSERT INTO docs (tenant_id, kind, id, data, exam_code) VALUES (?,?,?,?,?)', array($tid, $kind, $it->id, jenc($it), $exam_code_of($kind, $it)));
         }
@@ -1245,6 +1256,9 @@ try {
       out(array('ok' => true, 'result' => prop($a, 'hideScore') ? null : array('score' => $result['score'], 'earned' => $result['earned'], 'total' => $result['total'], 'needsReview' => $result['needsReview'])));
     }
   }
+
+  /* ---------- Kelas Online (LMS): siswa & guru ---------- */
+  lms_route($route, $seg, $method, $body);
 
   bad(404, 'Tidak ditemukan.');
 } catch (PDOException $e) {
