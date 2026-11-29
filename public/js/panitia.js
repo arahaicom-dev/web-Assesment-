@@ -5,13 +5,21 @@
   const X = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const F_DISP = "'Unbounded', 'Arial Black', sans-serif", F_TEXT = "'Plus Jakarta Sans', Arial, sans-serif";
 
+  // ukuran kartu = ukuran DALAM plastik ID card (agar pas dimasukkan ke holder)
   const SIZES = [
-    { id: 'id', label: 'ID Card tegak (5,4 × 8,6 cm)', w: 54, h: 86 },
-    { id: 'idl', label: 'ID Card mendatar (8,6 × 5,4 cm)', w: 86, h: 54 },
-    { id: 'b2', label: 'Name tag (7 × 10 cm)', w: 70, h: 100 },
-    { id: 'b3', label: 'Name tag besar (9 × 13 cm)', w: 90, h: 130 },
-    { id: 'a6', label: 'A6 (10,5 × 14,8 cm)', w: 105, h: 148 },
-    { id: 'custom', label: 'Ukuran sendiri…', w: 60, h: 90 }
+    { id: 'pb1', g: 'Plastik ID card tegak (seri B)', label: 'B1 — 5,5 × 8,5 cm (plastik 6,5 × 10,2 cm)', w: 55, h: 85 },
+    { id: 'pb2', g: 'Plastik ID card tegak (seri B)', label: 'B2 — 6,5 × 10,5 cm (plastik 7,9 × 12,6 cm)', w: 65, h: 105 },
+    { id: 'pb3', g: 'Plastik ID card tegak (seri B)', label: 'B3 — 8 × 10,5 cm (plastik 9,5 × 12,6 cm)', w: 80, h: 105 },
+    { id: 'pb4', g: 'Plastik ID card tegak (seri B)', label: 'B4 — 9 × 13 cm (plastik 10,6 × 15,5 cm)', w: 90, h: 130 },
+    { id: 'pa1', g: 'Plastik ID card mendatar (seri A)', label: 'A1 — 9 × 5,5 cm (plastik 9,9 × 6,8 cm)', w: 90, h: 55 },
+    { id: 'pa2', g: 'Plastik ID card mendatar (seri A)', label: 'A2 — 9,5 × 6,5 cm (plastik 10,6 × 8,2 cm)', w: 95, h: 65 },
+    { id: 'pa3', g: 'Plastik ID card mendatar (seri A)', label: 'A3 — 10 × 8 cm (plastik 11,5 × 9,2 cm)', w: 100, h: 80 },
+    { id: 'id', g: 'Kartu PVC / lainnya', label: 'ID Card PVC tegak (5,4 × 8,6 cm)', w: 54, h: 86 },
+    { id: 'idl', g: 'Kartu PVC / lainnya', label: 'ID Card PVC mendatar (8,6 × 5,4 cm)', w: 86, h: 54 },
+    { id: 'b2', g: 'Kartu PVC / lainnya', label: 'Name tag (7 × 10 cm)', w: 70, h: 100 },
+    { id: 'b3', g: 'Kartu PVC / lainnya', label: 'Name tag besar (9 × 13 cm)', w: 90, h: 130 },
+    { id: 'a6', g: 'Kartu PVC / lainnya', label: 'A6 (10,5 × 14,8 cm)', w: 105, h: 148 },
+    { id: 'custom', g: 'Kartu PVC / lainnya', label: 'Ukuran sendiri…', w: 60, h: 90 }
   ];
 
   /* ---------- bentuk dasar ---------- */
@@ -71,7 +79,11 @@
     const name = String(d.name || 'Nama Panitia').trim() || 'Nama Panitia', role = String(d.role || '').toUpperCase();
     const nip = d.showNip && d.nip ? 'NIP. ' + d.nip : '';
     // ---- area isi ----
-    const col = land ? { x: pad + (H - 2 * pad) * 0.78 + pad, w: W - (H - 2 * pad) * 0.78 - 3 * pad } : { x: pad, w: W - 2 * pad };
+    // kartu mendatar: lebar foto dibatasi (maks. 36% lebar kartu) agar kolom teks tetap lega
+    const psc0 = Math.max(0.5, Math.min(1.4, +o.photoScale || 1));
+    const lpw = land ? Math.min((H - 2 * pad) * (th.photo === 'circle' ? 1 : 0.78), W * (th.photo === 'circle' ? 0.38 : 0.34)) * Math.min(1, psc0) : 0;
+    const lpx = land && th.photo === 'circle' ? pad * 1.5 : pad;
+    const col = land ? { x: lpx + lpw + pad * 1.1, w: W - lpx - lpw - pad * 2.1 } : { x: pad, w: W - 2 * pad };
     const cx = col.x + col.w / 2;
     const fsSchool = (land ? 2.8 : 3.1) * u, fsTitle = (land ? 5.6 : 7.6) * u, fsSmall = (land ? 2.6 : 2.9) * u, fsTag = (land ? 2.8 : 3.2) * u;
     // ukuran nama menyesuaikan panjang nama (nama panjang → huruf lebih kecil, bukan dipadatkan berlebihan)
@@ -149,7 +161,7 @@
     const psc = Math.max(0.5, Math.min(1.4, +o.photoScale || 1));
     const bottomReserve = (d.footer ? fsSmall * 2.3 : pad * 0.6) + (nip ? fsSmall * 1.7 + (o.theme === 'navy' ? fsSmall * 0.75 : o.theme === 'ceria' ? fsName * 0.5 : 0) : 0) + nameBarH * 0.85 + gapRole;
     let px, py, pw, ph;
-    if (land) { ph = (H - 2 * pad) * Math.min(1, psc); pw = ph * 0.78; px = th.photo === 'circle' ? pad * 1.5 : pad; py = (H - ph) / 2; }
+    if (land) { pw = lpw; ph = th.photo === 'circle' ? pw : Math.min(H - 2 * pad, pw / 0.78); px = lpx; py = (H - ph) / 2; }
     else {
       const avail = H - y - bottomReserve - pad * 0.4;
       if (th.photo === 'circle') { pw = Math.min(W * 0.6, avail * 0.92) * psc; ph = pw; }

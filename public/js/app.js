@@ -3484,7 +3484,7 @@ B. VII B</pre></div></div></div>
     if (!PC) return { html: '<div class="card">Memuat…</div>' };
     const s = st();
     const K = s.settings.kartu = Object.assign(kartuDefaults(s), s.settings.kartu || {});
-    const P = s.settings.panitia = Object.assign({ theme: 'retro', size: 'id', w: 54, h: 86, accent: '', scale: 1, cut: true, showNip: true, members: [],
+    const P = s.settings.panitia = Object.assign({ theme: 'retro', size: 'pb1', w: 55, h: 85, accent: '', scale: 1, cut: true, showNip: true, members: [],
       texts: { school: s.settings.schoolName || 'Nama Sekolah', title: 'PANITIA|UJIAN', event: K.ujian || 'Sumatif Akhir Semester', greet: 'Halo, saya', footer: s.settings.tahunAjaran ? 'Tahun Pelajaran ' + s.settings.tahunAjaran : '' } }, s.settings.panitia || {});
     const save = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => S.save(), 600); }; })();
     const dims = () => { const z = PC.SIZES.find(x => x.id === P.size) || PC.SIZES[0]; return P.size === 'custom' ? { w: Math.max(30, Math.min(190, +P.w || 54)), h: Math.max(30, Math.min(277, +P.h || 86)) } : { w: z.w, h: z.h }; };
@@ -3492,7 +3492,7 @@ B. VII B</pre></div></div></div>
     const html = `<div class="grid pn-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start">
       <div class="card no-print kartu-form">
         <div class="field"><span>🎨 Pilih desain</span><div class="pn-themes" id="pn-themes"></div></div>
-        <div class="row"><label class="field"><span>📐 Ukuran kartu</span><select id="pn-size">${PC.SIZES.map(z => `<option value="${z.id}" ${P.size === z.id ? 'selected' : ''}>${z.label}</option>`).join('')}</select></label>
+        <div class="row"><label class="field"><span>📐 Ukuran kartu</span><select id="pn-size">${[...new Set(PC.SIZES.map(z => z.g))].map(g => `<optgroup label="${esc(g)}">${PC.SIZES.filter(z => z.g === g).map(z => `<option value="${z.id}" ${P.size === z.id ? 'selected' : ''}>${z.label}</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label class="field pn-custom" style="max-width:110px"><span>Lebar (mm)</span><input type="number" min="30" max="190" id="pn-w" value="${+P.w || 54}"></label><label class="field pn-custom" style="max-width:110px"><span>Tinggi (mm)</span><input type="number" min="30" max="277" id="pn-h" value="${+P.h || 86}"></label></div>
         <div class="row" style="align-items:center"><label class="small" style="display:flex;gap:8px;align-items:center">🏷 Label jabatan <select id="pn-rpos">${[['auto', 'Otomatis'], ['antara', 'Di antara foto & nama'], ['pojok', 'Pojok kiri atas foto'], ['atas', 'Di atas foto'], ['bawah', 'Di bawah wajah (dada)'], ['none', 'Sembunyikan']].map(([v, l]) => `<option value="${v}" ${(P.rolePos || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <button class="btn ghost sm" data-act="pn-offreset" title="Kembalikan semua elemen yang sudah digeser/diubah ukurannya">↺ Semua posisi</button></div>
@@ -3542,11 +3542,12 @@ B. VII B</pre></div></div></div>
     };
     const drawPreview = () => {
       const box = $('#pn-preview'); if (!box) return;
-      const d = dims(), list = chosen(), sc = Math.min(3.4, 300 / Math.max(d.w, d.h * 0.7));
+      const d = dims(), list = chosen();
+      box.style.gridTemplateColumns = `repeat(auto-fill, minmax(${d.w > d.h ? 230 : 160}px, 1fr))`;
       $$('.pn-custom').forEach(x => x.classList.toggle('hidden', P.size !== 'custom'));
       const lay = PC.layoutA4(list.length, d.w, d.h);
       $('#pn-sum').textContent = list.length ? `${list.length} kartu · ${d.w}×${d.h} mm · ${lay.per} kartu per A4 → ${lay.pages.length} lembar` : '';
-      box.innerHTML = list.length ? list.map(m => `<div class="pn-card"><div class="pn-svg" style="width:${(d.w * sc).toFixed(0)}px">${card(m)}</div><div class="btns"><span class="small ellipsis" style="max-width:${(d.w * sc - 60).toFixed(0)}px">${esc(m.name || '–')}</span><button class="btn ghost sm" data-act="pn-jpg1" data-id="${m.id}" title="Unduh JPG kartu ini">⬇ JPG</button></div></div>`).join('')
+      box.innerHTML = list.length ? list.map(m => `<div class="pn-card"><div class="pn-svg">${card(m)}</div><div class="pn-cap"><span class="small ellipsis">${esc(m.name || '–')}</span><button class="btn ghost sm" data-act="pn-jpg1" data-id="${m.id}" title="Unduh JPG kartu ini">⬇ JPG</button></div></div>`).join('')
         : '<div class="card empty">Tambahkan anggota panitia di kiri: ketik manual, ambil dari akun guru, atau tempel daftar nama.</div>';
       drawSel();
     };

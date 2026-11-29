@@ -140,7 +140,7 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 
 - Menu **🎫 Kartu Panitia**: kartu tanda pengenal panitia ujian dengan foto, nama, jabatan, dan NIP.
 - **5 desain**: Retro Pop, Elegan Navy, Ceria Gradasi, Resmi Sekolah, Minimalis — warna utama bisa diganti, ukuran teks bisa diatur.
-- **Ukuran**: ID card tegak/mendatar (5,4 × 8,6 cm), name tag 7 × 10 cm dan 9 × 13 cm, A6, atau ukuran sendiri (mm). Kartu mendatar memakai tata letak foto di kiri.
+- **Ukuran**: semua ukuran plastik ID card — tegak B1 (5,5 × 8,5), B2 (6,5 × 10,5), B3 (8 × 10,5), B4 (9 × 13 cm) dan mendatar A1 (9 × 5,5), A2 (9,5 × 6,5), A3 (10 × 8 cm), mengikuti ukuran dalam plastik — serta kartu PVC 5,4 × 8,6 cm, name tag, A6, atau ukuran sendiri (mm). Pratinjau tersusun rapi dalam beberapa kolom.
 - **Teks bisa diganti**: nama sekolah, judul besar (`|` = baris baru), nama kegiatan, sapaan, teks bawah. Logo sekolah dipakai bersama Kartu Ujian & Absensi.
 - **Anggota**: tambah manual, ambil dari akun guru, atau tempel daftar `Nama | Jabatan | NIP` (bisa dari Excel). **Unggah banyak foto sekaligus**: dicocokkan otomatis ke anggota dari nama file (nama atau NIP), sisanya dipilih manual; foto dipotong otomatis.
 - **Cetak langsung** (lembar A4 dengan garis potong) dan **unduh JPG** (per kartu atau per lembar A4) serta **PDF** (lembar A4 atau satu kartu per halaman). Font ikut tertanam sehingga hasil sama dengan pratinjau. Tanpa pustaka luar (`public/js/panitia.js`).

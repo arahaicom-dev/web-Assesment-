@@ -1151,3 +1151,10 @@ button.pill { cursor: pointer; border: none; font: inherit; }
 body.pn-dragging, body.pn-dragging * { cursor: grabbing !important; user-select: none; }
 .pn-sel { margin-top: 12px; padding: 10px 14px; }
 .pn-preview .pn-drag.sel { filter: drop-shadow(0 0 2px #ffd600) drop-shadow(0 0 4px #ffd600); }
+/* pratinjau kartu panitia: grid rapi beberapa kolom */
+.pn-preview { display: grid !important; gap: 14px; align-items: start; }
+.pn-preview > .card.empty { grid-column: 1 / -1; }
+.pn-card { min-width: 0; }
+.pn-svg { width: 100%; }
+.pn-cap { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.pn-cap .ellipsis { flex: 1; min-width: 0; }
