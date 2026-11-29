@@ -99,7 +99,7 @@
       const r = await api('exam/' + encodeURIComponent(S.token) + '/start', { studentId: st.id, nis });
       S.student = st; S.nis = nis;
       if (r.submitted) return showResult(r.result, true);
-      S.questions = r.questions; S.duration = r.duration; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
+      S.questions = r.questions; S.duration = r.duration; S.watch = typeof r.watch === 'number' ? r.watch : 3; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
       restore();
       const rs = r.resume;
       if (rs) {
@@ -118,6 +118,7 @@
         ${S.reopened ? `<div class="note ok" style="text-align:left;margin-bottom:10px">✅ Guru membuka kembali ujianmu.${Object.keys(S.answers).length ? ` <b>${Object.keys(S.answers).length} jawabanmu sebelumnya</b> masih tersimpan — lanjutkan mengerjakan.` : ' Silakan mengerjakan dari awal.'}</div>` : ''}
         <div style="text-align:left">${QT.instructionsHTML(S.instructions, S.questions.map(q => q.type))}</div>
         <p class="small muted">Jawaban tersimpan otomatis di perangkat ini. Jangan lupa tekan <b>Kumpulkan</b> di akhir.</p>
+        ${S.watch >= 0 ? `<div class="note warn" style="text-align:left;margin:10px 0">🛡 <b>Ujian ini diawasi.</b> Layar akan menjadi penuh. <b>Jangan keluar dari halaman soal</b> (pindah aplikasi/tab, membuka notifikasi, menekan tombol Kembali) — setiap kali keluar tercatat sebagai pelanggaran dan dilaporkan ke guru${S.watch > 0 ? `; setelah <b>${S.watch} kali</b>, jawaban <b>dikumpulkan otomatis</b>` : ''}. Salin/tempel juga dinonaktifkan.</div>` : ''}
         <label class="ins-ok"><input type="checkbox" id="ins-ok"> Saya sudah membaca petunjuk</label>
         <p class="small muted">⏱ Waktu${S.duration ? ' ' + S.duration + ' menit' : ''} baru mulai dihitung setelah tombol <b>Mulai</b> ditekan.</p>
         <button class="btn lg" id="go" disabled>Mulai Mengerjakan ▶</button></div>`;
@@ -133,8 +134,17 @@
   /* 4. Mengerjakan */
   function answered(q) { return isAns(S.answers[q.id]); }
   async function uploadMedia(dataUrl) { const r = await api('exam/' + encodeURIComponent(S.token) + '/media', { studentId: S.student.id, nis: S.nis, data: dataUrl }); return 'media:' + r.id; }
+  // Pengawasan anti-nyontek (diatur guru di pengaturan ujian token)
+  function watch() {
+    if (!window.Awas || Awas.active() || S.watch < 0) return;
+    Awas.start({
+      max: S.watch,
+      report: () => api('exam/' + encodeURIComponent(S.token) + '/violation', { studentId: S.student.id, nis: S.nis, startedAt: S.startedAt }),
+      onLocked: () => { persist(); return submit(true, true); }
+    });
+  }
   function renderQ() {
-    clearInterval(S.timer);
+    clearInterval(S.timer); watch();
     const qs = S.questions, q = qs[S.idx], ans = S.answers[q.id];
     const done = qs.filter(answered).length;
     view.innerHTML = `
@@ -182,13 +192,13 @@
   }
 
   let sending = false;
-  async function submit(force) {
+  async function submit(force, auto) {
     if (sending) return;
     const left = S.questions.filter(q => q.type !== 'slide' && !answered(q)).length;
     if (!force && !await confirmBox(left ? `Masih ada <b>${left} soal</b> yang belum dijawab. Tetap kumpulkan?` : 'Kumpulkan jawaban sekarang? Jawaban tidak bisa diubah lagi.')) return;
     sending = true; clearInterval(S.timer);
     try {
-      const r = await api('exam/' + encodeURIComponent(S.token) + '/submit', { studentId: S.student.id, nis: S.nis, answers: S.answers, startedAt: S.startedAt });
+      const r = await api('exam/' + encodeURIComponent(S.token) + '/submit', { studentId: S.student.id, nis: S.nis, answers: S.answers, startedAt: S.startedAt, auto: !!auto });
       localStorage.removeItem(saveKey());
       showResult(r.result, false);
     } catch (err) {
@@ -198,7 +208,7 @@
   }
 
   function showResult(res, already) {
-    clearInterval(S.timer);
+    clearInterval(S.timer); if (window.Awas) Awas.stop();
     const sc = res && typeof res.score === 'number' ? res.score : null;
     view.innerHTML = `<div class="card tilt" style="max-width:560px;margin:20px auto;text-align:center"><div style="font-size:56px">🎉</div>
       <h2>${already ? 'Kamu sudah mengumpulkan' : 'Jawaban terkirim!'}</h2>

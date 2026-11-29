@@ -146,9 +146,10 @@
   /* ---------- 4. Mengerjakan ---------- */
   async function startTask(item) {
     let r; try { r = await api('item/' + encodeURIComponent(item.id) + '/mulai', {}); } catch (e) { return toast(e.message, 'bad'); }
-    S.run = { item, qs: r.questions, ans: r.answers || {}, idx: 0, startedAt: r.startedAt, duration: r.duration, skew: Date.now() - r.serverTime, attempt: r.attempt, sending: false };
-    if (r.instructions && !Object.keys(S.run.ans).length) {
-      view.innerHTML = `<div class="bl-card pop"><h2>📋 Petunjuk</h2>${QT.instructionsHTML(r.instructions, r.questions.map(q => q.type))}<button class="btn lg bl-go" id="go">Mulai →</button></div>`;
+    S.run = { item, qs: r.questions, ans: r.answers || {}, idx: 0, startedAt: r.startedAt, duration: r.duration, skew: Date.now() - r.serverTime, attempt: r.attempt, sending: false, watch: typeof r.watch === 'number' ? r.watch : -1 };
+    const W = S.run.watch, rules = W >= 0 ? `<div class="note warn" style="text-align:left;margin:12px 0">🛡 <b>Tugas ini diawasi.</b> Layar akan menjadi penuh. <b>Jangan keluar dari halaman soal</b> (pindah aplikasi/tab, membuka notifikasi, tombol Kembali) — setiap kali keluar tercatat dan dilaporkan ke guru${W > 0 ? `; setelah <b>${W} kali</b>, jawaban <b>dikumpulkan otomatis</b>` : ''}.</div>` : '';
+    if ((r.instructions || W >= 0) && !Object.keys(S.run.ans).length) {
+      view.innerHTML = `<div class="bl-card pop"><h2>📋 Petunjuk</h2>${r.instructions ? QT.instructionsHTML(r.instructions, r.questions.map(q => q.type)) : ''}${rules}<button class="btn lg bl-go" id="go">Mulai →</button></div>`;
       $('#go').onclick = renderQ;
     } else renderQ();
   }
@@ -158,10 +159,15 @@
     S.saveT = setTimeout(() => { api('item/' + encodeURIComponent(S.run.item.id) + '/simpan', { answers: S.run.ans }).catch(() => {}); }, 1200);
   }
   async function uploadMedia(dataUrl) { const r = await api('item/' + encodeURIComponent(S.run.item.id) + '/unggah', { data: dataUrl }); return 'media:' + r.id; }
+  // Pengawasan anti-nyontek (bila diaktifkan guru untuk tugas ini)
+  function watch() {
+    const R = S.run; if (!window.Awas || !R || R.watch < 0 || Awas.active()) return;
+    Awas.start({ max: R.watch, report: () => api('item/' + encodeURIComponent(R.item.id) + '/pelanggaran', {}), onLocked: () => submit(true) });
+  }
   function renderQ() {
-    clearInterval(S.timer);
+    clearInterval(S.timer); watch();
     const R = S.run, qs = R.qs, q = qs[R.idx], done = qs.filter(answered).length;
-    view.innerHTML = `<div class="bl-run-top"><button class="btn ghost sm" id="pause">⏸ Simpan & keluar</button><div class="bl-progress"><i style="width:${done / qs.length * 100}%"></i></div>${R.duration ? '<span class="bl-timer" id="timer">--:--</span>' : `<span class="small"><b id="dn">${done}</b>/${qs.length}</span>`}</div>
+    view.innerHTML = `<div class="bl-run-top">${R.watch >= 0 ? '<span class="pill bad small">🛡 Diawasi</span>' : '<button class="btn ghost sm" id="pause">⏸ Simpan & keluar</button>'}<div class="bl-progress"><i style="width:${done / qs.length * 100}%"></i></div>${R.duration ? '<span class="bl-timer" id="timer">--:--</span>' : `<span class="small"><b id="dn">${done}</b>/${qs.length}</span>`}</div>
       <div class="bl-card bl-q pop"><div class="bl-qn"><span>${R.idx + 1}</span><small>Soal ${R.idx + 1} dari ${qs.length}</small></div>
         ${QT.passageHTML(q)}
         ${q.image && ['titik', 'label', 'gambar'].indexOf(q.type) < 0 ? `<img src="${q.image}" alt="" class="q-img zoomable">` : ''}
@@ -183,7 +189,7 @@
     if ($('#next')) $('#next').onclick = () => go(R.idx + 1);
     $$('.qnav button').forEach(b => b.onclick = () => go(+b.dataset.i));
     [$('#sub'), $('#sub2')].forEach(b => b && (b.onclick = () => submit(false)));
-    $('#pause').onclick = async () => { clearTimeout(S.saveT); try { await api('item/' + encodeURIComponent(R.item.id) + '/simpan', { answers: R.ans }); } catch (e) { /* */ } toast('Jawaban tersimpan. Lanjutkan kapan saja.'); openItem(R.item.id); };
+    if ($('#pause')) $('#pause').onclick = async () => { clearTimeout(S.saveT); try { await api('item/' + encodeURIComponent(R.item.id) + '/simpan', { answers: R.ans }); } catch (e) { /* */ } toast('Jawaban tersimpan. Lanjutkan kapan saja.'); openItem(R.item.id); };
     if (R.duration) {
       const tick = () => {
         const left = R.duration * 60 - Math.floor((Date.now() - R.skew - R.startedAt) / 1000), el = $('#timer'); if (!el) return clearInterval(S.timer);
@@ -200,6 +206,7 @@
     R.sending = true; stop();
     try {
       const r = await api('item/' + encodeURIComponent(R.item.id) + '/kumpul', { answers: R.ans });
+      if (window.Awas) Awas.stop();
       const sc = r.result ? r.result.score : null;
       view.innerHTML = `<div class="bl-card bl-result pop"><div class="bl-hero">${sc === null ? '📨' : sc >= 75 ? '🏆' : sc >= 50 ? '👍' : '💪'}</div><h1>${sc === null ? 'Jawaban terkirim!' : sc >= 75 ? 'Luar biasa!' : sc >= 50 ? 'Bagus!' : 'Tetap semangat!'}</h1>
         ${sc !== null ? `<div class="bl-score">${fmtN(sc)}</div><p class="muted">${fmtN(r.result.earned)} dari ${fmtN(r.result.total)} poin</p>${r.result.needsReview ? '<p class="note warn">Soal uraian/gambar/rekaman akan dikoreksi guru. Nilai bisa berubah.</p>' : ''}` : '<p class="muted">Nilai akan diumumkan oleh guru.</p>'}

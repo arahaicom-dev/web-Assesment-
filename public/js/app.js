@@ -997,7 +997,7 @@ B. VII B</pre></div></div></div>
           <td data-ket="${m.id}">${a.type === 'diagnostik' ? `<span class="pill">${esc(C.diagnosticGroup(eff, s.settings) || '–')}</span>` : ketPill(eff)}</td>
           ${isF ? `<td><input data-note="${m.id}" value="${esc(o.note || '')}" placeholder="Umpan balik untuk murid" style="width:100%;min-width:200px"${dis}></td>` : ''}`;
       }
-      const subCell = q ? `<td class="btns" style="flex-wrap:nowrap">${sub ? `<button class="btn ${sub.result.needsReview ? 'soft' : 'ghost'} sm" data-act="review" data-id="${m.id}">${sub.result.needsReview ? '📝 Koreksi' : '👁 Jawaban'}</button>` : can ? `<a class="btn ghost sm" href="#/ujian/${a.id}/${m.id}">▶</a>` : '<span class="muted small">–</span>'}${can && S.mode === 'server' && (sub || a.examOpen) ? `<button class="btn ghost sm" data-act="tfix" data-id="${m.id}" title="Atasi masalah murid ini">🛠</button>` : ''}</td>` : '';
+      const subCell = q ? `<td class="btns" style="flex-wrap:nowrap">${sub && sub.violations ? `<span class="pill bad" title="${sub.violations}× keluar dari halaman ujian${sub.auto ? ' — dikumpulkan otomatis' : ''}">⚠ ${sub.violations}${sub.auto ? ' ⛔' : ''}</span>` : ''}${sub ? `<button class="btn ${sub.result.needsReview ? 'soft' : 'ghost'} sm" data-act="review" data-id="${m.id}">${sub.result.needsReview ? '📝 Koreksi' : '👁 Jawaban'}</button>` : can ? `<a class="btn ghost sm" href="#/ujian/${a.id}/${m.id}">▶</a>` : '<span class="muted small">–</span>'}${can && S.mode === 'server' && (sub || a.examOpen) ? `<button class="btn ghost sm" data-act="tfix" data-id="${m.id}" title="Atasi masalah murid ini">🛠</button>` : ''}</td>` : '';
       return `<tr><td class="num">${i + 1}</td><td class="muted small">${esc(m.nis || '')}</td><td class="sticky-col">${esc(m.name)}</td>${cells}${subCell}</tr>`;
     }).join('');
 
@@ -1098,6 +1098,10 @@ B. VII B</pre></div></div></div>
         $$('input[data-note]', v).forEach(inp => inp.addEventListener('change', () => {
           const sid = inp.dataset.note; const o = obj(sid); o.note = inp.value.trim();
           S.state.scores[a.id] = S.state.scores[a.id] || {}; S.state.scores[a.id][sid] = o; recompute(sid); S.save();
+        }));
+        $$('select[data-exam-sel]', v).forEach(sel => sel.addEventListener('change', () => {
+          const k = sel.dataset.examSel, val = +sel.value; linkedAsm(a).forEach(x => { if (canEditAsm(x)) x[k] = val; }); S.save();
+          toast(val < 0 ? 'Pengawasan anti-nyontek dimatikan.' : val === 0 ? 'Murid yang keluar dari halaman soal diberi peringatan & dicatat.' : `Jawaban dikumpulkan otomatis setelah murid ${val}× keluar dari halaman soal.`);
         }));
         $$('select[data-cat]', v).forEach(sel => sel.addEventListener('change', () => {
           const sid = sel.dataset.cat; const o = obj(sid); o.cat = sel.value;
@@ -1219,6 +1223,7 @@ B. VII B</pre></div></div></div>
           <div class="btns" style="margin:6px 0">
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="exam-opt" data-k="shuffle" ${a.shuffle ? 'checked' : ''}> Acak urutan soal</label>
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="exam-opt" data-k="hideScore" ${a.hideScore ? 'checked' : ''}> Sembunyikan nilai dari murid</label>
+            <label class="small" style="display:flex;gap:6px;align-items:center" title="Layar penuh, tombol Kembali ditahan, salin/tempel mati, keluar dari halaman soal dicatat & diberi peringatan">🛡 Anti-nyontek <select data-exam-sel="maxViol" style="padding:4px 8px;font-size:.85rem">${[[-1, 'Mati'], [0, 'Peringatan & catat saja'], [1, 'Kumpulkan otomatis setelah 1× keluar'], [2, 'Kumpulkan otomatis setelah 2× keluar'], [3, 'Kumpulkan otomatis setelah 3× keluar'], [5, 'Kumpulkan otomatis setelah 5× keluar']].map(([v, t]) => `<option value="${v}" ${(a.maxViol === undefined || a.maxViol === null ? 3 : +a.maxViol) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
             ${a.examOpen ? '<button class="btn ghost sm" data-act="exam-newcode">↻ Ganti Token</button>' : ''}
           </div>
           ${a.examOpen ? `<div class="small" style="margin:4px 0 8px">🏫 Kelas: ${linkedAsm(a).map(x => { const c = S.cls(x.classId), sb = st().submissions[x.id] || {}; return c ? `<span class="pill ${x.id === a.id ? 'pri' : ''}">${esc(c.name)} · ${c.students.filter(m => sb[m.id]).length}/${c.students.length}</span>` : ''; }).join(' ')} <button class="btn ghost sm" data-act="exam-link">＋ Kelas lain (token sama)</button></div>` : ''}
@@ -1265,6 +1270,7 @@ B. VII B</pre></div></div></div>
       const res = P.grade(q.questions, sub.answers, manual);
       return `<h2>Jawaban ${esc(stu ? stu.name : '')}</h2>
         <div class="btns" style="margin-bottom:12px"><span class="score-big" style="font-size:2.6rem">${fmt(res.score, 1)}</span><span class="muted">${fmt(res.earned)} / ${fmt(res.total)} poin · dikumpulkan ${new Date(sub.at).toLocaleString('id-ID')}</span></div>
+        ${sub.violations ? `<div class="note bad" style="margin-bottom:12px">⚠ Murid ini <b>${sub.violations}× keluar dari halaman ujian</b> (pindah aplikasi/tab).${sub.auto ? ' Jawaban <b>dikumpulkan otomatis</b> karena batas pelanggaran tercapai.' : ''}</div>` : ''}
         ${q.questions.map((qq, i) => {
           const d = res.detail[i]; const ans = sub.answers[qq.id];
           const pill = d.status === 'benar' ? 'ok' : d.status === 'salah' || d.status === 'kosong' ? 'bad' : 'warn';
@@ -3839,7 +3845,8 @@ B. VII B</pre></div></div></div>
           <div class="row"><label class="field"><span>Pembahasan (kunci) untuk siswa</span><select id="lm-rev">${[['submit', 'Setelah mengumpulkan'], ['due', 'Setelah batas waktu lewat'], ['never', 'Tidak ditampilkan']].map(([v, l]) => `<option value="${v}" ${it.reveal === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
             <div class="field" style="justify-content:flex-end"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-score" ${it.showScore !== false ? 'checked' : ''}> Tampilkan nilai ke siswa</label>
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-shuf" ${it.shuffle ? 'checked' : ''}> Acak urutan soal & pilihan</label>
-            <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-lock" ${it.lockAfterDue ? 'checked' : ''}> Tutup setelah batas waktu</label></div></div>`}
+            <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-lock" ${it.lockAfterDue ? 'checked' : ''}> Tutup setelah batas waktu</label></div></div>
+          <label class="field"><span>🛡 Anti-nyontek (siswa tidak boleh keluar dari halaman soal)</span><select id="lm-viol">${[[-1, 'Mati — tugas rumah biasa'], [0, 'Layar penuh, peringatan & catat pelanggaran'], [1, 'Kumpulkan otomatis setelah 1× keluar'], [2, 'Kumpulkan otomatis setelah 2× keluar'], [3, 'Kumpulkan otomatis setelah 3× keluar'], [5, 'Kumpulkan otomatis setelah 5× keluar']].map(([v, l]) => `<option value="${v}" ${(it.maxViol === undefined || it.maxViol === null ? -1 : +it.maxViol) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
         <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="lm-ok">💾 Simpan</button></div>`, { wide: true, noFocus: true });
       let imgs = (it.images || []).slice();
       const drawImgs = async () => {
@@ -3868,7 +3875,7 @@ B. VII B</pre></div></div></div>
           it.desc = $('#lm-desc', m).value; it.qsetId = $('#lm-qs', m).value; if (!it.qsetId) return toast('Pilih paket soal dari Bank Soal.', 'bad');
           const dv = $('#lm-due', m).value; it.due = dv ? new Date(dv).toISOString() : '';
           it.duration = Math.max(0, +$('#lm-dur', m).value || 0); it.attempts = +$('#lm-att', m).value; it.reveal = $('#lm-rev', m).value;
-          it.showScore = $('#lm-score', m).checked; it.shuffle = $('#lm-shuf', m).checked; it.lockAfterDue = $('#lm-lock', m).checked;
+          it.showScore = $('#lm-score', m).checked; it.shuffle = $('#lm-shuf', m).checked; it.lockAfterDue = $('#lm-lock', m).checked; it.maxViol = +$('#lm-viol', m).value;
         }
         it.updated = Date.now(); if (!it.created) it.created = Date.now();
         const i = s.lmsItems.findIndex(x => x.id === it.id); if (i >= 0) s.lmsItems[i] = it; else s.lmsItems.push(it);
@@ -3888,7 +3895,7 @@ B. VII B</pre></div></div></div>
         box.innerHTML = `<p class="small">${done.length} dari ${d.rows.length} siswa sudah mengumpulkan${done.length ? ' · rata-rata nilai terbaik <b>' + fmt(avg, 1) + '</b>' : ''}.</p>
           <div class="table-wrap"><table id="lr-t"><thead><tr><th class="num">No</th><th>Nama</th><th>Kelas</th><th>Status</th><th class="num">Nilai terbaik</th><th class="num">Percobaan</th><th>Terakhir kumpul</th><th></th></tr></thead><tbody>
           ${d.rows.map((r, i) => { const w = r.work, last = w.done[w.done.length - 1]; return `<tr><td class="num">${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td>
-            <td>${w.done.length ? (last && last.needsReview ? '<span class="pill warn">Perlu koreksi</span>' : '<span class="pill ok">Selesai</span>') : w.open ? '<span class="pill pri">Mengerjakan</span>' : '<span class="pill bad">Belum</span>'}</td>
+            <td>${w.viol ? `<span class="pill bad" title="${w.viol}× keluar dari halaman soal${w.done.some(x => x.auto) ? ' — dikumpulkan otomatis' : ''}">⚠ ${w.viol}${w.done.some(x => x.auto) ? ' ⛔' : ''}</span> ` : ''}${w.done.length ? (last && last.needsReview ? '<span class="pill warn">Perlu koreksi</span>' : '<span class="pill ok">Selesai</span>') : w.open ? '<span class="pill pri">Mengerjakan</span>' : '<span class="pill bad">Belum</span>'}</td>
             <td class="num"><b>${w.best === null ? '–' : fmt(w.best, 1)}</b></td><td class="num">${w.done.length}</td><td class="small">${esc(tglJam(last && last.at))}</td>
             <td class="btns">${w.done.map(x => `<button class="btn ghost sm" data-ans="${esc(r.id)}" data-att="${x.attempt}" data-n="${esc(r.name)}" title="Lihat jawaban percobaan ${x.attempt}">👁 ${x.attempt}</button>`).join('')}${w.done.length || w.open ? `<button class="btn ghost sm" data-redo="${esc(r.id)}" data-n="${esc(r.name)}" title="Hapus jawaban agar siswa bisa mengerjakan ulang">↺</button>` : ''}</td></tr>`; }).join('')}
           </tbody></table></div>`;

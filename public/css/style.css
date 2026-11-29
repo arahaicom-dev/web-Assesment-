@@ -340,6 +340,7 @@ th.sticky-col { z-index: 3; background: var(--surface-2); }
 .empty .big { font-size: 44px; margin-bottom: 6px; }
 .note { padding: 11px 14px; border-radius: 12px; background: var(--primary-soft); font-size: .88rem; border-left: 4px solid var(--primary); }
 .note.warn { background: var(--warn-soft); border-left-color: var(--warn); }
+.note.bad { background: var(--bad-soft); border-left-color: var(--bad); }
 .list-warn { max-height: 140px; overflow: auto; margin: 6px 0 0; padding-left: 18px; font-size: .84rem; }
 .kbd { font-family: ui-monospace, monospace; font-size: .8rem; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); }
 .progress-ring { display: inline-block; }
@@ -1202,3 +1203,21 @@ textarea.ar-input, input.ar-input { font-family: 'Scheherazade New', 'Amiri', se
 .inl-it code { font-size: .7rem; opacity: .7; }
 .ay-prev { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); min-height: 48px; }
 .ay-text { margin-top: 6px; text-align: right; line-height: 2.2; }
+/* Pengawasan ujian (anti-nyontek) */
+.awas-bar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 140; background: hsl(354 70% 46% / .92); color: #fff; font-size: .78rem; padding: 5px 12px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / .2); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+body.awas-on { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.awas-on input, body.awas-on textarea { -webkit-user-select: text; user-select: text; }
+body.awas-on .pwa-bar, body.awas-on .pwa-install { display: none !important; }
+.awas-ov { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 18px; background: hsl(354 60% 18% / .94); backdrop-filter: blur(6px); animation: awasIn .25s ease; }
+.awas-ov.fs, .awas-ov.back { background: hsl(230 40% 14% / .94); }
+.awas-box { width: min(440px, 100%); background: #fff; color: #1c1c28; border-radius: 22px; padding: 26px 22px; text-align: center; box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
+.awas-box h2 { margin: 6px 0 8px; font-size: 1.3rem; color: hsl(354 70% 42%); }
+.awas-ov.fs .awas-box h2, .awas-ov.back .awas-box h2 { color: hsl(250 60% 40%); }
+.awas-box p { margin: 6px 0; line-height: 1.5; }
+.awas-ico { font-size: 54px; line-height: 1; animation: awasShake .6s ease 1; }
+.awas-count { display: inline-block; margin: 10px 0 4px; padding: 6px 14px; border-radius: 999px; background: hsl(354 80% 94%); color: hsl(354 70% 38%); font-size: 1.05rem; }
+.awas-warn { font-size: .9rem; color: hsl(354 60% 38%); }
+.awas-btn { margin-top: 14px; width: 100%; border: 0; border-radius: 14px; padding: 14px; font: inherit; font-weight: 800; font-size: 1.02rem; color: #fff; background: linear-gradient(135deg, hsl(250 70% 56%), hsl(280 70% 56%)); cursor: pointer; box-shadow: 0 6px 0 hsl(250 50% 38%); }
+.awas-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 hsl(250 50% 38%); }
+@keyframes awasIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes awasShake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }

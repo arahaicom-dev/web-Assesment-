@@ -72,16 +72,19 @@ function lms_items_for($tid, $classId) {
 function lms_due_passed($it) { $d = prop($it, 'due'); return $d && strtotime($d) !== false && strtotime($d) < time(); }
 /** Ringkasan pengerjaan tugas seorang siswa. */
 function lms_work_summary($tid, $itemId, $sid) {
-  $rows = rows('SELECT attempt, score, submitted_at, started_ms, result FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? ORDER BY attempt', array($tid, $itemId, $sid));
-  $done = array(); $open = null; $best = null;
+  $rows = rows('SELECT * FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? ORDER BY attempt', array($tid, $itemId, $sid));
+  $done = array(); $open = null; $best = null; $viol = 0;
   foreach ($rows as $r) {
+    $viol += isset($r['violations']) ? (int)$r['violations'] : 0;
     if ($r['submitted_at'] === null) { $open = (int)$r['attempt']; continue; }
     $res = json_decode((string)$r['result'], true);
-    $done[] = array('attempt' => (int)$r['attempt'], 'score' => $r['score'] === null ? null : (float)$r['score'], 'at' => $r['submitted_at'], 'needsReview' => !empty($res['needsReview']));
+    $done[] = array('attempt' => (int)$r['attempt'], 'score' => $r['score'] === null ? null : (float)$r['score'], 'at' => $r['submitted_at'], 'needsReview' => !empty($res['needsReview']), 'viol' => isset($r['violations']) ? (int)$r['violations'] : 0, 'auto' => !empty($res['auto']));
     if ($r['score'] !== null && ($best === null || (float)$r['score'] > $best)) $best = (float)$r['score'];
   }
-  return array('done' => $done, 'open' => $open, 'best' => $best);
+  return array('done' => $done, 'open' => $open, 'best' => $best, 'viol' => $viol);
 }
+/** Pengawasan anti-nyontek tugas: -1 = mati (bawaan untuk tugas rumah), 0 = catat, N = kumpul otomatis setelah N kali keluar. */
+function lms_watch($it) { $w = prop($it, 'maxViol', null); return ($w === null || $w === '') ? -1 : max(-1, min(20, (int)$w)); }
 /** Siswa yang sedang login (token siswa). */
 function lms_student() {
   $t = bearer_token();
@@ -201,7 +204,7 @@ function lms_route($route, $seg, $method, $body) {
         $pub = array(); foreach ($questions as $q) $pub[] = public_q($q, $it->id . $me['sid'] . $att, (bool)prop($it, 'shuffle'));
         if (prop($it, 'shuffle')) { mt_srand(crc32($it->id . $me['sid'] . $att)); $pub = shuffle_keep_passages($pub, function ($q) { return isset($q['passage']['id']) ? $q['passage']['id'] : null; }); mt_srand(); }
         out(array('attempt' => $att, 'questions' => $pub, 'answers' => (object)(json_decode((string)$row['answers'], true) ?: array()), 'startedAt' => (int)$row['started_ms'],
-          'duration' => (int)prop($it, 'duration', 0), 'instructions' => (string)prop($qs, 'instructions', ''), 'serverTime' => now_ms()));
+          'duration' => (int)prop($it, 'duration', 0), 'watch' => lms_watch($it), 'instructions' => (string)prop($qs, 'instructions', ''), 'serverTime' => now_ms()));
       }
       $clean = function () use ($body, $questions, $tid) {
         $ids = array(); foreach ($questions as $q) $ids[$q->id] = true;
@@ -213,10 +216,20 @@ function lms_route($route, $seg, $method, $body) {
         q('UPDATE lms_work SET answers = ? WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL', array(jenc((object)$clean()), $tid, $it->id, $me['sid'], $w['open']));
         out(array('ok' => true));
       }
+      if ($sub === 'pelanggaran' && $method === 'POST') {
+        $wt = lms_watch($it);
+        if ($w['open'] === null) out(array('locked' => true, 'submitted' => true, 'violations' => 0, 'max' => $wt));
+        if ($wt < 0) out(array('locked' => false, 'violations' => 0, 'max' => 0));
+        if (!has_column(db(), 'lms_work', 'violations')) db()->exec('ALTER TABLE lms_work ADD violations INT NOT NULL DEFAULT 0');
+        q('UPDATE lms_work SET violations = violations + 1 WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, $me['sid'], $w['open']));
+        $v = (int)one('SELECT violations FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, $me['sid'], $w['open']))['violations'];
+        out(array('violations' => $v, 'max' => $wt, 'locked' => $wt > 0 && $v >= $wt));
+      }
       if ($sub === 'unggah' && $method === 'POST') { if ($w['open'] === null) bad(409, 'Tugas sudah dikumpulkan.'); $ref = store_media($tid, prop($body, 'data', '')); out(array('id' => substr($ref, 6))); }
       if ($sub === 'kumpul' && $method === 'POST') {
         if ($w['open'] === null) bad(409, 'Tugas ini sudah dikumpulkan.');
         $ans = $clean(); $res = grade($questions, $ans);
+        if (lms_watch($it) > 0 && has_column(db(), 'lms_work', 'violations')) { $vr = one('SELECT violations FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, $me['sid'], $w['open'])); if ($vr && (int)$vr['violations'] >= lms_watch($it)) $res['auto'] = true; }
         q('UPDATE lms_work SET answers = ?, result = ?, score = ?, submitted_at = NOW() WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL',
           array(jenc((object)$ans), jenc($res), $res['score'], $tid, $it->id, $me['sid'], $w['open']));
         $show = prop($it, 'showScore') !== false; $rev = (string)prop($it, 'reveal', 'submit');

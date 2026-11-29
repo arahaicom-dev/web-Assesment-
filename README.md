@@ -136,6 +136,19 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Anti-nyontek: siswa tidak bisa keluar dari halaman soal (v5.27)
+
+Berlaku di **Ujian Token** (bawaan: aktif, kumpul otomatis setelah 3× keluar), **tugas Kelas Online** (bawaan: mati — aktifkan per tugas) dan **Mode Ujian** (sudah ada sejak v5).
+
+- **Layar penuh** otomatis saat mulai; bila keluar dari layar penuh muncul layar *"Ujian harus di layar penuh"*.
+- **Pindah aplikasi/tab, menarik notifikasi, mengunci layar** → peringatan merah besar *"Kamu keluar dari halaman ujian!"* + hitungan *Pelanggaran ke-1 dari 3*, dicatat di server.
+- Batas tercapai → **jawaban dikumpulkan otomatis** (layar *"Ujian dikumpulkan otomatis"*).
+- **Tombol Kembali** HP ditahan; menutup/memuat ulang halaman diminta konfirmasi (dan tidak dihitung pelanggaran); tombol *Simpan & keluar* di LMS disembunyikan.
+- **Salin, tempel, potong, klik kanan, pilih teks, Ctrl+P/Ctrl+S** dinonaktifkan; memilih foto/berkas jawaban tidak dihitung pelanggaran.
+- Guru mengatur di panel token (*🛡 Anti-nyontek*: Mati / Peringatan & catat saja / kumpul otomatis setelah 1, 2, 3, 5× keluar) atau di pengaturan tugas LMS. Hasil: tanda **⚠ n** (⛔ = dikumpulkan otomatis) di daftar nilai, keterangan di lembar jawaban, dan di rekap tugas LMS.
+- Kode: `public/js/awas.js` (modul bersama), endpoint `exam/{token}/violation` & `siswa/item/{id}/pelanggaran`; kolom `violations` ditambahkan otomatis ke `exam_drafts` / `lms_work`.
+- Catatan: browser tidak bisa mengunci HP sepenuhnya (mis. screenshot atau HP kedua); fitur ini mendeteksi, memperingatkan dan mencatat.
+
 ## Ayat Al-Qur'an otomatis — Mushaf Standar Indonesia/Kemenag (v5.25–v5.26)
 
 - Ekstrak PDF tidak pernah bisa 100% benar untuk huruf Arab (huruf bersambung, harakat, simbol "≡"). Karena itu, bila soal menyebut **rujukan ayat** — mis. `Q.S. az-Zukhruf/43:13`, `Q.S. an-Nisā'/4:59`, `(Q.S. Al-Baqarah: 183)`, `QS. Āli 'Imrān ayat 104`, `QS. al-Ikhlas/112:1-4` — teks Arab yang rusak di dekat rujukan itu **diganti dengan teks Mushaf Al-Qur'an Standar Indonesia (Kemenag, Rasm Usmani Indonesia)**, sama seperti di buku PAI. Bila yang dikutip hanya potongan ayat, potongannya dicari dengan penjajaran urutan huruf, sehingga yang dipakai hanya bagian yang dikutip; rentang ayat diberi nomor ﴿١﴾ ﴿٢﴾ ….

@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.26.0');
+define('APP_VERSION', '5.27.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -1164,6 +1164,9 @@ try {
       return array('err' => 'Nama murid tidak ditemukan.');
     };
     $action = isset($seg[2]) ? $seg[2] : '';
+    // Pengawasan anti-nyontek: -1 = mati, 0 = catat saja, N = kumpulkan otomatis setelah N kali keluar (bawaan 3)
+    $watch = prop($a, 'maxViol', null); $watch = ($watch === null || $watch === '') ? 3 : max(-1, min(20, (int)$watch));
+    $viol_col = function () { if (!has_column(db(), 'exam_drafts', 'violations')) db()->exec('ALTER TABLE exam_drafts ADD violations INT NOT NULL DEFAULT 0'); };
 
     if ($action === '' && $method === 'GET') {
       $list = array(); $clsNames = array();
@@ -1174,7 +1177,7 @@ try {
         foreach ((array)prop($e1['cls'], 'students', array()) as $s1) $list[] = array('id' => $s1->id, 'name' => prop($s1, 'name', ''), 'cls' => count($exs) > 1 ? $cn : '', 'needNis' => trim((string)prop($s1, 'nis', '')) !== '', 'done' => isset($done[$s1->id]));
       }
       out(array(
-        'assessment' => array('title' => prop($a, 'title', ''), 'type' => prop($a, 'type'), 'duration' => (int)prop($a, 'duration', 0), 'questionCount' => count($questions)),
+        'assessment' => array('title' => prop($a, 'title', ''), 'type' => prop($a, 'type'), 'duration' => (int)prop($a, 'duration', 0), 'questionCount' => count($questions), 'watch' => $watch),
         'className' => implode(', ', $clsNames), 'subjectName' => $ex['subj'] ? prop($ex['subj'], 'name', '') : '',
         'schoolName' => $ex['settings'] ? prop($ex['settings'], 'schoolName', '') : '',
         'students' => $list
@@ -1197,7 +1200,7 @@ try {
       if (prop($a, 'shuffle')) { mt_srand(crc32($a->id . $sid)); $qs = shuffle_keep_passages($qs, function ($q) { return isset($q['passage']['id']) ? $q['passage']['id'] : null; }); mt_srand(); }
       $dr = one('SELECT data, started_ms, reopened_ms FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid));
       $resume = $dr ? array('answers' => (object)(json_decode($dr['data'], true) ?: array()), 'startedAt' => (int)$dr['started_ms'], 'reopenedAt' => (int)$dr['reopened_ms']) : null;
-      out(array('submitted' => false, 'resume' => $resume, 'instructions' => (string)prop($ex['qset'], 'instructions', ''), 'student' => array('id' => $chk['st']->id, 'name' => prop($chk['st'], 'name', '')), 'questions' => $qs, 'duration' => (int)prop($a, 'duration', 0), 'serverTime' => round(microtime(true) * 1000)));
+      out(array('submitted' => false, 'resume' => $resume, 'instructions' => (string)prop($ex['qset'], 'instructions', ''), 'student' => array('id' => $chk['st']->id, 'name' => prop($chk['st'], 'name', '')), 'questions' => $qs, 'duration' => (int)prop($a, 'duration', 0), 'watch' => $watch, 'serverTime' => round(microtime(true) * 1000)));
     }
 
     if ($action === 'save' && $method === 'POST') {
@@ -1212,6 +1215,18 @@ try {
       q('INSERT INTO exam_drafts (tenant_id, assessment_id, student_id, data, started_ms) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE data = VALUES(data), started_ms = IF(started_ms > 0 AND (reopened_ms = 0 OR started_ms >= reopened_ms), LEAST(started_ms, VALUES(started_ms)), VALUES(started_ms))',
         array($tid, $a->id, $sid, jenc((object)$clean), $stm));
       out(array('ok' => true));
+    }
+
+    if ($action === 'violation' && $method === 'POST') {
+      $sid = (string)prop($body, 'studentId', '');
+      $chk = $find_student($sid, prop($body, 'nis', ''));
+      if (isset($chk['err'])) bad(401, $chk['err']);
+      if ($watch < 0) out(array('violations' => 0, 'max' => 0, 'locked' => false));
+      if (one('SELECT 1 AS x FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid))) out(array('submitted' => true, 'locked' => true, 'violations' => 0, 'max' => $watch));
+      $viol_col();
+      q("INSERT INTO exam_drafts (tenant_id, assessment_id, student_id, data, started_ms, violations) VALUES (?,?,?,'{}',?,1) ON DUPLICATE KEY UPDATE violations = violations + 1", array($tid, $a->id, $sid, max(0, (int)prop($body, 'startedAt', 0))));
+      $v = (int)one('SELECT violations FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid))['violations'];
+      out(array('violations' => $v, 'max' => $watch, 'locked' => $watch > 0 && $v >= $watch));
     }
 
     if ($action === 'media' && $method === 'POST') {
@@ -1237,7 +1252,9 @@ try {
       try {
         if (one('SELECT 1 AS x FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ? FOR UPDATE', array($tid, $a->id, $sid))) { $pdo->rollBack(); bad(409, 'Jawaban kamu sudah pernah dikumpulkan.'); }
         $started = (float)prop($body, 'startedAt', 0);
-        $sub = array('answers' => $clean ? $clean : new stdClass(), 'manual' => new stdClass(), 'result' => $result, 'at' => round(microtime(true) * 1000),
+        $vio = 0;
+        if (has_column($pdo, 'exam_drafts', 'violations')) { $dv = one('SELECT violations FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid)); $vio = $dv ? (int)$dv['violations'] : 0; }
+        $sub = array('violations' => $vio, 'auto' => (bool)prop($body, 'auto', false),'answers' => $clean ? $clean : new stdClass(), 'manual' => new stdClass(), 'result' => $result, 'at' => round(microtime(true) * 1000),
           'duration' => $started ? max(0, (int)round((microtime(true) * 1000 - $started) / 1000)) : null, 'online' => true);
         q('INSERT INTO submissions (tenant_id, assessment_id, student_id, data) VALUES (?,?,?,?)', array($tid, $a->id, $sid, jenc($sub)));
         q('DELETE FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid));
