@@ -3,8 +3,32 @@
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /** Teks aman + pecahan "a/b" ditampilkan bersusun (tanggal 12/03/2024 & satuan km/jam tidak diubah). */
-  function rich(t) {
+  /* ---------- Teks Arab ----------
+   * - Teks Arab yang diketik/ditempel: dibungkus <span class="ar"> (font Amiri Quran, kanan-ke-kiri, lebih besar).
+   * - Teks Arab dari PDF (sering rusak saat diekstrak) disimpan sebagai potongan gambar di soal: q.inl = { id: {u, h} },
+   *   di teks ditulis {{arab:id}}. Registri INL mengumpulkan gambar dari soal yang sedang ditampilkan. */
+  const INL = {};
+  function reg(o) {
+    if (!o || typeof o !== 'object') return;
+    if (o.inl) Object.assign(INL, o.inl);
+    if (o.passage && o.passage.inl) Object.assign(INL, o.passage.inl);
+  }
+  const AR = '\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF';
+  const AR_RUN = new RegExp('[' + AR + '](?:[' + AR + '\\s\\u200c\\u200d0-9.,:;!?()\\[\\]«»\\-–]*[' + AR + '])?', 'g');
+  function arabize(html) {
+    return html.replace(/\{\{arab:([A-Za-z0-9_-]+)\}\}/g, (m, id) => {
+      const im = INL[id];
+      if (!im) return '<span class="ar-miss">[teks Arab]</span>';
+      const u = typeof im === 'string' ? im : im.u, h = typeof im === 'object' && im.h ? +im.h : 0;
+      return `<img class="ar-img zoomable" src="${u}" alt="teks Arab"${h ? ` style="height:${Math.max(1.4, Math.min(9, h)).toFixed(2)}em"` : ''}>`;
+    }).replace(AR_RUN, m => `<span class="ar" dir="rtl" lang="ar">${m}</span>`);
+  }
+  /** Teks aman + pecahan "a/b" ditampilkan bersusun (tanggal 12/03/2024 & satuan km/jam tidak diubah). ctx = soal (untuk gambar teks Arab). */
+  function rich(t, ctx) {
+    reg(ctx);
+    return arabize(rich0(t));
+  }
+  function rich0(t) {
     const txt = String(t == null ? '' : t);
     if (/^\s*\|.*\|\s*$/m.test(txt)) {
       // blok tabel "| a | b |" → <table>; baris pemisah "|---|" diabaikan
@@ -59,7 +83,8 @@
   /** Versi soal untuk murid (tanpa kunci). Sama dengan public_q() di server PHP. */
   function publicView(q, seed) {
     const v = { id: q.id, type: q.type, text: q.text || '', image: q.image || null, points: q.points };
-    if (q.passage && (q.passage.text || q.passage.title || q.passage.image)) v.passage = { id: q.passage.id, title: q.passage.title || '', text: q.passage.text || '', image: q.passage.image || null };
+    if (q.inl) v.inl = q.inl;
+    if (q.passage && (q.passage.text || q.passage.title || q.passage.image)) v.passage = { id: q.passage.id, title: q.passage.title || '', text: q.passage.text || '', image: q.passage.image || null, inl: q.passage.inl || undefined };
     seed = seed || q.id;
     if (q.type === 'pg' || q.type === 'pgk' || q.type === 'polling') v.options = (q.options || []).map(o => ({ label: o.label, text: o.text }));
     if (q.type === 'pgk') v.multi = true;
@@ -81,7 +106,7 @@
    * ctx: { onChange(ansString), media(dataURL) → Promise<string> (opsional: unggah gambar/suara), readonly }
    */
   function mount(el, v, ans, ctx) {
-    ctx = ctx || {};
+    ctx = ctx || {}; reg(v);
     let st = { ans: ans == null ? '' : String(ans), sel: null };
     const set = a => { st.ans = a; if (ctx.onChange) ctx.onChange(a); draw(); };
     const draw = () => { el.innerHTML = `<div class="qt qt-${v.type}">${HINT[v.type] ? `<div class="qt-hint">${HINT[v.type]}</div>` : ''}${body()}</div>`; bind(); };
@@ -369,6 +394,7 @@
   /** Kotak teks bacaan (stimulus) di atas soal. */
   function passageHTML(v, opts) {
     const ps = v && v.passage; if (!ps) return '';
+    reg(v);
     opts = opts || {};
     return `<details class="passage" ${opts.closed ? '' : 'open'}><summary><span class="pz-ic">📖</span><b>${esc(ps.title || 'Teks bacaan')}</b>${opts.note ? `<span class="pz-note">${esc(opts.note)}</span>` : ''}<span class="pz-tog"></span></summary>
       <div class="passage-body">${passageBody(ps)}</div></details>`;
@@ -385,7 +411,7 @@
     const before = ti < 0 ? text : lines.slice(0, ti).join('\n'), after = ti < 0 ? '' : lines.slice(ti).join('\n');
     return (before.trim() ? `<div class="pz-text">${rich(before)}</div>` : '') + img + (after.trim() ? `<div class="pz-text">${rich(after)}</div>` : '');
   }
-  const QT = { rich, passageHTML, instructionsHTML, DEFAULT_INSTR, TYPES, ORDER, publicView, mount, editor, bindEditor, convert, blank, hasKey, keyText, answerHTML, segs };
+  const QT = { rich, reg, passageHTML, instructionsHTML, DEFAULT_INSTR, TYPES, ORDER, publicView, mount, editor, bindEditor, convert, blank, hasKey, keyText, answerHTML, segs };
   if (typeof window !== 'undefined') window.QT = QT;
   if (typeof module !== 'undefined' && module.exports) module.exports = QT;
 })();

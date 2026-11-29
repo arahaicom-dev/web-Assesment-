@@ -820,6 +820,8 @@
    * items: [{str, x, y, w, h}], pageWidth
    * Mengembalikan { lines: [{text, y, group}], gx, hasSpan } — group = urutan baca kolom.
    */
+  const AR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  const rowArText = r => r._ar !== undefined ? r._ar : (r._ar = r.items.map(x => x.str).join(''));
   function layoutLines(items, pageWidth) {
     items = items.filter(it => it.str && it.str.trim() !== '' || it.str === ' ');
     if (!items.length) return { lines: [], gx: null, hasSpan: false };
@@ -876,9 +878,29 @@
       for (const r of rows) {
         if (r.tableText) { out.push({ text: r.tableText, y: r.y, group: gi }); continue; }
         r.items.sort((a, b) => a.x - b.x);
-        let s = '', prevEnd = null;
+        let s = '', prevEnd = null, run = null;
+        const arab = [];
+        const flush = () => {
+          if (!run) return;
+          arab.push({ x1: run.x1, x2: run.x2, y1: run.yMin - run.h * 0.5, y2: run.yMax + run.h * 1.1, h: run.h });
+          if (s && !/\s$/.test(s)) s += ' ';
+          s += '{{arab #' + (arab.length - 1) + '}} ';
+          run = null;
+        };
         for (const it of r.items) {
           if (!it.str.trim()) continue; // spasi sisipan pdf.js: jarak dihitung dari posisi teks sebenarnya
+          // teks Arab dari PDF sering rusak (huruf hilang/terbalik): simpan sebagai potongan gambar halaman
+          // huruf yang rusak di PDF sering muncul sebagai simbol tak dikenal (\uFFFD, \u2261, area privat): selama potongan Arab
+          // berjalan, semua yang bukan huruf/angka Latin ikut menjadi bagian potongan itu
+          if (AR_RE.test(it.str) || (!/[A-Za-z0-9]/.test(it.str) && (run || AR_RE.test(rowArText(r)) && /[^\x00-\x7F]/.test(it.str)))) {
+            const h = it.h || 10;
+            if (run && it.x - run.x2 > h * 4) flush();
+            if (!run) run = { x1: it.x, x2: it.x + it.w, yMin: it.y, yMax: it.y, h };
+            else { run.x1 = Math.min(run.x1, it.x); run.x2 = Math.max(run.x2, it.x + it.w); run.yMin = Math.min(run.yMin, it.y); run.yMax = Math.max(run.yMax, it.y); run.h = Math.max(run.h, h); }
+            prevEnd = it.x + it.w;
+            continue;
+          }
+          flush();
           if (prevEnd !== null) {
             const gap = it.x - prevEnd;
             const sz = it.h || 10;
@@ -888,7 +910,8 @@
           s += it.str;
           prevEnd = it.x + it.w;
         }
-        out.push({ text: s.replace(/\s+$/, ''), y: r.y, group: gi });
+        flush();
+        out.push({ text: s.replace(/\s+$/, ''), y: r.y, group: gi, arab });
       }
     });
     return { lines: out, gx, hasSpan };
@@ -995,7 +1018,7 @@
     const lib = (typeof window !== 'undefined') && window.pdfjsLib;
     if (!lib) throw new Error('Pustaka PDF belum termuat.');
     const doc = await lib.getDocument({ data: arrayBuffer }).promise;
-    const all = [], meta = [], images = [];
+    const all = [], meta = [], images = [], arab = [];
     let charCount = 0;
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
@@ -1006,7 +1029,11 @@
       try { geo = await pageImages(page, lib); } catch (e) { /* tanpa info gambar/garis */ }
       try { items = mergeFractions(items, geo.bars); } catch (e) { /* biarkan apa adanya */ }
       const lay = layoutLines(items, vp.width);
-      lay.lines.forEach(l => { all.push(l.text); meta.push({ page: p, group: l.group, y: l.y }); });
+      lay.lines.forEach(l => {
+        let t = l.text;
+        (l.arab || []).forEach((bx, k) => { arab.push(Object.assign({ page: p }, bx)); t = t.replace('{{arab #' + k + '}}', '{{arab #' + (arab.length - 1) + '}}'); });
+        all.push(t); meta.push({ page: p, group: l.group, y: l.y });
+      });
       charCount += lay.lines.map(l => l.text).join('').replace(/\s/g, '').length;
       all.push(''); meta.push(null);
       try {
@@ -1019,7 +1046,7 @@
       } catch (e) { /* abaikan: gambar tetap bisa diambil manual */ }
       if (onProgress) onProgress(p, doc.numPages);
     }
-    return { lines: all, meta, images, pages: doc.numPages, charCount, doc };
+    return { lines: all, meta, images, arab, pages: doc.numPages, charCount, doc };
   }
 
   return {

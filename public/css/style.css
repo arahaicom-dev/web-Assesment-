@@ -1188,3 +1188,14 @@ body.pn-dragging, body.pn-dragging * { cursor: grabbing !important; user-select:
 .lm-img button { position: absolute; top: 2px; right: 2px; padding: 2px 6px; }
 .lms-prog .bar { height: 8px; border-radius: 99px; background: hsl(var(--h) 30% 50% / .18); overflow: hidden; }
 .lms-prog .bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #7c5cff); border-radius: 99px; }
+
+/* ---------- Teks Arab ---------- */
+.ar { font-family: 'Amiri Quran', 'Amiri', 'Traditional Arabic', 'Scheherazade New', 'Noto Naskh Arabic', serif; font-size: 1.55em; line-height: 2.1; direction: rtl; unicode-bidi: isolate; font-weight: 400; letter-spacing: 0; }
+.ar-img { display: inline-block; height: 2.4em; max-width: 100%; width: auto; object-fit: contain; vertical-align: middle; border-radius: 4px; background: #fff; margin: 2px 0; }
+.ar-miss { color: var(--muted); font-style: italic; }
+textarea.ar-input, input.ar-input { font-family: 'Amiri Quran', 'Amiri', serif; font-size: 1.35rem; direction: rtl; }
+.inl-prev { margin: 6px 0 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--border); }
+.inl-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.inl-it { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 100%; }
+.inl-it img { max-height: 46px; max-width: 100%; background: #fff; border-radius: 6px; border: 1px solid var(--border); }
+.inl-it code { font-size: .7rem; opacity: .7; }

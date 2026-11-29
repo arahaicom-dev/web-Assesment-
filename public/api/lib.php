@@ -532,8 +532,10 @@ function seeded_shuffle($arr, $seed) {
 function public_q($q, $seed = '', $shuffleOpt = false) {
   $t = prop($q, 'type'); $seed = $seed . $q->id;
   $v = array('id' => $q->id, 'type' => $t, 'text' => (string)prop($q, 'text', ''), 'image' => prop($q, 'image'), 'points' => prop($q, 'points'));
+  // potongan gambar teks Arab dari PDF ({{arab:id}} di teks) — bukan kunci jawaban
+  $inl = prop($q, 'inl'); if (is_object($inl) || is_array($inl)) $v['inl'] = $inl;
   $ps = prop($q, 'passage');
-  if (is_object($ps) || is_array($ps)) { $ps = arr_of($ps); if (!empty($ps['text']) || !empty($ps['title']) || !empty($ps['image'])) $v['passage'] = array('id' => isset($ps['id']) ? (string)$ps['id'] : '', 'title' => isset($ps['title']) ? (string)$ps['title'] : '', 'text' => isset($ps['text']) ? (string)$ps['text'] : '', 'image' => isset($ps['image']) ? $ps['image'] : null); }
+  if (is_object($ps) || is_array($ps)) { $ps = arr_of($ps); if (!empty($ps['text']) || !empty($ps['title']) || !empty($ps['image'])) { $v['passage'] = array('id' => isset($ps['id']) ? (string)$ps['id'] : '', 'title' => isset($ps['title']) ? (string)$ps['title'] : '', 'text' => isset($ps['text']) ? (string)$ps['text'] : '', 'image' => isset($ps['image']) ? $ps['image'] : null); if (!empty($ps['inl'])) $v['passage']['inl'] = $ps['inl']; } }
   if ($t === 'pg' || $t === 'pgk' || $t === 'polling') {
     $opts = array(); foreach (arr_of(prop($q, 'options', array())) as $o) { $o = arr_of($o); $opts[] = array('label' => $o['label'], 'text' => isset($o['text']) ? $o['text'] : ''); }
     $v['options'] = $shuffleOpt ? seeded_shuffle($opts, $seed . 'o') : $opts;

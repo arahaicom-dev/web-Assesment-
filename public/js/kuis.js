@@ -262,7 +262,7 @@
     if (d.finished) return waitEnd();
     if (d.redemption && d.redemption.n === 1 && !G.redShown) { G.redShown = true; return redemptionIntro(d.redemption.of); }
     G.q = d.question; G.busy = false; G.red = d.redemption;
-    const q = d.question;
+    const q = d.question; QT.reg(q);
     let body;
     if (q.type === 'pg') body = `<div class="kz-opts n${q.options.length}">${q.options.map((o, k) => `<button class="kz-opt c${k % 6}" data-v="${esc(o.label)}"><span class="kz-opt-l">${'ABCDEF'[k]}</span><span>${QT.rich(o.text)}</span></button>`).join('')}</div>`;
     else if (q.type === 'bs') body = `<div class="kz-opts n2"><button class="kz-opt c3" data-v="B"><span class="kz-opt-l">✓</span><span>Benar</span></button><button class="kz-opt c0" data-v="S"><span class="kz-opt-l">✗</span><span>Salah</span></button></div>`;
@@ -273,7 +273,7 @@
       <div class="kz-q-head"><span class="kz-pill">${d.redemption ? '🔁' : `${d.index} / ${d.total}`}</span><div class="kz-timebar"><i id="tb"></i></div><span class="kz-sec" id="sec">${d.time}</span></div>
       ${q.type === 'pg' || q.type === 'bs' || q.type === 'isian' ? '' : `<div class="kz-type">${typeLabel(q.type)}</div>`}
       ${QT.passageHTML(q)}
-      <div class="kz-card kz-q-card">${q.image && !ownImg(q.type) ? `<img src="${q.image}" alt="" class="kz-img zoomable">` : ''}${hideText(q.type) ? '<div class="kz-q-text small">Lengkapi kalimat berikut.</div>' : `<div class="kz-q-text">${QT.rich(q.text)}</div>`}</div>
+      <div class="kz-card kz-q-card">${q.image && !ownImg(q.type) ? `<img src="${q.image}" alt="" class="kz-img zoomable">` : ''}${hideText(q.type) ? '<div class="kz-q-text small">Lengkapi kalimat berikut.</div>' : `<div class="kz-q-text">${QT.rich(q.text, q)}</div>`}</div>
       ${body}<div id="pu-bar"></div></div>`;
     const host = $('#qt-host');
     if (host) { const h = QT.mount(host, q, '', {}); $('#qt-send').onclick = () => send(h.get() || ''); }
@@ -463,7 +463,7 @@
           <div class="exam-qhead"><span class="grade">${E.idx + 1}</span><span class="pill">${typeLabel(q.type)}</span><span class="small muted" style="margin-left:auto">Soal ${E.idx + 1} dari ${n}</span></div>
           ${QT.passageHTML(q)}
           ${q.image && !ownImg(q.type) ? `<img src="${q.image}" alt="" class="kz-img zoomable">` : ''}
-          ${hideText(q.type) ? '' : `<div class="q-text" style="font-size:1.1rem;margin-bottom:14px">${QT.rich(q.text)}</div>`}
+          ${hideText(q.type) ? '' : `<div class="q-text" style="font-size:1.1rem;margin-bottom:14px">${QT.rich(q.text, q)}</div>`}
           <div id="qt-host"></div>
           <div class="btns" style="justify-content:space-between;margin-top:16px">
             <button class="btn ghost" id="ex-prev" ${E.idx === 0 ? 'disabled' : ''}>← Sebelumnya</button>

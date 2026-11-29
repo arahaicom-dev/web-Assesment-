@@ -165,7 +165,7 @@
       <div class="bl-card bl-q pop"><div class="bl-qn"><span>${R.idx + 1}</span><small>Soal ${R.idx + 1} dari ${qs.length}</small></div>
         ${QT.passageHTML(q)}
         ${q.image && ['titik', 'label', 'gambar'].indexOf(q.type) < 0 ? `<img src="${q.image}" alt="" class="q-img zoomable">` : ''}
-        ${q.type === 'seret' || q.type === 'dropdown' ? '' : `<div class="q-text bl-qt">${QT.rich(q.text)}</div>`}
+        ${q.type === 'seret' || q.type === 'dropdown' ? '' : `<div class="q-text bl-qt">${QT.rich(q.text, q)}</div>`}
         <div id="qt-host"></div>
         <div class="bl-nav"><button class="btn ghost" id="prev" ${R.idx ? '' : 'disabled'}>←</button>${R.idx < qs.length - 1 ? '<button class="btn lg" id="next">Berikutnya →</button>' : '<button class="btn ok lg" id="sub">✔ Kumpulkan</button>'}</div></div>
       <div class="bl-card"><div class="qnav">${qs.map((x, i) => `<button class="${i === R.idx ? 'cur' : answered(x) ? 'done' : ''}" data-i="${i}">${i + 1}</button>`).join('')}</div>
@@ -215,7 +215,7 @@
     const ST = { benar: ['ok', '✔ Benar'], salah: ['bad', '✕ Salah'], sebagian: ['warn', '◐ Sebagian'], kosong: ['', '— Kosong'], 'perlu koreksi': ['warn', '✎ Dikoreksi guru'], dikoreksi: ['ok', '✎ Dikoreksi'] };
     const show = (q, a) => { try { return QT.answerHTML(q, a); } catch (e) { return esc(a || '–'); } };
     view.innerHTML = `<button class="btn ghost sm bl-back" id="back">← Kembali</button><div class="bl-card pop"><h1>💡 Pembahasan</h1><p class="muted">${esc(item.title)}${d.score !== null ? ' · nilai <b>' + fmtN(d.score) + '</b>' : ''}</p></div>
-      ${d.questions.map((q, i) => { const s2 = ST[q.status] || ['', q.status || '']; return `<div class="bl-card bl-rev ${s2[0]}"><div class="bl-qn"><span>${i + 1}</span>${s2[1] ? `<b class="bl-badge ${s2[0]}">${s2[1]}</b>` : ''}</div>${QT.passageHTML(q)}<div class="q-text">${QT.rich(q.text)}</div>
+      ${d.questions.map((q, i) => { const s2 = ST[q.status] || ['', q.status || '']; return `<div class="bl-card bl-rev ${s2[0]}"><div class="bl-qn"><span>${i + 1}</span>${s2[1] ? `<b class="bl-badge ${s2[0]}">${s2[1]}</b>` : ''}</div>${QT.passageHTML(q)}<div class="q-text">${QT.rich(q.text, q)}</div>
         <div class="bl-ans"><div><small>Jawabanmu</small><div>${show(q, q.yours)}</div></div><div class="key"><small>Jawaban benar</small><div>${esc(q.key || '–')}</div></div></div></div>`; }).join('')}
       <button class="btn lg bl-go" id="home">🏠 Kembali ke Beranda</button>`;
     $('#back').onclick = () => openItem(item.id); $('#home').onclick = home; window.scrollTo(0, 0);

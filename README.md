@@ -136,6 +136,12 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Teks Arab & ayat Al-Qur'an (v5.24)
+
+- **Teks Arab yang diketik/ditempel** (soal, pilihan, teks bacaan, materi LMS) otomatis tampil dengan font **Amiri Quran / Amiri** (SIL OFL, `public/fonts/`, hanya diunduh bila ada huruf Arab), arah kanan-ke-kiri, ukuran lebih besar — termasuk harakat & tanda mushaf Utsmani.
+- **Teks Arab dari PDF** hampir selalu rusak saat diekstrak (huruf bersambung tanpa data huruf → hilang/terbalik/simbol "≡"). Pembaca PDF kini mengenali potongan teks Arab, memotongnya sebagai **gambar dari halaman PDF** (persis seperti aslinya) dan menyisipkannya di posisinya: di soal, pilihan, atau teks bacaan (`{{arab:id}}` di teks, gambar di `q.inl` / `passage.inl`). Editor menampilkan pratinjau gambar-gambar ini; hapus penandanya bila ingin mengganti dengan teks Arab ketikan.
+- Berlaku di semua tampilan: editor & pratinjau, ujian token, Kuis Seru, Mode Ujian, Kelas Online, laporan.
+
 ## Kelas Online (LMS) & login siswa (v5.23)
 
 - **Guru** (menu **🏫 Kelas Online**, mode server): pilih kelas → **Buat Kode Kelas** (tautan + QR + bagikan WhatsApp) → buat **Materi** (teks dengan tabel/pecahan, gambar, video YouTube, tautan PDF/Drive) atau **Tugas** (paket soal dari Bank Soal, semua 17 jenis soal) untuk mapel apa pun dan satu/beberapa kelas.

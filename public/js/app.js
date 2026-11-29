@@ -33,7 +33,7 @@
     const pn = all ? passageNums(all, x) : [];
     const showPass = x.passage && (!all || pn[0] === i + 1);
     return `${showPass ? QT.passageHTML(x, { note: pn.length ? 'untuk soal no. ' + numsText(pn) : '' }) : ''}<div class="q-card"><div class="q-head"><span class="qn">${i + 1}</span><span class="pill">${QT.TYPES[x.type].icon} ${TYPE_LABEL[x.type]}</span><span class="pill">${x.points} poin</span>${x.passage && !showPass ? '<span class="pill">📖 teks di atas</span>' : ''}</div>
-      ${x.image && x.type !== 'titik' && x.type !== 'label' ? `<img src="${x.image}" class="zoomable q-img" alt="gambar soal">` : ''}${x.type === 'seret' || x.type === 'dropdown' ? '' : `<div class="q-text">${QT.rich(x.text)}</div>`}
+      ${x.image && x.type !== 'titik' && x.type !== 'label' ? `<img src="${x.image}" class="zoomable q-img" alt="gambar soal">` : ''}${x.type === 'seret' || x.type === 'dropdown' ? '' : `<div class="q-text">${QT.rich(x.text, x)}</div>`}
       <div class="pv-mount" data-pv="${i}"></div>
       ${x.type === 'slide' || x.type === 'polling' ? '' : `<div class="small muted pv-key" style="margin-top:6px">${isManual(x.type) ? 'Pedoman' : 'Kunci'}: <b>${esc(QT.keyText(x))}</b>${QT.hasKey(x) ? '' : ' <span class="pill bad">belum lengkap</span>'}</div>`}</div>`;
   }
@@ -91,7 +91,7 @@
     $$('[data-demo]', root).forEach(el => {
       const t = el.dataset.demo, q = guideExample(t); if (!q) return;
       let ans = '';
-      el.innerHTML = `${q.image && t !== 'titik' && t !== 'label' && t !== 'gambar' ? `<img src="${q.image}" class="q-img">` : ''}${t === 'seret' || t === 'dropdown' ? '' : `<div class="q-text" style="margin-bottom:10px">${QT.rich(q.text)}</div>`}<div class="pd-mount"></div>
+      el.innerHTML = `${q.image && t !== 'titik' && t !== 'label' && t !== 'gambar' ? `<img src="${q.image}" class="q-img">` : ''}${t === 'seret' || t === 'dropdown' ? '' : `<div class="q-text" style="margin-bottom:10px">${QT.rich(q.text, q)}</div>`}<div class="pd-mount"></div>
         ${t === 'slide' ? '' : `<div class="btns" style="margin-top:10px"><button class="btn sm pd-check">✔ Periksa jawaban</button><button class="btn ghost sm pd-reset">↺ Ulang</button></div><div class="pd-res small"></div>`}`;
       const mnt = () => { ans = ''; $('.pd-res', el) && ($('.pd-res', el).innerHTML = ''); QT.mount($('.pd-mount', el), QT.publicView(q, 'demo'), '', { onChange: v => { ans = v; } }); };
       mnt();
@@ -1269,10 +1269,10 @@ B. VII B</pre></div></div></div>
           const d = res.detail[i]; const ans = sub.answers[qq.id];
           const pill = d.status === 'benar' ? 'ok' : d.status === 'salah' || d.status === 'kosong' ? 'bad' : 'warn';
           const ansHtml = reviewAnsHTML(qq, ans);
-          if (d.status === 'tidak dinilai') return `<div class="q-card"><div class="q-head"><span class="qn">${i + 1}</span><span class="pill">${TYPE_LABEL[qq.type]}</span><span class="pill">tidak dinilai</span></div><div class="q-text small">${QT.rich(qq.text)}</div>${qq.type === 'polling' ? `<div class="small" style="margin-top:6px">${ansHtml}</div>` : ''}</div>`;
+          if (d.status === 'tidak dinilai') return `<div class="q-card"><div class="q-head"><span class="qn">${i + 1}</span><span class="pill">${TYPE_LABEL[qq.type]}</span><span class="pill">tidak dinilai</span></div><div class="q-text small">${QT.rich(qq.text, qq)}</div>${qq.type === 'polling' ? `<div class="small" style="margin-top:6px">${ansHtml}</div>` : ''}</div>`;
           return `<div class="q-card"><div class="q-head"><span class="qn">${i + 1}</span><span class="pill">${TYPE_LABEL[qq.type]}</span><span class="pill ${pill}">${d.status}</span>
             <span style="margin-left:auto" class="small">Skor: <input type="number" class="score" step="0.5" min="0" max="${d.pts}" data-man="${qq.id}" value="${d.got}"${canRv ? '' : ' disabled'}> / ${d.pts}</span></div>
-            ${QT.passageHTML(qq, { closed: true })}<div class="q-text small">${QT.rich(qq.text)}</div><div class="small" style="margin-top:6px">${ansHtml}</div></div>`;
+            ${QT.passageHTML(qq, { closed: true })}<div class="q-text small">${QT.rich(qq.text, qq)}</div><div class="small" style="margin-top:6px">${ansHtml}</div></div>`;
         }).join('')}
         <div class="foot">${canRv ? '' : '<span class="small muted" style="margin-right:auto">👁 Hanya lihat — koreksi oleh pembuat asesmen atau admin.</span>'}<button class="btn ghost" data-close>Tutup</button>${canRv ? '<button class="btn" id="rv-save">Simpan Koreksi</button>' : ''}</div>`;
     };
@@ -1350,7 +1350,7 @@ B. VII B</pre></div></div></div>
           <div class="q-head" style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><span class="grade">${ex.idx + 1}</span><span class="pill">${QT.TYPES[cur.type].icon} ${TYPE_LABEL[cur.type]}</span>${+cur.points ? `<span class="pill">${cur.points} poin</span>` : ''}<span class="muted small" style="margin-left:auto">Soal ${ex.idx + 1} dari ${qs.length}</span></div>
           ${QT.passageHTML(cur)}
           ${cur.image && cur.type !== 'titik' && cur.type !== 'label' && cur.type !== 'gambar' ? `<img src="${cur.image}" alt="gambar soal" class="zoomable q-img">` : ''}
-          ${cur.type === 'seret' || cur.type === 'dropdown' ? '' : `<div class="q-text" style="font-size:1.12rem;margin-bottom:14px">${QT.rich(cur.text)}</div>`}
+          ${cur.type === 'seret' || cur.type === 'dropdown' ? '' : `<div class="q-text" style="font-size:1.12rem;margin-bottom:14px">${QT.rich(cur.text, cur)}</div>`}
           <div id="qt-host"></div>
           <div class="btns" style="justify-content:space-between;margin-top:16px">
             <button class="btn ghost" data-act="prev" ${ex.idx === 0 ? 'disabled' : ''}>← Sebelumnya</button>
@@ -1536,7 +1536,9 @@ B. VII B</pre></div></div></div>
       const res = P.parse(lines);
       let nImg = 0;
       if (!ocr && ext.images.length) { say('🖼 Mengambil gambar soal dari PDF…'); try { nImg = await attachPdfImages(res, ext); } catch (e) { console.error(e); } }
-      say(`✅ Selesai: ${res.stats.total} soal dikenali${nImg ? `, ${nImg} soal bergambar` : ''}.`);
+      let nAr = 0;
+      if (!ocr && ext.arab && ext.arab.length) { say('🕌 Mengambil teks Arab dari PDF…'); try { nAr = await attachArabic(res, ext); } catch (e) { console.error(e); } }
+      say(`✅ Selesai: ${res.stats.total} soal dikenali${nImg ? `, ${nImg} soal bergambar` : ''}${nAr ? `, ${nAr} teks Arab` : ''}.`);
       const thumbs = await renderThumbs(ext.doc, 6);
       startDraft(res, file.name.replace(/\.pdf$/i, ''), file.name, lines, thumbs);
       importDraft.pdfDoc = ext.doc; importDraft.imgCount = nImg;
@@ -1648,6 +1650,52 @@ B. VII B</pre></div></div></div>
     }
     return n;
   }
+  /**
+   * Teks Arab dari PDF hampir selalu rusak saat diekstrak (huruf bersambung tanpa data huruf, urutan terbalik).
+   * Penanda {{arab #n}} dari pembaca PDF diganti potongan gambar halaman yang persis sama dengan aslinya,
+   * disimpan di soal/teks bacaan pemiliknya (q.inl / passage.inl) dan ditulis {{arab:id}} di teks.
+   */
+  async function attachArabic(res, ext) {
+    const cache = {}, done = {};
+    const pageOf = async p => cache[p] || (cache[p] = await pageCanvas(ext.doc, p, 3));
+    const crop = async n => {
+      if (done[n]) return done[n];
+      const bx = ext.arab[n]; if (!bx) return null;
+      const { canvas, vp } = await pageOf(bx.page);
+      const r = vp.convertToViewportRectangle([bx.x1 - 3, bx.y1, bx.x2 + 3, bx.y2]);
+      const sx = Math.max(0, Math.min(r[0], r[2])), sy = Math.max(0, Math.min(r[1], r[3]));
+      const sw = Math.min(canvas.width - sx, Math.abs(r[2] - r[0])), sh = Math.min(canvas.height - sy, Math.abs(r[3] - r[1]));
+      if (sw < 4 || sh < 4) return null;
+      const k = Math.min(1, 1400 / sw), out = document.createElement('canvas'); out.width = Math.round(sw * k); out.height = Math.round(sh * k);
+      const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height); g.imageSmoothingQuality = 'high';
+      g.drawImage(canvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+      // tinggi tampilan (em) sebanding dengan ukuran huruf Arab di PDF (teks biasa ±11 pt)
+      return (done[n] = { u: out.toDataURL('image/jpeg', 0.88), h: +Math.max(1.6, Math.min(6, (bx.y2 - bx.y1) / 11)).toFixed(2) });
+    };
+    let count = 0;
+    const fix = async (str, owner) => {
+      if (!str || str.indexOf('{{arab #') < 0) return str;
+      const parts = str.split(/\{\{arab #(\d+)\}\}/);
+      let o = parts[0];
+      for (let i = 1; i < parts.length; i += 2) {
+        const im = await crop(+parts[i]);
+        if (im && owner) { const id = 'a' + Math.random().toString(36).slice(2, 9); owner.inl = owner.inl || {}; owner.inl[id] = im; o += `{{arab:${id}}}`; count++; }
+        else o += '';
+        o += parts[i + 1];
+      }
+      return o;
+    };
+    const seenPs = new Set();
+    for (const q of res.questions) {
+      q.text = await fix(q.text, q);
+      for (const op of q.options || []) op.text = await fix(op.text, q);
+      for (const pr of q.pairs || []) { pr.l = await fix(pr.l, q); pr.r = await fix(pr.r, q); }
+      if (q.passage && !seenPs.has(q.passage)) { seenPs.add(q.passage); q.passage.text = await fix(q.passage.text, q.passage); q.passage.title = await fix(q.passage.title, q.passage); }
+      if (q.answer && typeof q.answer === 'string') q.answer = await fix(q.answer, q);
+    }
+    if (res.instructions) res.instructions = await fix(res.instructions, null);
+    return count;
+  }
   /** Alat potong manual: pilih bagian halaman PDF dengan menyeret. */
   async function cropModal(doc, onDone) {
     let pg = 1, sel = null;
@@ -1709,6 +1757,7 @@ B. VII B</pre></div></div></div>
           ${keyBadge(q)}
           <span style="margin-left:auto" class="btns">${pdfDoc ? `<button class="btn soft sm" data-act="crop" data-i="${i}" title="Potong gambar dari halaman PDF">✂️ Dari PDF</button>` : ''}${q.passage ? '' : `<button class="btn ghost sm" data-act="pass-add" data-i="${i}" title="Tambahkan teks bacaan untuk soal ini (dan soal lain)">📖</button>`}<button class="btn ghost sm" data-act="ins-table" data-i="${i}" title="Sisipkan tabel">▦</button><button class="btn ghost sm" data-act="img" data-i="${i}" title="Unggah gambar dari perangkat">🖼</button><button class="btn ghost sm" data-act="up" data-i="${i}" title="Naik">↑</button><button class="btn ghost sm" data-act="down" data-i="${i}" title="Turun">↓</button><button class="btn ghost sm" data-act="delq" data-i="${i}" title="Hapus">🗑</button></span></div>
         <textarea data-qt="text" placeholder="${q.type === 'slide' ? 'Isi materi / penjelasan' : q.type === 'seret' ? 'Kalimat dengan [[jawaban]] pada bagian kosong' : q.type === 'dropdown' ? 'Kalimat dengan [[benar|salah|salah]]' : 'Teks pertanyaan'}">${esc(q.text)}</textarea>
+        ${q.inl && Object.keys(q.inl).length ? `<div class="inl-prev"><span class="small muted">🕌 Teks Arab dari PDF disimpan sebagai gambar (persis seperti aslinya). Penanda <span class="kbd">{{arab:…}}</span> di teks/pilihan = letak gambarnya; hapus penanda bila ingin menggantinya dengan teks Arab yang diketik.</span><div class="inl-list">${Object.keys(q.inl).map(id => `<span class="inl-it"><img src="${(q.inl[id] || {}).u || q.inl[id]}" alt=""><code>{{arab:${esc(id)}}}</code></span>`).join('')}</div></div>` : ''}
         ${q.image ? `<div class="q-img-row">${q.type === 'titik' || q.type === 'label' ? '' : `<img src="${q.image}" class="zoomable" alt="gambar soal">`}<button class="btn ghost sm" data-act="rmimg" data-i="${i}">Hapus gambar</button></div>` : ''}
         ${q.passage ? `<div class="passage-ed"><div class="btns" style="align-items:center"><b>📖 Teks bacaan</b><span class="small muted">dipakai soal no. ${numsText(passageNums(w.questions, q))}</span>
             <span style="margin-left:auto" class="btns"><button class="btn ghost sm" data-act="pass-img" data-i="${i}" title="Gambar untuk teks bacaan">🖼</button>${q.passage.image ? `<button class="btn ghost sm" data-act="pass-rmimg" data-i="${i}">Hapus gambar</button>` : ''}<button class="btn ghost sm" data-act="pass-link" data-i="${i}" title="Atur soal yang memakai teks ini">🔗 Atur soal</button><button class="btn ghost sm" data-act="pass-off" data-i="${i}">✕ Lepas dari soal ini</button><button class="btn ghost sm" data-act="pass-del" data-i="${i}" title="Bukan teks bacaan: hapus dari semua soal">🗑 Hapus dari semua soal</button><button class="btn ghost sm" data-act="pass-instr" data-i="${i}" title="Pindahkan isinya ke Petunjuk soal">📋 Jadikan petunjuk</button></span></div>
@@ -2723,7 +2772,7 @@ B. VII B</pre></div></div></div>
         if (q.type === 'slide' || q.type === 'polling') return `<div class="q-card"><div class="q-head"><span class="qn">${q.no}</span><span class="pill">${TYPE_LABEL[q.type]}</span><span class="pill">tidak dinilai</span></div><div class="q-text small">${esc(q.text)}</div>${q.type === 'polling' ? `<div class="small" style="margin-top:6px">${ansHtml}</div>` : ''}</div>`;
         return `<div class="q-card"><div class="q-head"><span class="qn">${q.no}</span><span class="pill">${TYPE_LABEL[q.type]}</span><span class="pill ${pill}">${x.status}</span>
           <span style="margin-left:auto" class="small">Skor: <input type="number" class="score" step="0.5" min="0" max="${x.pts}" data-man="${esc(q.id)}" value="${manual[q.id] !== undefined ? manual[q.id] : x.got}"> / ${x.pts}</span></div>
-          ${QT.passageHTML(q, { closed: true })}<div class="q-text small">${QT.rich(q.text)}</div><div class="small" style="margin-top:6px">${ansHtml}</div></div>`;
+          ${QT.passageHTML(q, { closed: true })}<div class="q-text small">${QT.rich(q.text, q)}</div><div class="small" style="margin-top:6px">${ansHtml}</div></div>`;
       }).join('')}
       <div class="foot"><button class="btn ghost" data-close>Tutup</button><button class="btn" id="rv-save">Simpan Koreksi</button></div>`, { wide: true, noFocus: true });
     loadMedia(m);
@@ -3109,7 +3158,7 @@ B. VII B</pre></div></div></div>
         const maxD = Math.max(1, ...Object.values(x.dist));
         return `<div class="card rep-q"><div class="card-head"><span class="qn">${no}</span><span class="pill">${QT.TYPES[q.type] ? QT.TYPES[q.type].icon + ' ' + TYPE_LABEL[q.type] : q.type}</span>
             <span class="pill ${x.pct >= 80 ? 'ok' : x.pct >= 40 ? 'warn' : 'bad'}">${x.pct >= 80 ? '😀 Mudah' : x.pct >= 40 ? '🙂 Sedang' : '😓 Sulit'}</span><b class="rep-pct" style="margin-left:auto">${x.n ? x.pct + '%' : '–'}</b></div>
-          <div class="q-text small" style="max-height:4.8em;overflow:hidden">${QT.rich(q.text)}</div>
+          <div class="q-text small" style="max-height:4.8em;overflow:hidden">${QT.rich(q.text, q)}</div>
           <div class="bar" style="margin:8px 0"><i style="width:${x.pct}%"></i></div>
           <div class="small muted">✔ ${x.ok} benar${x.part ? ' · ◐ ' + x.part + ' sebagian' : ''} · ✖ ${Math.max(0, x.n - x.ok - x.part - x.emp - x.manual)} salah · ○ ${x.emp} kosong${x.manual ? ' · ✍ ' + x.manual + ' perlu koreksi' : ''}</div>
           ${optsList.length ? `<div class="rep-dist">${optsList.map(([l, t]) => `<div class="rep-opt ${keyL.indexOf(l) >= 0 ? 'key' : ''}"><span class="lab">${l}</span><span class="rep-ot">${QT.rich(t)}</span><div class="rep-ob"><i style="width:${(x.dist[l] || 0) / maxD * 100}%"></i></div><b>${x.dist[l] || 0}</b></div>`).join('')}</div>` : ''}
@@ -3132,7 +3181,7 @@ B. VII B</pre></div></div></div>
   /** Lihat jawaban satu pemain kuis permainan. */
   function answersModal(R, r) {
     modal(`<h2>${esc(r.name)}</h2><p class="small muted" style="margin-top:0">${R.scoreLabel}: ${C.isNum(r.score) ? fmt(r.score, 1) + (R.mode === 'game' ? '%' : '') : '–'}${r.points !== null && r.points !== undefined ? ' · ' + fmt(r.points) + ' poin' : ''}</p>
-      ${R.questions.map((q, k) => { const d = r.det[q.id]; return `<div class="q-card"><div class="q-head"><span class="qn">${k + 1}</span><span class="pill">${TYPE_LABEL[q.type] || q.type}</span><span class="pill ${d && d.status === 'benar' ? 'ok' : d && d.status === 'sebagian' ? 'warn' : 'bad'}">${esc(d ? d.status : 'kosong')}</span></div><div class="q-text small">${QT.rich(q.text)}</div><div class="small" style="margin-top:6px">${QT.answerHTML(q, r.ans[q.id])}</div><div class="small muted">Kunci: ${esc(QT.keyText(q))}</div></div>`; }).join('')}
+      ${R.questions.map((q, k) => { const d = r.det[q.id]; return `<div class="q-card"><div class="q-head"><span class="qn">${k + 1}</span><span class="pill">${TYPE_LABEL[q.type] || q.type}</span><span class="pill ${d && d.status === 'benar' ? 'ok' : d && d.status === 'sebagian' ? 'warn' : 'bad'}">${esc(d ? d.status : 'kosong')}</span></div><div class="q-text small">${QT.rich(q.text, q)}</div><div class="small" style="margin-top:6px">${QT.answerHTML(q, r.ans[q.id])}</div><div class="small muted">Kunci: ${esc(QT.keyText(q))}</div></div>`; }).join('')}
       <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { wide: true, noFocus: true });
   }
 
@@ -3808,7 +3857,7 @@ B. VII B</pre></div></div></div>
             const a = await S.api('lms/jawaban?item=' + encodeURIComponent(it.id) + '&student=' + encodeURIComponent(b.dataset.ans) + '&attempt=' + b.dataset.att);
             const det = {}; ((a.result && a.result.detail) || []).forEach(x => { det[x.id] = x; });
             const sm = modal(`<h2>Jawaban ${esc(b.dataset.n)} · percobaan ${b.dataset.att}</h2><p class="small">Nilai <b>${a.score === null ? '–' : fmt(a.score, 1)}</b> · dikumpulkan ${esc(tglJam(a.at))}</p>
-              ${qs.questions.map((q, i) => { const x = det[q.id] || {}; return `<div class="card" style="margin-bottom:8px"><div class="small muted">No. ${i + 1} · ${esc(x.status || '')} · ${fmt(x.got || 0, 1)}/${fmt(x.pts || 0, 1)}</div><div>${QT.rich(q.text)}</div><div style="margin-top:6px"><b>Jawaban:</b> ${QT.answerHTML(q, (a.answers || {})[q.id])}</div><div class="small muted"><b>Kunci:</b> ${esc(QT.keyText(q))}</div></div>`; }).join('')}
+              ${qs.questions.map((q, i) => { const x = det[q.id] || {}; return `<div class="card" style="margin-bottom:8px"><div class="small muted">No. ${i + 1} · ${esc(x.status || '')} · ${fmt(x.got || 0, 1)}/${fmt(x.pts || 0, 1)}</div><div>${QT.rich(q.text, q)}</div><div style="margin-top:6px"><b>Jawaban:</b> ${QT.answerHTML(q, (a.answers || {})[q.id])}</div><div class="small muted"><b>Kunci:</b> ${esc(QT.keyText(q))}</div></div>`; }).join('')}
               <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { wide: true });
             fillPhotos(sm);
           } catch (e) { toast(e.message, 'bad'); }
