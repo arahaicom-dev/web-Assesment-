@@ -1538,7 +1538,11 @@ B. VII B</pre></div></div></div>
       if (!ocr && ext.images.length) { say('🖼 Mengambil gambar soal dari PDF…'); try { nImg = await attachPdfImages(res, ext); } catch (e) { console.error(e); } }
       let nAr = 0;
       if (!ocr && ext.arab && ext.arab.length) { say('🕌 Mengambil teks Arab dari PDF…'); try { nAr = await attachArabic(res, ext); } catch (e) { console.error(e); } }
-      say(`✅ Selesai: ${res.stats.total} soal dikenali${nImg ? `, ${nImg} soal bergambar` : ''}${nAr ? `, ${nAr} teks Arab` : ''}.`);
+      // ayat Al-Qur'an yang punya rujukan (Q.S. …/surah:ayat) → teks resmi rasm Utsmani
+      let nAy = 0;
+      if (window.Quran) { say('🕌 Mencocokkan ayat Al-Qur\'an…'); for (const q of res.questions) { try { nAy += await Quran.fixQuestion(q); } catch (e) { console.error(e); } } }
+      if (nAy) res.warnings.unshift(nAy + ' ayat Al-Qur\'an diganti dengan teks resmi mushaf (rasm Utsmani) sesuai rujukannya. Periksa kembali bila kutipannya hanya sebagian ayat.');
+      say(`✅ Selesai: ${res.stats.total} soal dikenali${nImg ? `, ${nImg} soal bergambar` : ''}${nAy ? `, ${nAy} ayat Al-Qur'an` : nAr ? `, ${nAr} teks Arab` : ''}.`);
       const thumbs = await renderThumbs(ext.doc, 6);
       startDraft(res, file.name.replace(/\.pdf$/i, ''), file.name, lines, thumbs);
       importDraft.pdfDoc = ext.doc; importDraft.imgCount = nImg;
@@ -1755,7 +1759,7 @@ B. VII B</pre></div></div></div>
           ${q.type === 'slide' || q.type === 'polling' ? '<span class="pill">tidak dinilai</span>' : `<label class="small">Poin <input type="number" min="0" step="0.5" data-qt="points" value="${+q.points || 0}" style="width:70px"></label>`}
           <button class="btn ghost sm" data-act="guide" data-t="${q.type}" title="Cara membuat soal jenis ini">❓ Panduan</button>
           ${keyBadge(q)}
-          <span style="margin-left:auto" class="btns">${pdfDoc ? `<button class="btn soft sm" data-act="crop" data-i="${i}" title="Potong gambar dari halaman PDF">✂️ Dari PDF</button>` : ''}${q.passage ? '' : `<button class="btn ghost sm" data-act="pass-add" data-i="${i}" title="Tambahkan teks bacaan untuk soal ini (dan soal lain)">📖</button>`}<button class="btn ghost sm" data-act="ins-table" data-i="${i}" title="Sisipkan tabel">▦</button><button class="btn ghost sm" data-act="img" data-i="${i}" title="Unggah gambar dari perangkat">🖼</button><button class="btn ghost sm" data-act="up" data-i="${i}" title="Naik">↑</button><button class="btn ghost sm" data-act="down" data-i="${i}" title="Turun">↓</button><button class="btn ghost sm" data-act="delq" data-i="${i}" title="Hapus">🗑</button></span></div>
+          <span style="margin-left:auto" class="btns">${pdfDoc ? `<button class="btn soft sm" data-act="crop" data-i="${i}" title="Potong gambar dari halaman PDF">✂️ Dari PDF</button>` : ''}${q.passage ? '' : `<button class="btn ghost sm" data-act="pass-add" data-i="${i}" title="Tambahkan teks bacaan untuk soal ini (dan soal lain)">📖</button>`}<button class="btn ghost sm" data-act="ins-ayat" data-i="${i}" title="Sisipkan / perbaiki ayat Al-Qur'an">🕌</button><button class="btn ghost sm" data-act="ins-table" data-i="${i}" title="Sisipkan tabel">▦</button><button class="btn ghost sm" data-act="img" data-i="${i}" title="Unggah gambar dari perangkat">🖼</button><button class="btn ghost sm" data-act="up" data-i="${i}" title="Naik">↑</button><button class="btn ghost sm" data-act="down" data-i="${i}" title="Turun">↓</button><button class="btn ghost sm" data-act="delq" data-i="${i}" title="Hapus">🗑</button></span></div>
         <textarea data-qt="text" placeholder="${q.type === 'slide' ? 'Isi materi / penjelasan' : q.type === 'seret' ? 'Kalimat dengan [[jawaban]] pada bagian kosong' : q.type === 'dropdown' ? 'Kalimat dengan [[benar|salah|salah]]' : 'Teks pertanyaan'}">${esc(q.text)}</textarea>
         ${q.inl && Object.keys(q.inl).length ? `<div class="inl-prev"><span class="small muted">🕌 Teks Arab dari PDF disimpan sebagai gambar (persis seperti aslinya). Penanda <span class="kbd">{{arab:…}}</span> di teks/pilihan = letak gambarnya; hapus penanda bila ingin menggantinya dengan teks Arab yang diketik.</span><div class="inl-list">${Object.keys(q.inl).map(id => `<span class="inl-it"><img src="${(q.inl[id] || {}).u || q.inl[id]}" alt=""><code>{{arab:${esc(id)}}}</code></span>`).join('')}</div></div>` : ''}
         ${q.image ? `<div class="q-img-row">${q.type === 'titik' || q.type === 'label' ? '' : `<img src="${q.image}" class="zoomable" alt="gambar soal">`}<button class="btn ghost sm" data-act="rmimg" data-i="${i}">Hapus gambar</button></div>` : ''}
@@ -1775,7 +1779,7 @@ B. VII B</pre></div></div></div>
           <textarea id="qs-instr" style="min-height:90px;margin-top:6px" placeholder="${esc(QT.DEFAULT_INSTR.map((x, k) => (k + 1) + '. ' + x).join('\n'))}">${esc(w.instructions || '')}</textarea>
           <div class="small muted">Satu petunjuk per baris. Tabel (<span class="kbd">| a | b |</span>) dan pecahan (<span class="kbd">1/2</span>) juga bisa. Cara menjawab tiap jenis soal ditambahkan otomatis.</div></details>
         ${!pdfDoc && window.pdfjsLib ? '<button class="btn ghost" data-act="openpdf" style="margin-bottom:12px" title="Buka PDF soal untuk memotong gambarnya">📄 Buka PDF (ambil gambar)</button>' : ''}
-        <div class="btns" style="margin-bottom:12px"><a class="btn ghost" href="#/bank-soal" data-act="cancel">Batal</a><button class="btn soft" data-act="preview">👁 Pratinjau Murid</button><button class="btn ok" data-act="save">💾 Simpan${isDraft ? ' ke Bank Soal' : ''}</button></div></div>
+        <div class="btns" style="margin-bottom:12px"><a class="btn ghost" href="#/bank-soal" data-act="cancel">Batal</a><button class="btn soft" data-act="preview">👁 Pratinjau Murid</button><button class="btn ghost" data-act="ayat-all" title="Ganti teks ayat yang rusak dengan teks resmi mushaf, sesuai rujukan Q.S. …/surah:ayat di soal">🕌 Perbaiki Ayat</button><button class="btn ok" data-act="save">💾 Simpan${isDraft ? ' ke Bank Soal' : ''}</button></div></div>
         <div class="btns"><span class="pill pri">${w.questions.length} soal</span>${QT.ORDER.filter(t => w.questions.some(x => x.type === t)).map(t => `<span class="pill">${QT.TYPES[t].icon} ${TYPE_LABEL[t]} ${w.questions.filter(x => x.type === t).length}</span>`).join('')}<span class="pill">Total ${fmt(total)} poin</span>${noKey ? `<button class="pill bad" data-act="go-nokey" title="Lompat ke soal yang belum ada kuncinya">⚠️ ${noKey} soal belum ada kunci → lihat</button>` : '<span class="pill ok">✅ Semua kunci lengkap</span>'}
           ${isDraft && src.stats ? (src.stats.keysApplied ? `<span class="pill ok">🔑 ${src.stats.keysApplied} kunci otomatis dari bagian Kunci Jawaban PDF</span>` : (src.keyLine === -1 && noKey ? '<span class="pill warn" title="Tulis bagian KUNCI JAWABAN di bawah soal pada PDF agar kunci tercentang otomatis">🔑 Bagian Kunci Jawaban tidak ditemukan di PDF</span>' : '')) : ''}${isDraft && src.imgCount ? `<span class="pill ok">🖼 ${src.imgCount} gambar diambil otomatis dari PDF</span>` : ''}${w.questions.some(q => q.image) ? `<span class="pill">🖼 ${w.questions.filter(q => q.image).length} soal bergambar</span>` : ''}</div>
         ${pdfDoc ? '<p class="small muted" style="margin:8px 0 0">Gambar yang belum terambil (mis. grafik/tabel berupa garis) bisa dipotong manual dengan tombol <b>✂️ Dari PDF</b> pada soalnya.</p>' : ''}
@@ -1819,6 +1823,43 @@ B. VII B</pre></div></div></div>
         guide: el => guideModal(el.dataset.t),
         'pass-add': el => passageModal(w, +el.dataset.i, keepScroll),
         'pass-link': el => passageModal(w, +el.dataset.i, keepScroll),
+        'ayat-all': async () => {
+          if (!window.Quran) return toast('Modul Al-Qur\'an belum termuat.', 'bad');
+          let n = 0; for (const q of w.questions) { try { n += await Quran.fixQuestion(q); } catch (e) { console.error(e); } }
+          if (n) { keepScroll(); toast(n + ' ayat diganti dengan teks resmi mushaf.'); }
+          else toast('Tidak ada ayat rusak yang dikenali. Pastikan soal menyebut rujukan, mis. "Q.S. az-Zukhruf/43:13", atau sisipkan lewat tombol 🕌 di soal.', 'bad');
+        },
+        'ins-ayat': el => {
+          const q = w.questions[+el.dataset.i]; if (!q || !window.Quran) return;
+          const m = modal(`<h2>🕌 Ayat Al-Qur'an</h2><p class="small muted" style="margin-top:0">Teks resmi mushaf (rasm Utsmani). Tulis rujukan: <span class="kbd">43:13</span>, <span class="kbd">2:183-184</span>, atau <span class="kbd">az-Zukhruf 13</span>.</p>
+            <div class="row" style="align-items:flex-end"><label class="field" style="flex:1"><span>Surah & ayat</span><input id="ay-ref" placeholder="mis. 43:13" autocomplete="off"></label><button class="btn soft" id="ay-cari" style="margin-bottom:12px">Cari</button></div>
+            <div id="ay-prev" class="ay-prev muted small">Ketik rujukan lalu tekan Cari.</div>
+            <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="ay-ref-tx" checked> Sertakan rujukan (Q.S. …) di soal</label>
+            <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn soft" id="ay-fix" title="Ganti blok teks Arab rusak di soal ini dengan ayat yang dicari">♻ Ganti teks Arab rusak</button><button class="btn" id="ay-ins">＋ Sisipkan di soal</button></div>`, { noFocus: true });
+          let found = null;
+          const cari = async () => {
+            const box = $('#ay-prev', m); box.textContent = 'Mencari…';
+            try { found = await Quran.lookup($('#ay-ref', m).value); } catch (e) { found = null; }
+            box.innerHTML = found ? `<b>${esc(found.ref)}</b><div class="ay-text">${QT.rich(found.text)}</div>` : '<span style="color:var(--bad)">Rujukan tidak dikenali. Contoh: 43:13 atau az-Zukhruf 13.</span>';
+          };
+          $('#ay-cari', m).onclick = cari; $('#ay-ref', m).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cari(); } };
+          // isi otomatis dari rujukan di soal
+          Quran.refs(q.text || '').then(rs => { if (rs[0]) { $('#ay-ref', m).value = rs[0].s + ':' + rs[0].a1 + (rs[0].a2 > rs[0].a1 ? '-' + rs[0].a2 : ''); cari(); } });
+          setTimeout(() => $('#ay-ref', m).focus(), 50);
+          $('#ay-ins', m).onclick = () => {
+            if (!found) return toast('Cari ayatnya dulu.', 'bad');
+            const withRef = $('#ay-ref-tx', m).checked && !/Q\.?\s*S\./i.test(q.text || '');
+            q.text = String(q.text || '').replace(/\s+$/, '') + '\n' + (withRef ? found.ref + '\n' : '') + found.text + '\n';
+            closeModal(); keepScroll(); toast('Ayat disisipkan. Atur letaknya di kotak teks soal bila perlu.');
+          };
+          $('#ay-fix', m).onclick = async () => {
+            if (!found) return toast('Cari ayatnya dulu.', 'bad');
+            const ref = found.ref, hadRef = (await Quran.refs(q.text || '')).length;
+            if (!hadRef) q.text = ref + '\n' + (q.text || '');
+            const n = await Quran.fixQuestion(q, { force: true });
+            closeModal(); keepScroll(); toast(n ? 'Teks Arab di soal diganti dengan ayat resmi.' : 'Tidak ada blok teks Arab di dekat rujukan. Gunakan "Sisipkan di soal".', n ? 'ok' : 'bad');
+          };
+        },
         'ins-table': el => { const q = w.questions[+el.dataset.i]; q.text = (q.text ? q.text.replace(/\s+$/, '') + '\n' : '') + '| Kolom 1 | Kolom 2 |\n| isi | isi |\n| isi | isi |'; keepScroll(); toast('Tabel disisipkan. Ubah isinya di kotak pertanyaan: satu baris = satu baris tabel, pisahkan kolom dengan |'); },
         'pass-del': async el => { const pid = w.questions[+el.dataset.i].passage.id; const n = w.questions.filter(x => x.passage && x.passage.id === pid).length; if (!await confirmBox(`Hapus teks bacaan ini dari <b>${n} soal</b>?`, 'Hapus')) return; w.questions.forEach(x => { if (x.passage && x.passage.id === pid) delete x.passage; }); keepScroll(); },
         'pass-instr': el => { const ps = w.questions[+el.dataset.i].passage, pid = ps.id; w.instructions = ((w.instructions || '').trim() + '\n' + [ps.title, ps.text].filter(Boolean).join('\n')).trim(); w.questions.forEach(x => { if (x.passage && x.passage.id === pid) delete x.passage; }); keepScroll(); toast('Dipindahkan ke 📋 Petunjuk soal (di bagian atas).'); },

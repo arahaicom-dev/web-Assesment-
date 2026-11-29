@@ -21,7 +21,10 @@
       if (!im) return '<span class="ar-miss">[teks Arab]</span>';
       const u = typeof im === 'string' ? im : im.u, h = typeof im === 'object' && im.h ? +im.h : 0;
       return `<img class="ar-img zoomable" src="${u}" alt="teks Arab"${h ? ` style="height:${Math.max(1.4, Math.min(9, h)).toFixed(2)}em"` : ''}>`;
-    }).replace(AR_RUN, m => `<span class="ar" dir="rtl" lang="ar">${m}</span>`);
+    }).replace(AR_RUN, m => `<span class="ar" dir="rtl" lang="ar">${m}</span>`)
+      // satu baris penuh berisi ayat → blok rata kanan, lega dan tidak bertabrakan dengan baris lain
+      .replace(/(^|\n|<br\s*\/?>)[ \t]*<span class="ar" dir="rtl" lang="ar">([^<]*)<\/span>[ \t]*(?:\n|<br\s*\/?>|$)/g, (m, a, x) => `${a}<span class="ar ar-line" dir="rtl" lang="ar">${x}</span>`)
+      .replace(/(<\/span>)<span class="ar" dir="rtl" lang="ar">([^<]*)<\/span>[ \t]*(?:\n|<br\s*\/?>|$)/g, (m, a, x) => `${a}<span class="ar ar-line" dir="rtl" lang="ar">${x}</span>`);
   }
   /** Teks aman + pecahan "a/b" ditampilkan bersusun (tanggal 12/03/2024 & satuan km/jam tidak diubah). ctx = soal (untuk gambar teks Arab). */
   function rich(t, ctx) {
