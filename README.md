@@ -149,11 +149,12 @@ Berlaku di **Ujian Token** (bawaan: aktif, kumpul otomatis setelah 3× keluar), 
 - Kode: `public/js/awas.js` (modul bersama), endpoint `exam/{token}/violation` & `siswa/item/{id}/pelanggaran`; kolom `violations` ditambahkan otomatis ke `exam_drafts` / `lms_work`.
 - Catatan: browser tidak bisa mengunci HP sepenuhnya (mis. screenshot atau HP kedua); fitur ini mendeteksi, memperingatkan dan mencatat.
 
-## Ayat Al-Qur'an otomatis — Mushaf Standar Indonesia/Kemenag (v5.25–v5.26)
+## Ayat Al-Qur'an otomatis — Mushaf Standar Indonesia/Kemenag (v5.25–v5.28)
 
 - Ekstrak PDF tidak pernah bisa 100% benar untuk huruf Arab (huruf bersambung, harakat, simbol "≡"). Karena itu, bila soal menyebut **rujukan ayat** — mis. `Q.S. az-Zukhruf/43:13`, `Q.S. an-Nisā'/4:59`, `(Q.S. Al-Baqarah: 183)`, `QS. Āli 'Imrān ayat 104`, `QS. al-Ikhlas/112:1-4` — teks Arab yang rusak di dekat rujukan itu **diganti dengan teks Mushaf Al-Qur'an Standar Indonesia (Kemenag, Rasm Usmani Indonesia)**, sama seperti di buku PAI. Bila yang dikutip hanya potongan ayat, potongannya dicari dengan penjajaran urutan huruf, sehingga yang dipakai hanya bagian yang dikutip; rentang ayat diberi nomor ﴿١﴾ ﴿٢﴾ ….
 - Berjalan otomatis saat unggah PDF, dan lewat tombol **🕌 Perbaiki Ayat** (semua soal, termasuk soal lama) serta tombol **🕌** per soal: cari `43:13`, `2:183-184`, atau `an-Nisa 59`, lalu *Sisipkan di soal* atau *Ganti teks Arab rusak*.
 - Font ayat: **Scheherazade New** (SIL, Open Font License, `public/fonts/`) — naskhi jelas bergaya mushaf; tanda waqaf & harakat tidak lagi menumpuk ke baris lain. Baris ayat tampil sebagai blok rata kanan dengan jarak baris lega.
+- **v5.28:** setiap teks Arab di dekat rujukan dibandingkan langsung dengan teks mushaf Kemenag — bila tidak sama persis (simbol rusak apa pun: ≡ ≣ □ �, huruf terpisah/terbalik, baris kosong di sela potongan, atau ejaan Utsmani lama) diganti. Soal yang **sudah tersimpan** ikut diperbaiki otomatis saat ditampilkan ke siswa (Ujian Token, Kelas Online, Kuis/Mode Ujian, pembahasan) dan saat guru membuka editor (tekan Simpan agar tersimpan permanen).
 - Teks Arab tanpa rujukan ayat (hadis, doa, kosakata) tetap memakai gambar potongan PDF seperti v5.24.
 - Data: `public/lib/quran/` (114 berkas, hanya surah yang dipakai yang diunduh) dari **rioastamal/quran-json** (sumber quran.kemenag.go.id), lisensi MIT — lihat `public/lib/quran/README.txt` & `LICENSE.txt`.
 

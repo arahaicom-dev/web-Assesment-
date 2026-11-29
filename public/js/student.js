@@ -99,6 +99,7 @@
       const r = await api('exam/' + encodeURIComponent(S.token) + '/start', { studentId: st.id, nis });
       S.student = st; S.nis = nis;
       if (r.submitted) return showResult(r.result, true);
+      if (window.Quran) await Quran.fixAll(r.questions);
       S.questions = r.questions; S.duration = r.duration; S.watch = typeof r.watch === 'number' ? r.watch : 3; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
       restore();
       const rs = r.resume;

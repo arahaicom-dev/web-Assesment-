@@ -261,6 +261,7 @@
     if (d.ended) { const s = await api('state'); return final(s); }
     if (d.finished) return waitEnd();
     if (d.redemption && d.redemption.n === 1 && !G.redShown) { G.redShown = true; return redemptionIntro(d.redemption.of); }
+    if (window.Quran && d.question) await Quran.fixAll([d.question], 1200);
     G.q = d.question; G.busy = false; G.red = d.redemption;
     const q = d.question; QT.reg(q);
     let body;
@@ -432,6 +433,7 @@
     try { d = await api('exam-start', {}); } catch (e) { if (e.status === 409) return lobby({ players: 0, lobby: [] }); return toast(e.message, 'bad'); }
     if (d.finished) return examDone(d.me);
     G.me = d.me; setHud();
+    if (window.Quran) await Quran.fixAll(d.questions);
     E.qs = d.questions; E.ans = Object.assign({}, d.answers); E.flags = Object.assign({}, d.flags); E.idx = 0;
     // pulihkan cadangan lokal yang lebih baru (mis. saat koneksi putus)
     try { const b = JSON.parse(localStorage.getItem(ebKey()) || 'null'); if (b) { Object.assign(E.ans, b.ans || {}); Object.assign(E.flags, b.flags || {}); E.idx = b.idx || 0; E.dirty = true; } } catch (e) { /* */ }

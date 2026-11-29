@@ -1191,9 +1191,9 @@ body.pn-dragging, body.pn-dragging * { cursor: grabbing !important; user-select:
 .lms-prog .bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #7c5cff); border-radius: 99px; }
 
 /* ---------- Teks Arab ---------- */
-.ar { font-family: 'Scheherazade New', 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', serif; font-size: 1.6em; line-height: 2; direction: rtl; unicode-bidi: isolate; font-weight: 400; letter-spacing: 0; }
+.ar { font-family: 'Scheherazade New', 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', serif; font-size: 1.4em; line-height: 1.45; direction: rtl; unicode-bidi: isolate; font-weight: 400; letter-spacing: 0; }
 .ar-img { display: inline-block; height: 2.4em; max-width: 100%; width: auto; object-fit: contain; vertical-align: middle; border-radius: 4px; background: #fff; margin: 2px 0; }
-.ar.ar-line { display: block; text-align: right; line-height: 2.25; margin: .35em 0; padding: .1em 0; word-spacing: .08em; }
+.ar.ar-line { display: block; text-align: right; font-size: 1.6em; line-height: 2.25; margin: .35em 0; padding: .1em 0; word-spacing: .08em; }
 .ar-miss { color: var(--muted); font-style: italic; }
 textarea.ar-input, input.ar-input { font-family: 'Scheherazade New', 'Amiri', serif; font-size: 1.35rem; direction: rtl; }
 .inl-prev { margin: 6px 0 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--border); }

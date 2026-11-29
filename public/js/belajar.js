@@ -146,6 +146,7 @@
   /* ---------- 4. Mengerjakan ---------- */
   async function startTask(item) {
     let r; try { r = await api('item/' + encodeURIComponent(item.id) + '/mulai', {}); } catch (e) { return toast(e.message, 'bad'); }
+    if (window.Quran) await Quran.fixAll(r.questions);
     S.run = { item, qs: r.questions, ans: r.answers || {}, idx: 0, startedAt: r.startedAt, duration: r.duration, skew: Date.now() - r.serverTime, attempt: r.attempt, sending: false, watch: typeof r.watch === 'number' ? r.watch : -1 };
     const W = S.run.watch, rules = W >= 0 ? `<div class="note warn" style="text-align:left;margin:12px 0">🛡 <b>Tugas ini diawasi.</b> Layar akan menjadi penuh. <b>Jangan keluar dari halaman soal</b> (pindah aplikasi/tab, membuka notifikasi, tombol Kembali) — setiap kali keluar tercatat dan dilaporkan ke guru${W > 0 ? `; setelah <b>${W} kali</b>, jawaban <b>dikumpulkan otomatis</b>` : ''}.</div>` : '';
     if ((r.instructions || W >= 0) && !Object.keys(S.run.ans).length) {
@@ -219,6 +220,7 @@
   }
   async function review(item, attempt) {
     let d; try { d = await api('item/' + encodeURIComponent(item.id) + '/pembahasan' + (attempt ? '?attempt=' + attempt : '')); } catch (e) { return toast(e.message, 'bad'); }
+    if (window.Quran && d.questions) await Quran.fixAll(d.questions);
     const ST = { benar: ['ok', '✔ Benar'], salah: ['bad', '✕ Salah'], sebagian: ['warn', '◐ Sebagian'], kosong: ['', '— Kosong'], 'perlu koreksi': ['warn', '✎ Dikoreksi guru'], dikoreksi: ['ok', '✎ Dikoreksi'] };
     const show = (q, a) => { try { return QT.answerHTML(q, a); } catch (e) { return esc(a || '–'); } };
     view.innerHTML = `<button class="btn ghost sm bl-back" id="back">← Kembali</button><div class="bl-card pop"><h1>💡 Pembahasan</h1><p class="muted">${esc(item.title)}${d.score !== null ? ' · nilai <b>' + fmtN(d.score) + '</b>' : ''}</p></div>

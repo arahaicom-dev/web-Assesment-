@@ -78,17 +78,25 @@
       prev = cur; prevS = curS;
     }
     if (bi < 0 || best < 8) return full;
+    // perkiraan panjang kutipan asli: huruf terbaca + simbol rusak (tiap simbol = huruf yang hilang)
+    const est = g.length + (String(garbled).match(new RegExp(JUNK.source, 'g')) || []).length;
+    if (est >= m * 0.6) return full;
     const w1 = wi[Math.max(0, bs - 1)], w2 = wi[bi - 1];
     const span = w2 - w1 + 1;
     if (span >= words.length * 0.8 || (w1 === 0 && w2 >= words.length - 2)) return full;
     return words.slice(w1, w2 + 1).join(' ');
   }
+  /** Simbol rusak hasil ekstrak PDF: ≡ ≣ □ � huruf area pribadi (PUA), simbol matematika/kotak, dsb. */
+  const JUNK = /[ -⁯←-⯿■-◿�-\u0080-¿]/;
+  const hasJunk = s => JUNK.test(String(s).replace(/[‌-‏]/g, ''));
   /** Baris "berbahasa Arab" (boleh rusak): tidak ada huruf Latin, ada huruf Arab / simbol rusak / penanda {{arab:..}}. */
   const isArLine = l => {
     const t = String(l).replace(/\{\{arab:[A-Za-z0-9_-]+\}\}/g, 'ا');
-    return !/[A-Za-z]/.test(t) && (AR_ANY.test(t) || /[≡�-]/.test(t)) && t.trim().length > 0;
+    return !/[A-Za-z]/.test(t) && (AR_ANY.test(t) || hasJunk(t)) && t.trim().length > 0;
   };
-  const broken = s => /[≡�-]/.test(s) || /\{\{arab:/.test(s) || /(?:^|\s)[ء-ي](?:\s|$)(?:.*(?:^|\s)[ء-ي](?:\s|$)){3,}/.test(s);
+  const broken = s => hasJunk(s) || /\{\{arab:/.test(s) || /(?:^|\s)[ء-ي](?:\s|$)(?:.*(?:^|\s)[ء-ي](?:\s|$)){3,}/.test(s);
+  /** Teks Arab sudah sama persis (urutan huruf) dengan bagian ayat resmi? */
+  const exact = (block, full) => { const sq = x => String(x).replace(/[\s\u200C-\u200F\u0640]/g, ''); const b = sq(block); return letters(b).length >= 3 && sq(full).indexOf(b) >= 0; };
   /**
    * Perbaiki satu teks: blok baris Arab (rusak) di bawah — atau tepat di atas — rujukan → teks resmi.
    * opts.force = ganti walau tidak tampak rusak. Mengembalikan {text, changed, used:[id gambar {{arab:..}} yang dibuang]}.
@@ -105,15 +113,20 @@
         const lines = t.split('\n'); let pos = 0, li = 0;
         for (let i = 0; i < lines.length; i++) { if (pos + lines[i].length >= r.at) { li = i; break; } pos += lines[i].length + 1; }
         // blok sesudah rujukan; bila tidak ada, blok tepat sebelum baris rujukan
-        let s0 = li + 1, e0 = s0; while (e0 < lines.length && isArLine(lines[e0])) e0++;
+        // (baris kosong di sela potongan yang rusak ikut dilompati)
+        const ext = e => { while (e < lines.length) { if (isArLine(lines[e])) { e++; continue; } if (!lines[e].trim() && e + 1 < lines.length && isArLine(lines[e + 1]) && hasJunk(lines[e + 1])) { e += 2; continue; } break; } return e; };
+        let s0 = li + 1;
+        while (s0 < lines.length && !lines[s0].trim() && s0 + 1 < lines.length && isArLine(lines[s0 + 1])) s0++;
+        let e0 = ext(s0);
         if (e0 === s0) { e0 = li; s0 = li; while (s0 > 0 && isArLine(lines[s0 - 1])) s0--; }
         if (e0 === s0) continue;
         const block = lines.slice(s0, e0).join(' ');
-        if (!opts.force && !broken(block)) continue;
         let vs; try { vs = await verses(r); } catch (err) { continue; }
         if (!vs.length) continue;
-        (block.match(/\{\{arab:([A-Za-z0-9_-]+)\}\}/g) || []).forEach(x => used.push(x.slice(7, -2)));
         const full = joinVs(vs, r);
+        // biarkan bila sudah sama persis dengan mushaf Kemenag; selain itu (rusak, terbalik, ejaan lain) → ganti
+        if (!opts.force && !broken(block) && exact(block, full)) continue;
+        (block.match(/\{\{arab:([A-Za-z0-9_-]+)\}\}/g) || []).forEach(x => used.push(x.slice(7, -2)));
         lines.splice(s0, e0 - s0, r.a1 === r.a2 ? bestExcerpt(full, block) : full);
         t = lines.join('\n'); changed++; hit = true;
         break; // posisi bergeser: cari ulang rujukan
@@ -146,5 +159,12 @@
     r.a2 = Math.min(Math.max(r.a1, r.a2), su.v);
     return { ref: `Q.S. ${su.tr}/${r.s}:${r.a1}${r.a2 > r.a1 ? '-' + r.a2 : ''}`, text: joinVs(await verses(r), r), surah: su };
   }
-  root.Quran = { setBase, index, refs, fixText, fixQuestion, lookup, bestExcerpt };
+  /** Perbaiki sekumpulan soal sebelum ditampilkan; dibatasi waktu agar halaman tidak menunggu lama. */
+  async function fixAll(list, ms) {
+    let n = 0;
+    const job = (async () => { for (const q of list || []) { try { if (q && (/Q\.?\s*S\.?|surah|surat/i.test(q.text || '') || (q.passage && /Q\.?\s*S\.?|surah|surat/i.test(q.passage.text || '')))) n += await fixQuestion(q); } catch (e) { /* */ } } })();
+    await Promise.race([job, new Promise(r => setTimeout(r, ms || 2500))]);
+    return n;
+  }
+  root.Quran = { setBase, index, refs, fixText, fixQuestion, fixAll, lookup, bestExcerpt };
 })(typeof self !== 'undefined' ? self : this);

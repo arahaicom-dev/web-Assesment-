@@ -1745,7 +1745,11 @@ B. VII B</pre></div></div></div>
     if (!src) { location.hash = '#/bank-soal'; return { html: '' }; }
     if (!isDraft && !canEditQset(src)) { toast('Paket soal ini milik ' + (src.ownerName || 'guru lain') + '. Duplikat dulu untuk mengedit salinan Anda sendiri.', 'bad'); location.hash = '#/bank-soal'; return { html: '' }; }
     // Bekerja pada salinan agar bisa dibatalkan
-    if (!src._work) src._work = JSON.parse(JSON.stringify({ title: src.title, instructions: src.instructions || '', questions: src.questions }));
+    if (!src._work) {
+      src._work = JSON.parse(JSON.stringify({ title: src.title, instructions: src.instructions || '', questions: src.questions }));
+      // ayat Al-Qur'an yang rusak (soal lama) langsung diganti teks Mushaf Standar Indonesia
+      if (window.Quran) { const wk = src._work; Quran.fixAll(wk.questions, 8000).then(n => { if (n && src._work === wk && /bank-soal\//.test(location.hash)) { wk.ayatFixed = n; keepScroll(); toast(n + ' ayat Al-Qur\'an diperbaiki otomatis. Tekan 💾 Simpan agar tersimpan.'); } }); }
+    }
     const w = src._work;
     const pdfDoc = (isDraft && importDraft.pdfDoc) || editorPdf;
     setTitle(isDraft && src.isNew ? '✏️ Buat Paket Soal Baru' : isDraft ? '✨ Periksa Hasil Konversi' : '✏️ Edit Paket Soal', isDraft && src.isNew ? 'Isi soal, tambah jenis soal lain di bawah, lalu simpan ke Bank Soal' : isDraft ? 'Soal sudah disesuaikan ke format web — periksa, perbaiki bila perlu, lalu simpan' : esc(src.title));
