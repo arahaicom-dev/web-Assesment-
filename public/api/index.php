@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.21.0');
+define('APP_VERSION', '5.22.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -401,16 +401,16 @@ try {
     $u = auth(); $tid = tenant_of($u); $p = platform();
     $pays = rows('SELECT id, plan_id, plan_name, months, amount, note, status, admin_note, created_at, decided_at, (proof IS NOT NULL AND proof <> \'\') AS has_proof FROM payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 50', array($tid));
     foreach ($pays as &$x) { $x['id'] = (int)$x['id']; $x['months'] = (int)$x['months']; $x['amount'] = (int)$x['amount']; $x['has_proof'] = (bool)$x['has_proof']; }
-    out(array('subscription' => tenant_info($tid), 'plans' => $p['plans'], 'bankInfo' => $p['bankInfo'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email'], 'payments' => $pays, 'isAdmin' => $u['role'] === 'admin'));
+    out(array('subscription' => tenant_info($tid), 'plans' => $p['plans'], 'bankInfo' => $p['bankInfo'], 'payMethod' => $p['payMethod'], 'qris' => $p['qris'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email'], 'payments' => $pays, 'isAdmin' => $u['role'] === 'admin'));
   }
   if ($route === 'billing/pay' && $method === 'POST') {
     $u = auth(); admin_only($u); $tid = tenant_of($u);
     $plan = find_plan((string)prop($body, 'planId', ''));
     if (!$plan) bad(400, 'Paket tidak ditemukan.');
     $proof = (string)prop($body, 'proof', '');
-    if ($proof !== '' && !preg_match('#^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$#', $proof)) bad(400, 'Bukti transfer harus berupa gambar.');
-    if (strlen($proof) > 3 * 1024 * 1024) bad(400, 'Gambar bukti transfer terlalu besar.');
-    if ($proof === '') bad(400, 'Unggah foto/screenshot bukti transfer.');
+    if ($proof !== '' && !preg_match('#^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$#', $proof)) bad(400, 'Bukti pembayaran harus berupa gambar.');
+    if (strlen($proof) > 3 * 1024 * 1024) bad(400, 'Gambar bukti pembayaran terlalu besar.');
+    if ($proof === '') bad(400, 'Unggah foto/screenshot bukti pembayaran.');
     if ((int)one("SELECT COUNT(*) AS n FROM payments WHERE tenant_id = ? AND status = 'pending'", array($tid))['n'] >= 3) bad(429, 'Masih ada pembayaran yang menunggu verifikasi.');
     $info = tenant_info($tid);
     $amount = (int)$plan['price'] + $info['uniqueCode'];
@@ -533,8 +533,17 @@ try {
         'bankInfo' => str_cut(prop($body, 'bankInfo', $cur['bankInfo']), 1000),
         'whatsapp' => str_cut(preg_replace('/[^0-9]/', '', (string)prop($body, 'whatsapp', $cur['whatsapp'])), 20),
         'email' => str_cut(prop($body, 'email', $cur['email']), 150),
+        'payMethod' => in_array(prop($body, 'payMethod', $cur['payMethod']), array('qris', 'bank', 'both'), true) ? prop($body, 'payMethod', $cur['payMethod']) : 'qris',
+        'qris' => $cur['qris'], 'trialSet' => 1,
         'plans' => array()
       );
+      $qr = prop($body, 'qris');
+      if ($qr !== null) {
+        $qr = (string)$qr;
+        if ($qr !== '' && !preg_match('#^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$#', $qr)) bad(400, 'Gambar QRIS harus berupa PNG/JPG.');
+        if (strlen($qr) > 2 * 1024 * 1024) bad(400, 'Gambar QRIS terlalu besar.');
+        $new['qris'] = $qr;
+      }
       foreach ((array)prop($body, 'plans', array()) as $pl) {
         $pid = preg_replace('/[^a-z0-9_-]/', '', strtolower((string)prop($pl, 'id', '')));
         $name = str_cut(prop($pl, 'name', ''), 60);

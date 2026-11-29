@@ -1160,3 +1160,9 @@ body.pn-dragging, body.pn-dragging * { cursor: grabbing !important; user-select:
 .pn-cap .ellipsis { flex: 1; min-width: 0; }
 .pn-th-use { font-size: .66rem; line-height: 1.2; opacity: .7; text-align: center; font-weight: 500; }
 .pn-themes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important; }
+/* ---------- QRIS ---------- */
+.qris-cfg { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.qris-cfg img { width: 150px; border-radius: 10px; background: #fff; padding: 4px; border: 1px solid var(--border); }
+.qris-pay { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.qris-pay img { width: 230px; max-width: 100%; border-radius: 12px; background: #fff; padding: 6px; border: 1px solid var(--border); }
+.qris-pay ol { flex: 1; min-width: 200px; margin: 0; padding-left: 18px; line-height: 1.55; }

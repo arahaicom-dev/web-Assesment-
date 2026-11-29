@@ -403,6 +403,10 @@ B. VII B</pre></div></div></div>
     MenuFx.play(key, icon, label);
   }
   function setTitle(title, sub) { $('#page-title').innerHTML = `<h1>${title}</h1>${sub ? `<div class="muted small">${sub}</div>` : ''}`; }
+  setInterval(async () => {
+    if (S.mode !== 'server' || !S.saas || !S.user || (S.user && S.user.super)) return;
+    try { const d = await S.api('me'); S.subscription = d.subscription; if (S.locked() && !/^#\/(langganan|akun|pemilik)/.test(location.hash)) { toast('Masa coba / langganan sudah berakhir. Silakan pilih paket untuk melanjutkan.', 'bad'); route(); } } catch (e) { /* abaikan */ }
+  }, 5 * 60000);
   function route() {
     let hash = (location.hash || '#/beranda').replace(/^#\/?/, '');
     if (S.locked() && !/^(langganan|akun|pemilik)/.test(hash)) { hash = 'langganan'; history.replaceState(null, '', '#/langganan'); }
@@ -2353,7 +2357,7 @@ B. VII B</pre></div></div></div>
         const locked = !sb.active;
         const waLink = d.whatsapp ? `https://wa.me/${d.whatsapp.replace(/^0/, '62')}` : '';
         $('#billing', v).innerHTML = `
-          ${locked ? `<div class="note warn" style="margin-bottom:16px"><b>${sb.status === 'suspended' ? 'Akun sekolah dinonaktifkan.' : 'Masa ' + (sb.plan === 'trial' ? 'coba gratis' : 'langganan') + ' sudah berakhir.'}</b> Data Anda tetap aman, tetapi aplikasi terkunci sampai langganan diperpanjang. ${sb.status === 'suspended' ? 'Hubungi pengelola.' : 'Pilih paket di bawah lalu kirim bukti transfer.'}</div>` : ''}
+          ${locked ? `<div class="note warn" style="margin-bottom:16px"><b>${sb.status === 'suspended' ? 'Akun sekolah dinonaktifkan.' : 'Masa ' + (sb.plan === 'trial' ? 'coba gratis' : 'langganan') + ' sudah berakhir.'}</b> Data Anda tetap aman, tetapi aplikasi terkunci sampai langganan diperpanjang. ${sb.status === 'suspended' ? 'Hubungi pengelola.' : 'Pilih paket di bawah, bayar lewat ' + (d.payMethod === 'bank' || !d.qris ? 'transfer' : 'QRIS') + ', lalu kirim bukti pembayarannya.'}</div>` : ''}
           <div class="grid g3">
             <div class="card stat tilt"><div class="blob"><span>🏫</span></div><div class="z1"><div class="lbl">Sekolah</div><div class="num" style="font-size:1.3rem">${esc(sb.name)}</div></div></div>
             <div class="card stat tilt"><div class="blob"><span>${sb.active ? '✅' : '⛔'}</span></div><div class="z1"><div class="lbl">Status</div><div class="num" style="font-size:1.3rem">${subLabel(sb)}</div></div></div>
@@ -2378,20 +2382,28 @@ B. VII B</pre></div></div></div>
         pay: el => {
           const d = out.data; const p = d.plans.find(x => x.id === el.dataset.id); const amount = p.price + d.subscription.uniqueCode;
           let proof = '';
+          const useQ = d.payMethod !== 'bank' && d.qris, useB = d.payMethod !== 'qris' || !d.qris;
           const m = modal(`<h2>Bayar Paket ${esc(p.name)}</h2>
-            <div class="pay-box"><div class="small muted">Transfer tepat sebesar</div><div class="score-big" style="font-size:2.4rem">${rupiah(amount)}</div>
+            <div class="pay-box"><div class="small muted">Bayar tepat sebesar</div><div class="score-big" style="font-size:2.4rem">${rupiah(amount)}</div>
               <div class="small muted">${rupiah(p.price)} + kode unik ${d.subscription.uniqueCode} (agar pembayaran mudah dikenali)</div></div>
-            <h3>Ke rekening</h3><pre class="bank-info">${esc(d.bankInfo)}</pre>
-            <label class="field"><span>Foto / screenshot bukti transfer</span><input type="file" id="pf" accept="image/*"></label>
+            ${useQ ? `<h3>Scan QRIS</h3><div class="qris-pay"><img src="${d.qris}" alt="QRIS"><ol class="small">
+                <li>Buka aplikasi bank / e-wallet (DANA, OVO, GoPay, ShopeePay, m-banking) lalu pilih <b>Scan / Bayar QRIS</b>.</li>
+                <li>Scan kode di samping. Bila membuka dari HP yang sama, tekan <b>Simpan QRIS</b> lalu pilih gambar dari galeri di aplikasi pembayaran.</li>
+                <li>Masukkan nominal <b>tepat ${rupiah(amount)}</b>, lalu bayar.</li>
+                <li>Screenshot bukti berhasil, lalu unggah di bawah.</li></ol></div>
+              <div class="btns" style="margin:8px 0 14px"><a class="btn soft sm" href="${d.qris}" download="QRIS-pembayaran.png">⬇ Simpan QRIS</a><button class="btn ghost sm" data-copy="${amount}">📋 Salin nominal</button></div>` : ''}
+            ${useB ? `<h3>${useQ ? 'Atau transfer ke rekening' : 'Ke rekening'}</h3><pre class="bank-info">${esc(d.bankInfo)}</pre>` : ''}
+            <label class="field"><span>Foto / screenshot bukti pembayaran</span><input type="file" id="pf" accept="image/*"></label>
             <img id="pf-prev" class="hidden" style="max-height:200px;border-radius:12px;margin-bottom:10px">
             <label class="field"><span>Catatan (opsional)</span><input id="pn" placeholder="mis. transfer dari rekening a.n. …"></label>
             <p class="small muted">Setelah diverifikasi admin, masa aktif bertambah ${p.months} bulan secara otomatis.</p>
-            <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn ok" id="p-ok">Kirim Bukti Transfer</button></div>`, { noFocus: true });
+            <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn ok" id="p-ok">Kirim Bukti Pembayaran</button></div>`, { noFocus: true });
+          const cp = $('[data-copy]', m); if (cp) cp.onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(() => toast('Nominal ' + cp.dataset.copy + ' disalin.')).catch(() => prompt('Nominal:', cp.dataset.copy));
           $('#pf', m).onchange = async e => { const f = e.target.files[0]; if (!f) return; proof = await resizeImage(f, 1100); const im = $('#pf-prev', m); im.src = proof; im.classList.remove('hidden'); };
           $('#p-ok', m).onclick = async () => {
-            if (!proof) return toast('Pilih foto bukti transfer terlebih dahulu.', 'bad');
+            if (!proof) return toast('Pilih foto bukti pembayaran terlebih dahulu.', 'bad');
             const b = $('#p-ok', m); b.disabled = true;
-            try { await S.api('billing/pay', { body: { planId: p.id, proof, note: $('#pn', m).value.trim() } }); closeModal(); toast('Bukti transfer terkirim. Menunggu verifikasi admin.'); route(); }
+            try { await S.api('billing/pay', { body: { planId: p.id, proof, note: $('#pn', m).value.trim() } }); closeModal(); toast('Bukti pembayaran terkirim. Menunggu verifikasi admin.'); route(); }
             catch (e) { b.disabled = false; toast(e.message, 'bad'); }
           };
         }
@@ -3786,6 +3798,11 @@ B. VII B</pre></div></div></div>
               <div class="row"><label class="field"><span>Masa coba gratis (hari)</span><input type="number" id="pf-trial" min="0" value="${p.trialDays}"></label>
               <label class="field"><span>WhatsApp admin (62…)</span><input id="pf-wa" value="${esc(p.whatsapp)}" placeholder="628123456789"></label></div>
               <label class="field"><span>Email admin</span><input id="pf-email" value="${esc(p.email)}"></label>
+              <label class="field"><span>Metode pembayaran langganan</span><select id="pf-method">${[['qris', 'QRIS saja'], ['both', 'QRIS & transfer bank'], ['bank', 'Transfer bank saja']].map(([v, l]) => `<option value="${v}" ${(p.payMethod || 'qris') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+              <div class="field"><span>Gambar QRIS statis</span><div class="qris-cfg">
+                <div id="pf-qris-prev">${p.qris ? `<img src="${p.qris}" alt="QRIS">` : '<div class="small muted">Belum ada QRIS. Unggah foto/screenshot QRIS toko Anda.</div>'}</div>
+                <div class="btns"><button class="btn soft sm" data-act="qris-up">📷 ${p.qris ? 'Ganti' : 'Unggah'} QRIS</button>${p.qris ? '<button class="btn ghost sm" data-act="qris-del">Hapus</button>' : ''}</div></div>
+                <div class="small muted" style="margin-top:6px">QRIS statis tidak memuat nominal: sekolah memasukkan sendiri jumlah yang tertera (harga + kode unik), lalu mengunggah bukti bayar untuk Anda setujui di tab Pembayaran.</div></div>
               <label class="field"><span>Info rekening untuk transfer</span><textarea id="pf-bank" style="min-height:110px">${esc(p.bankInfo)}</textarea></label></div>
             <div class="card"><div class="card-head"><h3>Paket & Harga</h3><button class="btn soft sm" data-act="add-plan">+ Paket</button></div>
               <div id="plans">${p.plans.map(planRow).join('')}</div>
@@ -3850,10 +3867,21 @@ B. VII B</pre></div></div></div>
           catch (e) { modal(`<h2>Email uji gagal</h2><div class="note warn">${esc(e.message)}</div><p class="small muted">Periksa host, port, keamanan, username & password SMTP (sama dengan pengaturan aplikasi email di cPanel → Email Accounts → Connect Devices).</p><div class="foot"><button class="btn" data-close>Tutup</button></div>`); }
           el.disabled = false; el.textContent = '📨 Kirim Email Uji';
         },
+        'qris-up': async () => {
+          const f = await pickFile('image/*'); if (!f) return;
+          // QR perlu tajam: diperkecil seperlunya saja, simpan PNG
+          const url = await new Promise((res, rej) => { const img = new Image(), u0 = URL.createObjectURL(f); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u0); res(c.toDataURL('image/png')); }; img.onerror = rej; img.src = u0; });
+          out.qris = url; $('#pf-qris-prev').innerHTML = `<img src="${url}" alt="QRIS">`; toast('QRIS siap. Klik 💾 Simpan Pengaturan.');
+        },
+        'qris-del': () => { out.qris = ''; $('#pf-qris-prev').innerHTML = '<div class="small muted">QRIS akan dihapus setelah disimpan.</div>'; },
         'save-config': async () => {
           const plans = $$('.plan-row').map(r => ({ id: $('[data-k=id]', r).value.trim(), name: $('[data-k=name]', r).value.trim(), price: +$('[data-k=price]', r).value || 0, months: +$('[data-k=months]', r).value || 1, desc: $('[data-k=desc]', r).value.trim() }));
           try {
-            await S.api('owner/config', { method: 'PUT', body: { brand: $('#pf-brand').value, tagline: $('#pf-tag').value, trialDays: +$('#pf-trial').value, whatsapp: $('#pf-wa').value, email: $('#pf-email').value, bankInfo: $('#pf-bank').value, plans } });
+            const body = { brand: $('#pf-brand').value, tagline: $('#pf-tag').value, trialDays: +$('#pf-trial').value, whatsapp: $('#pf-wa').value, email: $('#pf-email').value, bankInfo: $('#pf-bank').value, payMethod: $('#pf-method').value, plans };
+            if (out.qris !== undefined) body.qris = out.qris;
+            if (body.payMethod !== 'bank' && !(out.qris !== undefined ? out.qris : out.data.platform.qris)) return toast('Unggah gambar QRIS dulu, atau pilih "Transfer bank saja".', 'bad');
+            const r = await S.api('owner/config', { method: 'PUT', body });
+            out.data.platform = r.platform; delete out.qris;
             toast('Pengaturan tersimpan. Harga baru langsung tampil di halaman utama.');
           } catch (e) { toast(e.message, 'bad'); }
         }

@@ -136,6 +136,12 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Langganan: QRIS statis & masa coba 3 hari (v5.22)
+
+- **Panel Pemilik** (`app.html#/pemilik`) hanya untuk akun pemilik platform (`is_super`). Admin sekolah yang mendaftar tidak melihat menu ini dan API `owner/*` menolak dengan "Hanya pemilik platform."
+- **QRIS statis**: Panel Pemilik → ⚙️ Harga & Rekening → unggah gambar QRIS dan pilih metode (QRIS saja / QRIS & transfer / transfer saja). Sekolah melihat QRIS + nominal tepat (harga + kode unik), tombol Simpan QRIS & Salin nominal, lalu mengunggah bukti bayar untuk disetujui di tab Pembayaran.
+- **Masa coba gratis 3 hari** (bawaan; bisa diubah di Panel Pemilik). Setelah habis, sekolah otomatis diarahkan ke menu Langganan (juga dicek tiap 5 menit saat aplikasi terbuka); data tetap aman.
+
 ## Kartu Panitia Ujian (v5.20)
 
 - Menu **🎫 Kartu Panitia**: kartu tanda pengenal panitia ujian dengan foto, nama, jabatan, dan NIP.

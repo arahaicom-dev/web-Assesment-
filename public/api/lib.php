@@ -250,7 +250,9 @@ function default_platform() {
   return array(
     'brand' => 'Asesmen Merdeka',
     'tagline' => 'Asesmen Kurikulum Merdeka, nilai rapor otomatis, dan ujian online dalam satu aplikasi.',
-    'trialDays' => 14,
+    'trialDays' => 3,
+    'payMethod' => 'qris',   // qris | bank | both
+    'qris' => '',            // gambar QRIS statis (data URL)
     'plans' => array(
       array('id' => 'bulanan', 'name' => 'Bulanan', 'price' => 49000, 'months' => 1, 'desc' => 'Fleksibel, bayar per bulan'),
       array('id' => 'semester', 'name' => 'Per Semester', 'price' => 249000, 'months' => 6, 'desc' => 'Hemat ±15% dibanding bulanan'),
@@ -266,7 +268,7 @@ function platform() {
   if ($cache) return $cache;
   $d = default_platform();
   $r = one('SELECT v FROM platform WHERE k = ?', array('config'));
-  if ($r) { $v = json_decode($r['v'], true); if (is_array($v)) $d = array_merge($d, $v); }
+  if ($r) { $v = json_decode($r['v'], true); if (is_array($v)) { $d = array_merge($d, $v); if ((int)$d['trialDays'] === 14 && empty($v['trialSet'])) $d['trialDays'] = 3; } }
   return $cache = $d;
 }
 function public_platform() {
