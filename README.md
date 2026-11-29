@@ -136,13 +136,13 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
-## Ayat Al-Qur'an otomatis dari teks mushaf resmi (v5.25)
+## Ayat Al-Qur'an otomatis — Mushaf Standar Indonesia/Kemenag (v5.25–v5.26)
 
-- Ekstrak PDF tidak pernah bisa 100% benar untuk huruf Arab (huruf bersambung, harakat, simbol "≡"). Karena itu, bila soal menyebut **rujukan ayat** — mis. `Q.S. az-Zukhruf/43:13`, `(Q.S. Al-Baqarah: 183)`, `QS. al-Ikhlas/112:1-4` — teks Arab yang rusak di dekat rujukan itu **diganti dengan teks mushaf resmi (rasm Utsmani)**, lengkap dengan harakat & tanda waqaf. Bila yang dikutip hanya potongan ayat, yang dipakai hanya potongan yang cocok; rentang ayat diberi nomor ﴿١﴾ ﴿٢﴾ ….
-- Berjalan otomatis saat unggah PDF, dan lewat tombol **🕌 Perbaiki Ayat** (semua soal, termasuk soal lama yang sudah tersimpan) serta tombol **🕌** per soal: cari `43:13`, `2:183-184`, atau `az-Zukhruf 13`, lalu *Sisipkan di soal* atau *Ganti teks Arab rusak*.
+- Ekstrak PDF tidak pernah bisa 100% benar untuk huruf Arab (huruf bersambung, harakat, simbol "≡"). Karena itu, bila soal menyebut **rujukan ayat** — mis. `Q.S. az-Zukhruf/43:13`, `Q.S. an-Nisā'/4:59`, `(Q.S. Al-Baqarah: 183)`, `QS. Āli 'Imrān ayat 104`, `QS. al-Ikhlas/112:1-4` — teks Arab yang rusak di dekat rujukan itu **diganti dengan teks Mushaf Al-Qur'an Standar Indonesia (Kemenag, Rasm Usmani Indonesia)**, sama seperti di buku PAI. Bila yang dikutip hanya potongan ayat, potongannya dicari dengan penjajaran urutan huruf, sehingga yang dipakai hanya bagian yang dikutip; rentang ayat diberi nomor ﴿١﴾ ﴿٢﴾ ….
+- Berjalan otomatis saat unggah PDF, dan lewat tombol **🕌 Perbaiki Ayat** (semua soal, termasuk soal lama) serta tombol **🕌** per soal: cari `43:13`, `2:183-184`, atau `an-Nisa 59`, lalu *Sisipkan di soal* atau *Ganti teks Arab rusak*.
+- Font ayat: **Scheherazade New** (SIL, Open Font License, `public/fonts/`) — naskhi jelas bergaya mushaf; tanda waqaf & harakat tidak lagi menumpuk ke baris lain. Baris ayat tampil sebagai blok rata kanan dengan jarak baris lega.
 - Teks Arab tanpa rujukan ayat (hadis, doa, kosakata) tetap memakai gambar potongan PDF seperti v5.24.
-- Baris yang seluruhnya berisi ayat tampil sebagai blok rata kanan dengan jarak baris lega.
-- Data: `public/lib/quran/` (±700 KB, 114 berkas, hanya diunduh surah yang dipakai) dari proyek **quran-json** (risan/quran-json v3.1.2, teks mushaf Madinah via quranenc.com), lisensi **CC BY-SA 4.0** — lihat `public/lib/quran/README.txt` & `LICENSE.txt`.
+- Data: `public/lib/quran/` (114 berkas, hanya surah yang dipakai yang diunduh) dari **rioastamal/quran-json** (sumber quran.kemenag.go.id), lisensi MIT — lihat `public/lib/quran/README.txt` & `LICENSE.txt`.
 
 ## Teks Arab & ayat Al-Qur'an (v5.24)
 

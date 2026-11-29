@@ -1538,10 +1538,10 @@ B. VII B</pre></div></div></div>
       if (!ocr && ext.images.length) { say('🖼 Mengambil gambar soal dari PDF…'); try { nImg = await attachPdfImages(res, ext); } catch (e) { console.error(e); } }
       let nAr = 0;
       if (!ocr && ext.arab && ext.arab.length) { say('🕌 Mengambil teks Arab dari PDF…'); try { nAr = await attachArabic(res, ext); } catch (e) { console.error(e); } }
-      // ayat Al-Qur'an yang punya rujukan (Q.S. …/surah:ayat) → teks resmi rasm Utsmani
+      // ayat Al-Qur'an yang punya rujukan (Q.S. …/surah:ayat) → teks Mushaf Standar Indonesia (Kemenag)
       let nAy = 0;
       if (window.Quran) { say('🕌 Mencocokkan ayat Al-Qur\'an…'); for (const q of res.questions) { try { nAy += await Quran.fixQuestion(q); } catch (e) { console.error(e); } } }
-      if (nAy) res.warnings.unshift(nAy + ' ayat Al-Qur\'an diganti dengan teks resmi mushaf (rasm Utsmani) sesuai rujukannya. Periksa kembali bila kutipannya hanya sebagian ayat.');
+      if (nAy) res.warnings.unshift(nAy + ' ayat Al-Qur\'an diganti dengan teks Mushaf Al-Qur\'an Standar Indonesia (Kemenag) sesuai rujukannya. Periksa kembali bila kutipannya hanya sebagian ayat.');
       say(`✅ Selesai: ${res.stats.total} soal dikenali${nImg ? `, ${nImg} soal bergambar` : ''}${nAy ? `, ${nAy} ayat Al-Qur'an` : nAr ? `, ${nAr} teks Arab` : ''}.`);
       const thumbs = await renderThumbs(ext.doc, 6);
       startDraft(res, file.name.replace(/\.pdf$/i, ''), file.name, lines, thumbs);
@@ -1779,7 +1779,7 @@ B. VII B</pre></div></div></div>
           <textarea id="qs-instr" style="min-height:90px;margin-top:6px" placeholder="${esc(QT.DEFAULT_INSTR.map((x, k) => (k + 1) + '. ' + x).join('\n'))}">${esc(w.instructions || '')}</textarea>
           <div class="small muted">Satu petunjuk per baris. Tabel (<span class="kbd">| a | b |</span>) dan pecahan (<span class="kbd">1/2</span>) juga bisa. Cara menjawab tiap jenis soal ditambahkan otomatis.</div></details>
         ${!pdfDoc && window.pdfjsLib ? '<button class="btn ghost" data-act="openpdf" style="margin-bottom:12px" title="Buka PDF soal untuk memotong gambarnya">📄 Buka PDF (ambil gambar)</button>' : ''}
-        <div class="btns" style="margin-bottom:12px"><a class="btn ghost" href="#/bank-soal" data-act="cancel">Batal</a><button class="btn soft" data-act="preview">👁 Pratinjau Murid</button><button class="btn ghost" data-act="ayat-all" title="Ganti teks ayat yang rusak dengan teks resmi mushaf, sesuai rujukan Q.S. …/surah:ayat di soal">🕌 Perbaiki Ayat</button><button class="btn ok" data-act="save">💾 Simpan${isDraft ? ' ke Bank Soal' : ''}</button></div></div>
+        <div class="btns" style="margin-bottom:12px"><a class="btn ghost" href="#/bank-soal" data-act="cancel">Batal</a><button class="btn soft" data-act="preview">👁 Pratinjau Murid</button><button class="btn ghost" data-act="ayat-all" title="Ganti teks ayat yang rusak dengan teks Mushaf Standar Indonesia (Kemenag) sesuai rujukan Q.S. …/surah:ayat di soal">🕌 Perbaiki Ayat</button><button class="btn ok" data-act="save">💾 Simpan${isDraft ? ' ke Bank Soal' : ''}</button></div></div>
         <div class="btns"><span class="pill pri">${w.questions.length} soal</span>${QT.ORDER.filter(t => w.questions.some(x => x.type === t)).map(t => `<span class="pill">${QT.TYPES[t].icon} ${TYPE_LABEL[t]} ${w.questions.filter(x => x.type === t).length}</span>`).join('')}<span class="pill">Total ${fmt(total)} poin</span>${noKey ? `<button class="pill bad" data-act="go-nokey" title="Lompat ke soal yang belum ada kuncinya">⚠️ ${noKey} soal belum ada kunci → lihat</button>` : '<span class="pill ok">✅ Semua kunci lengkap</span>'}
           ${isDraft && src.stats ? (src.stats.keysApplied ? `<span class="pill ok">🔑 ${src.stats.keysApplied} kunci otomatis dari bagian Kunci Jawaban PDF</span>` : (src.keyLine === -1 && noKey ? '<span class="pill warn" title="Tulis bagian KUNCI JAWABAN di bawah soal pada PDF agar kunci tercentang otomatis">🔑 Bagian Kunci Jawaban tidak ditemukan di PDF</span>' : '')) : ''}${isDraft && src.imgCount ? `<span class="pill ok">🖼 ${src.imgCount} gambar diambil otomatis dari PDF</span>` : ''}${w.questions.some(q => q.image) ? `<span class="pill">🖼 ${w.questions.filter(q => q.image).length} soal bergambar</span>` : ''}</div>
         ${pdfDoc ? '<p class="small muted" style="margin:8px 0 0">Gambar yang belum terambil (mis. grafik/tabel berupa garis) bisa dipotong manual dengan tombol <b>✂️ Dari PDF</b> pada soalnya.</p>' : ''}
@@ -1826,12 +1826,12 @@ B. VII B</pre></div></div></div>
         'ayat-all': async () => {
           if (!window.Quran) return toast('Modul Al-Qur\'an belum termuat.', 'bad');
           let n = 0; for (const q of w.questions) { try { n += await Quran.fixQuestion(q); } catch (e) { console.error(e); } }
-          if (n) { keepScroll(); toast(n + ' ayat diganti dengan teks resmi mushaf.'); }
+          if (n) { keepScroll(); toast(n + ' ayat diganti dengan teks Mushaf Standar Indonesia (Kemenag).'); }
           else toast('Tidak ada ayat rusak yang dikenali. Pastikan soal menyebut rujukan, mis. "Q.S. az-Zukhruf/43:13", atau sisipkan lewat tombol 🕌 di soal.', 'bad');
         },
         'ins-ayat': el => {
           const q = w.questions[+el.dataset.i]; if (!q || !window.Quran) return;
-          const m = modal(`<h2>🕌 Ayat Al-Qur'an</h2><p class="small muted" style="margin-top:0">Teks resmi mushaf (rasm Utsmani). Tulis rujukan: <span class="kbd">43:13</span>, <span class="kbd">2:183-184</span>, atau <span class="kbd">az-Zukhruf 13</span>.</p>
+          const m = modal(`<h2>🕌 Ayat Al-Qur'an</h2><p class="small muted" style="margin-top:0">Teks Mushaf Al-Qur'an Standar Indonesia (Kemenag). Tulis rujukan: <span class="kbd">43:13</span>, <span class="kbd">2:183-184</span>, atau <span class="kbd">az-Zukhruf 13</span>.</p>
             <div class="row" style="align-items:flex-end"><label class="field" style="flex:1"><span>Surah & ayat</span><input id="ay-ref" placeholder="mis. 43:13" autocomplete="off"></label><button class="btn soft" id="ay-cari" style="margin-bottom:12px">Cari</button></div>
             <div id="ay-prev" class="ay-prev muted small">Ketik rujukan lalu tekan Cari.</div>
             <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="ay-ref-tx" checked> Sertakan rujukan (Q.S. …) di soal</label>

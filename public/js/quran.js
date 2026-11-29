@@ -1,5 +1,5 @@
 /* Ayat Al-Qur'an resmi untuk soal: kenali rujukan ("Q.S. az-Zukhruf/43:13"), ganti teks Arab yang rusak
- * (hasil ekstrak PDF) dengan teks rasm Utsmani dari lib/quran/ (quran-json, CC BY-SA 4.0). */
+ * (hasil ekstrak PDF) dengan teks Mushaf Al-Qur'an Standar Indonesia (Kemenag) dari lib/quran/ (rioastamal/quran-json, MIT). */
 (function (root) {
   'use strict';
   const AR = '؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿';
@@ -18,7 +18,7 @@
     return (cache[n] = await r.json());
   }
   // nama surah → nomor (ejaan Indonesia/Inggris bermacam-macam: al-/an-/az-, kh/k, sy/sh, dz/dh, '…)
-  const key = s => String(s || '').toLowerCase().replace(/^(al|an|ar|as|at|az|ad|adz|asy|ash|ath|azh|ats|ad|adh)[\s'’-]+/, '')
+  const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(al|an|ar|as|at|az|ad|adz|asy|ash|ath|azh|ats|ad|adh)[\s'’‘ʼ`-]+/, '')
     .replace(/sy/g, 'sh').replace(/dz|dh/g, 'd').replace(/ts|th/g, 't').replace(/kh/g, 'k').replace(/gh/g, 'g').replace(/[^a-z]/g, '')
     .replace(/(.)\1+/g, '$1').replace(/[aiueo]/g, '');
   const EXTRA = { 'yasin': 36, 'ysn': 36, 'yasn': 36, 'ali imran': 3, 'imran': 3, 'mrn': 3, 'al-maidah': 5, 'mdh': 5, 'al-anam': 6, 'al-araf': 7, 'at-taubah': 9, 'taubah': 9, 'tbh': 9, 'al-baqarah': 2, 'al-hujurat': 49, 'luqman': 31, 'lqmn': 31, 'al-ikhlas': 112, 'an-nas': 114 };
@@ -34,11 +34,11 @@
   /** Cari rujukan ayat dalam teks: [{s, a1, a2, at, end}] */
   async function refs(text) {
     const t = String(text || ''), out = [];
-    const reNum = /(?:Q\.?\s*S\.?|surah|surat)\s*([A-Za-z'’\- ]{0,40}?)\s*[/(]?\s*\(?(\d{1,3})\)?\s*[:.,]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/gi;
+    const reNum = /(?:Q\.?\s*S\.?|surah|surat)\s*([\p{L}\p{M}'’‘ʼ`\- ]{0,40}?)\s*[/(]?\s*\(?(\d{1,3})\)?\s*[:.,]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/giu;
     let m;
     while ((m = reNum.exec(t))) { const s = +m[2]; if (s >= 1 && s <= 114) out.push({ s, a1: +m[3], a2: m[4] ? +m[4] : +m[3], at: m.index, end: reNum.lastIndex }); }
     if (!out.length) {
-      const reName = /(?:Q\.?\s*S\.?|surah|surat)\s+([A-Za-z'’\-]+(?:[\s-][A-Za-z'’]+)?)\s*(?:ayat|:)\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/gi;
+      const reName = /(?:Q\.?\s*S\.?|surah|surat)\s+([\p{L}\p{M}'’‘ʼ`\-]+(?:[\s-][\p{L}\p{M}'’‘ʼ`]+)?)\s*(?:ayat|:)\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/giu;
       while ((m = reName.exec(t))) { const s = await surahByName(m[1]); if (s) out.push({ s, a1: +m[2], a2: m[3] ? +m[3] : +m[2], at: m.index, end: reName.lastIndex }); }
     }
     return out;
@@ -54,27 +54,34 @@
   const letters = s => (String(s || '').match(LETTER) || []).map(c => c.replace(/[آأإٱ]/, 'ا').replace('ى', 'ي'));
   const bag = arr => arr.reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {});
   /**
-   * Potongan ayat (kata berurutan) untuk kutipan sebagian: jendela kata terpendek yang memuat ≥ 90% huruf
-   * yang masih terbaca. Bila jendela itu ≥ 70% panjang ayat (atau ragu), ayat dipakai utuh.
+   * Potongan ayat untuk kutipan sebagian: urutan huruf yang masih terbaca dijajarkan (local alignment,
+   * Smith-Waterman) dengan huruf ayat → rentang kata yang benar-benar dikutip. Bila rentang itu ≥ 80% ayat
+   * (atau ragu), ayat dipakai utuh.
    */
   function bestExcerpt(full, garbled) {
     const g = letters(garbled), words = full.split(/\s+/).filter(Boolean);
-    const fl = letters(full), total = fl.length;
-    if (!g.length || !total) return full;
-    const gb = bag(g), fb = bag(fl);
-    let interFull = 0; for (const c in gb) interFull += Math.min(gb[c], fb[c] || 0);
-    if (interFull < 4) return full;
-    let best = null;
-    for (let i = 0; i < words.length; i++) {
-      const wb = {}; let wl = 0;
-      for (let j = i; j < words.length; j++) {
-        letters(words[j]).forEach(c => { wb[c] = (wb[c] || 0) + 1; wl++; });
-        let inter = 0; for (const c in gb) inter += Math.min(gb[c], wb[c] || 0);
-        if (inter / interFull >= 0.9) { if (!best || wl < best.wl || (wl === best.wl && inter > best.inter)) best = { i, j: j + 1, wl, inter }; break; }
+    const f = [], wi = [];
+    words.forEach((w, k) => letters(w).forEach(c => { f.push(c); wi.push(k); }));
+    if (g.length < 4 || !f.length) return full;
+    const M = 2, X = -1, G = -1, n = g.length, m = f.length;
+    let prev = new Int32Array(m + 1), prevS = new Int32Array(m + 1), best = 0, bi = -1, bs = 0;
+    for (let a = 1; a <= n; a++) {
+      const cur = new Int32Array(m + 1), curS = new Int32Array(m + 1);
+      for (let b = 1; b <= m; b++) {
+        let v = 0, st = b;
+        const d = prev[b - 1] + (g[a - 1] === f[b - 1] ? M : X); if (d > v) { v = d; st = prev[b - 1] > 0 ? prevS[b - 1] : b; }
+        const u = prev[b] + G; if (u > v) { v = u; st = prevS[b]; }
+        const l = cur[b - 1] + G; if (l > v) { v = l; st = curS[b - 1]; }
+        cur[b] = v; curS[b] = v > 0 ? st : b + 1;
+        if (v > best) { best = v; bi = b; bs = curS[b]; }
       }
+      prev = cur; prevS = curS;
     }
-    if (!best || best.wl >= total * 0.7) return full;
-    return words.slice(best.i, best.j).join(' ');
+    if (bi < 0 || best < 8) return full;
+    const w1 = wi[Math.max(0, bs - 1)], w2 = wi[bi - 1];
+    const span = w2 - w1 + 1;
+    if (span >= words.length * 0.8 || (w1 === 0 && w2 >= words.length - 2)) return full;
+    return words.slice(w1, w2 + 1).join(' ');
   }
   /** Baris "berbahasa Arab" (boleh rusak): tidak ada huruf Latin, ada huruf Arab / simbol rusak / penanda {{arab:..}}. */
   const isArLine = l => {
