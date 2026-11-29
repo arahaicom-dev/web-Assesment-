@@ -1158,3 +1158,5 @@ body.pn-dragging, body.pn-dragging * { cursor: grabbing !important; user-select:
 .pn-svg { width: 100%; }
 .pn-cap { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .pn-cap .ellipsis { flex: 1; min-width: 0; }
+.pn-th-use { font-size: .66rem; line-height: 1.2; opacity: .7; text-align: center; font-weight: 500; }
+.pn-themes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important; }

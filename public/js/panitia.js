@@ -57,6 +57,148 @@
     resmi: { name: 'Resmi Sekolah', desc: 'Putih dengan pita warna & logo', accent: '#15803d', accent2: '#0f5132', bg: '#ffffff', photo: 'rect' },
     minimal: { name: 'Minimalis', desc: 'Bersih, hitam-putih + 1 aksen', accent: '#111827', accent2: '#f59e0b', bg: '#ffffff', photo: 'round' }
   };
+  /* ---------- desain tambahan (resep: latar, warna, bingkai foto, gaya nama) ---------- */
+  const rnd = i => Math.abs((Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1);
+  const GEN = {
+    neon: {
+      dark: true, school: '#f472b6', event: '#e0e7ff', footer: '#a5b4fc', nip: '#c7d2fe', ph: '#1e1b4b',
+      bg: c => {
+        let defs = `<radialGradient id="n1${c.uid}" cx=".15" cy=".1" r=".7"><stop offset="0" stop-color="${c.A}" stop-opacity=".45"/><stop offset="1" stop-color="${c.A}" stop-opacity="0"/></radialGradient><radialGradient id="n2${c.uid}" cx=".9" cy=".95" r=".7"><stop offset="0" stop-color="${c.B}" stop-opacity=".5"/><stop offset="1" stop-color="${c.B}" stop-opacity="0"/></radialGradient><linearGradient id="t${c.uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c.A}"/><stop offset="1" stop-color="${c.B}"/></linearGradient>`;
+        let back = `<rect width="${c.W}" height="${c.H}" fill="#0a0a1f"/><rect width="${c.W}" height="${c.H}" fill="url(#n1${c.uid})"/><rect width="${c.W}" height="${c.H}" fill="url(#n2${c.uid})"/>`;
+        const hy = c.H * 0.78;
+        for (let i = 0; i <= 12; i++) { const x = c.W * i / 12; back += `<line x1="${c.W / 2 + (x - c.W / 2) * 0.25}" y1="${hy}" x2="${x}" y2="${c.H}" stroke="${c.A}" stroke-opacity=".18" stroke-width="${0.35 * c.u}"/>`; }
+        for (let k = 0; k < 6; k++) { const yy = hy + (c.H - hy) * Math.pow(k / 6, 1.6); back += `<line x1="0" y1="${yy}" x2="${c.W}" y2="${yy}" stroke="${c.B}" stroke-opacity=".16" stroke-width="${0.35 * c.u}"/>`; }
+        back += `<rect x="${c.pad * 0.4}" y="${c.pad * 0.4}" width="${c.W - c.pad * 0.8}" height="${c.H - c.pad * 0.8}" rx="${3 * c.u}" fill="none" stroke="url(#t${c.uid})" stroke-width="${0.6 * c.u}"/>`;
+        return { defs, back };
+      },
+      title: c => ({ fill: `url(#t${c.uid})` }),
+      frame: (c, x, y, w, h) => `<rect x="${x - 1.8 * c.u}" y="${y - 1.8 * c.u}" width="${w + 3.6 * c.u}" height="${h + 3.6 * c.u}" rx="${Math.min(w, h) * 0.12}" fill="none" stroke="${c.B}" stroke-opacity=".55" stroke-width="${0.5 * c.u}"/><rect x="${x - 0.8 * c.u}" y="${y - 0.8 * c.u}" width="${w + 1.6 * c.u}" height="${h + 1.6 * c.u}" rx="${Math.min(w, h) * 0.1}" fill="${c.A}"/>`,
+      role: c => [c.B, '#0a0a1f', 0, 1], name: c => ({ mode: 'underline', color: '#ffffff', line: `url(#t${c.uid})` })
+    },
+    sporty: {
+      dark: false, school: null, event: null, footer: '#6b7280', nip: '#374151', ph: '#e5e7eb', eventTag: c => [c.A, '#ffffff'],
+      bg: c => ({ back: `<rect width="${c.W}" height="${c.H}" fill="#ffffff"/>`
+        + `<polygon points="0,0 ${c.W * 0.62},0 ${c.W * 0.22},${c.H * 0.2} 0,${c.H * 0.2}" fill="${c.B}" opacity=".07"/>`
+        + (c.land ? `<polygon points="${c.W},${c.H * 0.68} ${c.W},${c.H} ${c.W * 0.8},${c.H}" fill="${c.B}"/><polygon points="${c.W},${c.H * 0.74} ${c.W},${c.H * 0.82} ${c.W * 0.84},${c.H * 1.02} ${c.W * 0.79},${c.H * 1.02}" fill="${c.A}"/>`
+          : `<polygon points="${c.W},${c.H * 0.6} ${c.W},${c.H} ${c.W * 0.45},${c.H}" fill="${c.B}"/><polygon points="${c.W},${c.H * 0.66} ${c.W},${c.H * 0.73} ${c.W * 0.4},${c.H * 1.04} ${c.W * 0.3},${c.H * 1.04}" fill="${c.A}"/>`)
+        + `<rect x="0" y="0" width="${1.6 * c.u}" height="${c.H}" fill="${c.A}"/>` }),
+      schoolC: c => c.A, title: c => ({ fill: c.B }),
+      frame: (c, x, y, w, h) => `<rect x="${x + 1.6 * c.u}" y="${y + 1.6 * c.u}" width="${w}" height="${h}" fill="${c.A}"/><rect x="${x - 0.8 * c.u}" y="${y - 0.8 * c.u}" width="${w + 1.6 * c.u}" height="${h + 1.6 * c.u}" fill="${c.B}"/>`,
+      role: c => [c.B, '#ffffff', -3, 0], name: c => ({ mode: 'bar', bg: c.A, color: '#ffffff', disp: true })
+    },
+    batik: {
+      dark: false, school: null, event: '#5b3a1e', footer: '#7c5a3a', nip: '#5b3a1e', ph: '#e8dccb',
+      bg: c => {
+        let back = `<rect width="${c.W}" height="${c.H}" fill="#f6efe2"/>`;
+        const st = 9 * c.u;
+        for (let yy = st / 2; yy < c.H; yy += st) for (let xx = st / 2; xx < c.W; xx += st) {
+          const r = st * 0.22;
+          back += `<g opacity=".11" fill="${c.A}"><ellipse cx="${xx - r}" cy="${yy}" rx="${r}" ry="${r * 0.55}"/><ellipse cx="${xx + r}" cy="${yy}" rx="${r}" ry="${r * 0.55}"/><ellipse cx="${xx}" cy="${yy - r}" rx="${r * 0.55}" ry="${r}"/><ellipse cx="${xx}" cy="${yy + r}" rx="${r * 0.55}" ry="${r}"/></g>`;
+        }
+        const bh = 3.2 * c.u;
+        back += `<rect width="${c.W}" height="${bh}" fill="${c.A}"/><rect y="${c.H - bh}" width="${c.W}" height="${bh}" fill="${c.A}"/>`;
+        for (let xx = bh / 2; xx < c.W; xx += bh * 1.3) back += `<polygon points="${xx},${bh * 0.2} ${xx + bh * 0.3},${bh / 2} ${xx},${bh * 0.8} ${xx - bh * 0.3},${bh / 2}" fill="${c.B}"/><polygon points="${xx},${c.H - bh * 0.8} ${xx + bh * 0.3},${c.H - bh / 2} ${xx},${c.H - bh * 0.2} ${xx - bh * 0.3},${c.H - bh / 2}" fill="${c.B}"/>`;
+        return { back };
+      },
+      schoolC: c => c.A, title: c => ({ fill: c.A }),
+      frame: (c, x, y, w, h) => `<rect x="${x - 1.6 * c.u}" y="${y - 1.6 * c.u}" width="${w + 3.2 * c.u}" height="${h + 3.2 * c.u}" rx="${Math.min(w, h) * 0.1}" fill="${c.A}"/><rect x="${x - 0.7 * c.u}" y="${y - 0.7 * c.u}" width="${w + 1.4 * c.u}" height="${h + 1.4 * c.u}" rx="${Math.min(w, h) * 0.09}" fill="${c.B}"/>`,
+      role: c => [c.B, '#ffffff', 0, 1], name: c => ({ mode: 'text', color: c.A })
+    },
+    wisuda: {
+      dark: true, school: '#f5e6c8', event: '#f5e6c8', footer: '#e9d6b0', nip: '#f1dfc0', ph: '#4a1220',
+      bg: c => {
+        const defs = `<linearGradient id="w${c.uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b1325"/><stop offset="1" stop-color="#2a0710"/></linearGradient>`;
+        const m = c.pad * 0.5, L = 7 * c.u;
+        let back = `<rect width="${c.W}" height="${c.H}" fill="url(#w${c.uid})"/>`;
+        [[m, m, 1, 1], [c.W - m, m, -1, 1], [m, c.H - m, 1, -1], [c.W - m, c.H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
+          back += `<path d="M${x},${y + sy * L} L${x},${y} L${x + sx * L},${y}" fill="none" stroke="${c.A}" stroke-width="${0.7 * c.u}"/><circle cx="${x + sx * 1.6 * c.u}" cy="${y + sy * 1.6 * c.u}" r="${0.55 * c.u}" fill="${c.A}"/>`;
+        });
+        return { defs, back };
+      },
+      title: c => ({ fill: c.A }),
+      frame: (c, x, y, w, h) => {
+        const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) / 2 + 2.6 * c.u;
+        let s = `<circle cx="${cx}" cy="${cy}" r="${Math.min(w, h) / 2 + 1 * c.u}" fill="none" stroke="${c.A}" stroke-width="${0.8 * c.u}"/>`;
+        // ranting daun di kiri & kanan foto
+        for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
+          const a = Math.PI / 2 + side * (0.35 + i * 0.25), lx = cx + Math.cos(a) * r * -side * -1, ly = cy + Math.sin(a) * r;
+          const ang = (a * 180 / Math.PI) + (side > 0 ? 0 : 180);
+          s += `<ellipse cx="${(cx + side * Math.abs(Math.cos(a)) * r).toFixed(1)}" cy="${ly.toFixed(1)}" rx="${1.9 * c.u}" ry="${0.8 * c.u}" fill="${c.A}" transform="rotate(${(side * (i * 14 - 50)).toFixed(1)} ${(cx + side * Math.abs(Math.cos(a)) * r).toFixed(1)} ${ly.toFixed(1)})"/>`;
+        }
+        return s;
+      },
+      role: c => [c.A, '#3b0a13', 0, 1], name: c => ({ mode: 'underline', color: '#fff7e0', line: c.A })
+    },
+    islami: {
+      dark: true, school: '#ffffff', event: '#d1fae5', footer: '#a7f3d0', nip: '#d1fae5', ph: '#0b3b2c',
+      bg: c => {
+        const defs = `<linearGradient id="i${c.uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f5132"/><stop offset="1" stop-color="#053325"/></linearGradient>`;
+        let back = `<rect width="${c.W}" height="${c.H}" fill="url(#i${c.uid})"/>`;
+        const st = 11 * c.u, r = st * 0.3;
+        for (let yy = st / 2; yy < c.H; yy += st) for (let xx = st / 2; xx < c.W; xx += st)
+          back += `<g fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="${0.35 * c.u}"><rect x="${xx - r}" y="${yy - r}" width="${2 * r}" height="${2 * r}"/><rect x="${xx - r}" y="${yy - r}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${xx} ${yy})"/></g>`;
+        const mr = 4.2 * c.u, mx = c.W - c.pad * 1.6, my = c.land ? c.H - c.pad * 1.8 : c.pad * 1.6;
+        back += `<circle cx="${mx}" cy="${my}" r="${mr}" fill="${c.A}"/><circle cx="${mx + mr * 0.45}" cy="${my - mr * 0.25}" r="${mr * 0.85}" fill="#0f5132"/><polygon points="${star(mx - mr * 0.15, my + mr * 0.05, 1.3 * c.u, 0.55 * c.u, 5, 0.3)}" fill="${c.A}"/>`;
+        return { defs, back };
+      },
+      title: c => ({ fill: c.A }),
+      frame: (c, x, y, w, h) => {
+        const p = 1.2 * c.u, ar = (w + 2 * p) / 2;
+        return `<path d="M${x - p},${y + h + p} L${x - p},${y + ar * 0.6} Q${x - p},${y - p} ${x + w / 2},${y - p - ar * 0.25} Q${x + w + p},${y - p} ${x + w + p},${y + ar * 0.6} L${x + w + p},${y + h + p} Z" fill="${c.A}"/>`;
+      },
+      role: c => [c.A, '#0f5132', 0, 1], name: c => ({ mode: 'pill', bg: '#ffffff', color: '#0f5132' })
+    },
+    pastel: {
+      dark: false, school: null, event: null, footer: '#6b7280', nip: '#4b5563', ph: '#fde2f0', greet: true, eventTag: () => ['#fef08a', '#374151'],
+      bg: c => ({ back: `<rect width="${c.W}" height="${c.H}" fill="#fff8f1"/>`
+        + `<circle cx="${c.W * 0.05}" cy="${c.H * 0.06}" r="${16 * c.u}" fill="#fbcfe8"/><circle cx="${c.W * 0.98}" cy="${c.H * 0.3}" r="${12 * c.u}" fill="#bfdbfe"/>`
+        + `<circle cx="${c.W * 0.02}" cy="${c.H * 0.78}" r="${10 * c.u}" fill="#bbf7d0"/><circle cx="${c.W * 0.92}" cy="${c.H * 1.0}" r="${15 * c.u}" fill="#fef08a"/>`
+        + [0, 1, 2, 3, 4, 5].map(i => `<polygon points="${star(c.W * (0.1 + rnd(i) * 0.8), c.H * (0.05 + rnd(i + 9) * 0.9), 1.4 * c.u, 0.6 * c.u, 5, 0)}" fill="${['#f472b6', '#60a5fa', '#34d399', '#fbbf24'][i % 4]}" opacity=".7"/>`).join('') }),
+      schoolC: c => c.B, title: c => ({ fill: c.A, stroke: '#ffffff', sw: 1.8 * c.u }),
+      frame: (c, x, y, w, h) => `<rect x="${x + 1.4 * c.u}" y="${y + 1.4 * c.u}" width="${w}" height="${h}" rx="${Math.min(w, h) * 0.14}" fill="#c7d2fe"/><rect x="${x - 1.1 * c.u}" y="${y - 1.1 * c.u}" width="${w + 2.2 * c.u}" height="${h + 2.2 * c.u}" rx="${Math.min(w, h) * 0.14}" fill="#ffffff"/>`,
+      role: c => [c.B, '#ffffff', -3, 1], name: c => ({ mode: 'pill', bg: c.B, color: '#ffffff' })
+    },
+    tech: {
+      dark: true, school: null, event: '#cbd5e1', footer: '#64748b', nip: '#94a3b8', ph: '#0f2440',
+      bg: c => {
+        const defs = `<linearGradient id="k${c.uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#0f2a4a"/></linearGradient><linearGradient id="t${c.uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c.A}"/><stop offset="1" stop-color="${c.B}"/></linearGradient>`;
+        let back = `<rect width="${c.W}" height="${c.H}" fill="url(#k${c.uid})"/>`;
+        for (let i = 0; i < 14; i++) {
+          const x0 = rnd(i) * c.W, y0 = rnd(i + 31) * c.H, l1 = (4 + rnd(i + 7) * 10) * c.u, l2 = (3 + rnd(i + 3) * 8) * c.u, dx = rnd(i + 5) > 0.5 ? 1 : -1;
+          back += `<path d="M${x0},${y0} h${dx * l1} l${dx * l2 * 0.6},${l2 * 0.6} v${l2}" fill="none" stroke="${i % 3 ? c.A : c.B}" stroke-opacity=".22" stroke-width="${0.35 * c.u}"/><circle cx="${x0}" cy="${y0}" r="${0.6 * c.u}" fill="${i % 3 ? c.A : c.B}" opacity=".4"/><circle cx="${x0 + dx * (l1 + l2 * 0.6)}" cy="${y0 + l2 * 1.6}" r="${0.6 * c.u}" fill="none" stroke="${c.A}" stroke-opacity=".5" stroke-width="${0.3 * c.u}"/>`;
+        }
+        return { defs, back };
+      },
+      schoolC: c => c.A, title: c => ({ fill: `url(#t${c.uid})` }),
+      frame: (c, x, y, w, h) => {
+        const L = Math.min(w, h) * 0.18, g = 1.4 * c.u, sw = 0.7 * c.u;
+        const k = (px, py, sx, sy) => `<path d="M${px},${py + sy * L} L${px},${py} L${px + sx * L},${py}" fill="none" stroke="${c.A}" stroke-width="${sw}"/>`;
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${c.A}" stroke-opacity=".35" stroke-width="${0.3 * c.u}"/>` + k(x - g, y - g, 1, 1) + k(x + w + g, y - g, -1, 1) + k(x - g, y + h + g, 1, -1) + k(x + w + g, y + h + g, -1, -1);
+      },
+      role: c => [c.A, '#0b1220', 0, 0], name: c => ({ mode: 'text', color: '#ffffff' })
+    },
+    merahputih: {
+      dark: false, school: '#111827', event: null, footer: '#6b7280', nip: '#374151', ph: '#f3f4f6', eventTag: c => [c.A, '#ffffff'],
+      bg: c => {
+        const wv = (y0, amp, fill, flip) => { let d = `M0,${y0}`; const n = 4, st = c.W / n; for (let i = 0; i < n; i++) d += ` q${st / 2},${(i % 2 ? amp : -amp)} ${st},0`; return `<path d="${d} V${flip ? c.H : 0} H0 Z" fill="${fill}"/>`; };
+        return { back: `<rect width="${c.W}" height="${c.H}" fill="#ffffff"/>` + wv(c.H * 0.055, 2.2 * c.u, c.A, false) + wv(c.H * 0.94, 2.2 * c.u, c.A, true) + wv(c.H * 0.965, 1.6 * c.u, c.B, true)
+          + [0, 1, 2].map(i => `<polygon points="${star(c.pad * 0.9 + i * 3.4 * c.u, c.H * 0.9 - i * 0.9 * c.u, 1.3 * c.u, 0.55 * c.u, 5, 0)}" fill="${c.A}" opacity=".8"/>`).join('') };
+      },
+      title: c => ({ fill: c.A }),
+      frame: (c, x, y, w, h) => `<rect x="${x - 1.4 * c.u}" y="${y - 1.4 * c.u}" width="${w + 2.8 * c.u}" height="${h / 2 + 1.4 * c.u}" fill="${c.A}"/><rect x="${x - 1.4 * c.u}" y="${y + h / 2}" width="${w + 2.8 * c.u}" height="${h / 2 + 1.4 * c.u}" fill="#e5e7eb"/>`,
+      role: c => [c.A, '#ffffff', 0, 1], name: c => ({ mode: 'bar', bg: c.A, color: '#ffffff', disp: true })
+    }
+  };
+  Object.assign(THEMES, {
+    neon: { name: 'Neon Malam', desc: 'Lomba, pentas seni, konser', accent: '#22d3ee', accent2: '#f472b6', photo: 'round', g: GEN.neon },
+    sporty: { name: 'Sporty', desc: 'Olahraga, class meeting, lomba', accent: '#f97316', accent2: '#111827', photo: 'rect', g: GEN.sporty },
+    batik: { name: 'Batik Nusantara', desc: 'Acara budaya, HUT sekolah, resmi', accent: '#7c3f12', accent2: '#c58b2a', photo: 'round', g: GEN.batik },
+    wisuda: { name: 'Wisuda Emas', desc: 'Wisuda, perpisahan, penghargaan', accent: '#e5c158', accent2: '#6b1325', photo: 'circle', g: GEN.wisuda },
+    islami: { name: 'Hijau Islami', desc: 'PHBI, pesantren kilat, Ramadan', accent: '#f2c94c', accent2: '#0f5132', photo: 'round', g: GEN.islami },
+    pastel: { name: 'Pastel Ceria', desc: 'MPLS, acara anak, hari guru', accent: '#ec4899', accent2: '#6366f1', photo: 'round', g: GEN.pastel },
+    tech: { name: 'Teknologi', desc: 'Seminar, workshop, olimpiade sains', accent: '#38bdf8', accent2: '#a78bfa', photo: 'rect', g: GEN.tech },
+    merahputih: { name: 'Merah Putih', desc: 'HUT RI, upacara, kemerdekaan', accent: '#dc2626', accent2: '#991b1b', photo: 'rect', g: GEN.merahputih }
+  });
 
   /**
    * Gambar satu kartu.
@@ -64,7 +206,7 @@
    * o = { theme, w, h (mm), accent, scale, id }
    */
   function svg(d, o) {
-    const th = THEMES[o.theme] || THEMES.retro, A = o.accent || th.accent, B = th.accent2;
+    const th = THEMES[o.theme] || THEMES.retro, A = o.accent || th.accent, B = th.accent2, G = th.g || null;
     const W = o.w * 10, H = o.h * 10, land = W > H, u = Math.min(W, H) / 54 * (o.scale || 1), pad = Math.min(W, H) * 0.06;
     const uid = (o.id || 'k') + Math.random().toString(36).slice(2, 7);
     let titleLines = String(d.title || '').split(/\||\n/).map(s => s.trim()).filter(Boolean).map(s => s.toUpperCase());
@@ -88,11 +230,13 @@
     const fsSchool = (land ? 2.8 : 3.1) * u, fsTitle = (land ? 5.6 : 7.6) * u, fsSmall = (land ? 2.6 : 2.9) * u, fsTag = (land ? 2.8 : 3.2) * u;
     // ukuran nama menyesuaikan panjang nama (nama panjang → huruf lebih kecil, bukan dipadatkan berlebihan)
     const nameStr = String(d.name || 'Nama Panitia'), nameMaxW = land ? col.w : W - pad * 1.4;
-    const fsName = Math.max((land ? 4.6 : 5.4) * u * 0.6, Math.min((land ? 4.6 : 5.4) * u, nameMaxW * 0.94 / Math.max(1, nameStr.length * (o.theme === 'retro' ? 0.8 : 0.6))));
+    const fsName = Math.max((land ? 4.6 : 5.4) * u * 0.6, Math.min((land ? 4.6 : 5.4) * u, nameMaxW * 0.94 / Math.max(1, nameStr.length * (o.theme === 'retro' || (G && G.name({ A, B }).disp) ? 0.8 : 0.6))));
     let y = pad + fsSchool;
     const head = [];
     // ---- latar per tema ----
-    if (o.theme === 'navy') {
+    const ctx = { W, H, u, A, B, uid, pad, land };
+    if (G) { const r = G.bg(ctx); defs += r.defs || ''; back += r.back; }
+    else if (o.theme === 'navy') {
       defs += `<linearGradient id="g${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16285a"/><stop offset="1" stop-color="#0b1430"/></linearGradient>`;
       back += `<rect width="${W}" height="${H}" fill="url(#g${uid})"/>`;
       for (let i = -H; i < W; i += 9 * u) back += `<line x1="${i}" y1="0" x2="${i + H}" y2="${H}" stroke="#ffffff" stroke-opacity=".035" stroke-width="${1.2 * u}"/>`;
@@ -115,7 +259,7 @@
       back += `<polygon points="${star(W * 0.12, H * 0.67, 7 * u, 2.6 * u, 12, 0)}" fill="${A}"/>`;
     }
     // ---- kepala: sekolah + judul + acara ----
-    const onDark = o.theme === 'navy' || o.theme === 'ceria';
+    const onDark = G ? G.dark : (o.theme === 'navy' || o.theme === 'ceria');
     if (o.theme === 'resmi') {
       const bandH = (land ? 0.3 : 0.2) * H;
       back += `<rect width="${W}" height="${bandH}" fill="${A}"/><rect y="${bandH}" width="${W}" height="${1.1 * u}" fill="${B}"/><rect y="${H - 6 * u}" width="${W}" height="${6 * u}" fill="${A}"/>`;
@@ -134,32 +278,35 @@
         if (land) { fore += drag('logo', `<image href="${d.logo}" x="${col.x.toFixed(1)}" y="${(y - fsSchool * 1.45).toFixed(1)}" width="${lg}" height="${lg}" preserveAspectRatio="xMidYMid meet"/>`, col.x + lg / 2, y - fsSchool * 1.45 + lg / 2); sx0 = col.x + lg + fsSchool * 0.6; sw0 = col.w - lg - fsSchool * 0.6; }
         else { fore += drag('logo', `<image href="${d.logo}" x="${(cx - lg / 2).toFixed(1)}" y="${(pad * 0.9).toFixed(1)}" width="${lg}" height="${lg}" preserveAspectRatio="xMidYMid meet"/>`, cx, pad * 0.9 + lg / 2); y += lg; }
       }
-      const schoolFill = o.theme === 'retro' ? A : onDark ? (o.theme === 'navy' ? A : '#ffffff') : '#374151';
+      const schoolFill = G ? (G.schoolC ? G.schoolC(ctx) : G.school || (onDark ? '#ffffff' : '#374151')) : o.theme === 'retro' ? A : onDark ? (o.theme === 'navy' ? A : '#ffffff') : '#374151';
       fore += drag('school', txt(String(d.school || '').toUpperCase(), sx0, y, fsSchool, sw0, { fill: schoolFill, anchor: land ? 'start' : 'middle', w: 800, ls: 0.3 * u }), sx0, y - fsSchool * 0.35);
       y += fsSchool * 0.5;
       let titleSvg = '', ty0 = y;
       titleLines.forEach((l, i) => {
         y += fsTitle * (i ? 1.02 : 1.08);
-        const titleStyle = o.theme === 'retro' ? { fill: A, stroke: '#ffffff', sw: 2.2 * u } : o.theme === 'navy' ? { fill: A } : o.theme === 'ceria' ? { fill: '#ffffff', stroke: 'rgba(0,0,0,.18)', sw: 1.2 * u } : { fill: A };
+        const titleStyle = G ? G.title(ctx) : o.theme === 'retro' ? { fill: A, stroke: '#ffffff', sw: 2.2 * u } : o.theme === 'navy' ? { fill: A } : o.theme === 'ceria' ? { fill: '#ffffff', stroke: 'rgba(0,0,0,.18)', sw: 1.2 * u } : { fill: A };
         titleSvg += txt(l, land ? col.x : cx, y, fsTitle, col.w, Object.assign({ anchor: land ? 'start' : 'middle', font: F_DISP, w: 900, k: 'disp' }, titleStyle));
       });
       fore += drag('title', titleSvg, land ? col.x : cx, (ty0 + y) / 2);
       if (d.event) {
         y += fsSmall * 2.1;
-        if (o.theme === 'retro') fore += drag('event', tag(d.event, land ? col.x + Math.min(col.w, d.event.length * fsSmall * 0.66 + fsSmall * 1.6) / 2 : cx, y - fsSmall * 0.4, fsSmall, '#efe56a', '#1f2937', -2, col.w), cx, y - fsSmall * 0.4);
-        else fore += drag('event', txt(d.event, land ? col.x : cx, y, fsSmall, col.w, { fill: onDark ? '#f8fafc' : '#4b5563', anchor: land ? 'start' : 'middle', w: 600, k: 'text' }), land ? col.x : cx, y - fsSmall * 0.35);
+        const evTag = G ? (G.eventTag ? G.eventTag(ctx) : null) : o.theme === 'retro' ? ['#efe56a', '#1f2937'] : null;
+        if (evTag) fore += drag('event', tag(d.event, land ? col.x + Math.min(col.w, d.event.length * fsSmall * 0.66 + fsSmall * 1.6) / 2 : cx, y - fsSmall * 0.4, fsSmall, evTag[0], evTag[1], -2, col.w), cx, y - fsSmall * 0.4);
+        else fore += drag('event', txt(d.event, land ? col.x : cx, y, fsSmall, col.w, { fill: (G && G.event) || (onDark ? '#f8fafc' : '#4b5563'), anchor: land ? 'start' : 'middle', w: 600, k: 'text' }), land ? col.x : cx, y - fsSmall * 0.35);
       }
       y += pad * 0.7;
-      if (d.footer) fore += drag('footer', txt(d.footer, land ? col.x : cx, H - pad * 1.1, fsSmall * 0.85, col.w, { fill: onDark ? 'rgba(255,255,255,.8)' : '#6b7280', anchor: land ? 'start' : 'middle', w: 600, k: 'text' }), land ? col.x : cx, H - pad * 1.1 - fsSmall * 0.3);
+      if (d.footer) fore += drag('footer', txt(d.footer, land ? col.x : cx, H - pad * 1.1, fsSmall * 0.85, col.w, { fill: (G && G.footer) || (onDark ? 'rgba(255,255,255,.8)' : '#6b7280'), anchor: land ? 'start' : 'middle', w: 600, k: 'text' }), land ? col.x : cx, H - pad * 1.1 - fsSmall * 0.3);
     }
     // ---- foto ----
     const nameBarH = fsName * 1.65;
     // jabatan di antara foto & nama: pilihan 'antara', atau otomatis untuk foto bundar
     const rp = o.rolePos || 'auto';
-    const roleBetween = !land && role && (rp === 'antara' || (rp === 'auto' && th.photo === 'circle'));
-    const gapRole = roleBetween ? fsTag * 2.3 : 0;
+    const roleBetween = !land && role && (rp === 'antara' || (rp === 'auto' && (th.photo === 'circle' || !!G)));
+    // nama berbentuk pita/kapsul lebih tinggi: beri jarak ekstra agar tidak menutupi label jabatan
+    const gnm = G ? G.name(ctx).mode : (o.theme === 'retro' ? 'bar' : o.theme === 'ceria' ? 'pill' : 'text');
+    const gapRole = roleBetween ? fsTag * 1.35 + (gnm === 'bar' || gnm === 'pill' ? fsName * 1.65 * 0.45 : 0) : 0;
     const psc = Math.max(0.5, Math.min(1.4, +o.photoScale || 1));
-    const bottomReserve = (d.footer ? fsSmall * 2.3 : pad * 0.6) + (nip ? fsSmall * 1.7 + (o.theme === 'navy' ? fsSmall * 0.75 : o.theme === 'ceria' ? fsName * 0.5 : 0) : 0) + nameBarH * 0.85 + gapRole;
+    const bottomReserve = (d.footer ? fsSmall * 2.3 : pad * 0.6) + (nip ? fsSmall * 1.7 + (o.theme === 'navy' || (G && G.name(ctx).mode === 'underline') ? fsSmall * 0.75 : o.theme === 'ceria' ? fsName * 0.5 : 0) : 0) + nameBarH * 0.85 + gapRole;
     let px, py, pw, ph;
     if (land) { pw = lpw; ph = th.photo === 'circle' ? pw : Math.min(H - 2 * pad, pw / 0.78); px = lpx; py = (H - ph) / 2; }
     else {
@@ -168,11 +315,12 @@
       else { pw = Math.min(W * 0.66, avail * 0.8) * psc; ph = pw * 1.25; }
       px = (W - pw) / 2; py = y + Math.max(0, avail - ph) * 0.45;
     }
-    const pb = photoBox(d, px, py, pw, ph, th.photo, 'c' + uid, o.theme === 'navy' ? '#2a3a6b' : o.theme === 'ceria' ? '#f5d0fe' : '#cfd8e3');
+    const pb = photoBox(d, px, py, pw, ph, th.photo, 'c' + uid, G ? G.ph : o.theme === 'navy' ? '#2a3a6b' : o.theme === 'ceria' ? '#f5d0fe' : '#cfd8e3');
     defs += pb.defs;
     const pcx = px + pw / 2, pcy = py + ph / 2;
     let frame = '';
-    if (o.theme === 'retro') {
+    if (G) frame = G.frame(ctx, px, py, pw, ph);
+    else if (o.theme === 'retro') {
       if (!land) mid += `<polygon points="${star(px + pw * 1.0, py + ph * 0.42, 14 * u, 4.6 * u, 14, 0.1)}" fill="#efe56a" stroke="${A}" stroke-width="${0.5 * u}"/>`;
       mid = drag('photo', mid + `<rect x="${px - pw * (land ? 0.04 : 0.12)}" y="${py + ph * 0.06}" width="${pw * 0.5}" height="${ph * 0.9}" fill="#ffffff" transform="rotate(-3 ${px} ${py})"/><rect x="${px - pw * 0.03}" y="${py - ph * 0.015}" width="${pw * (land ? 1.04 : 1.08)}" height="${ph * 1.02}" fill="${B}" transform="rotate(2 ${px + pw / 2} ${py + ph / 2})"/>`, pcx, pcy);
     } else if (o.theme === 'navy') frame = `<circle cx="${px + pw / 2}" cy="${py + ph / 2}" r="${Math.min(pw, ph) / 2 + 1.6 * u}" fill="none" stroke="${A}" stroke-width="${1.1 * u}"/>`;
@@ -193,14 +341,27 @@
       // tag jabatan selalu utuh di dalam kartu (tidak terpotong di tepi)
       let ry = land ? landRoleY : py + ph * 0.1, rx = land ? col.x + tw0 / 2 : Math.min(W - pad * 0.6 - tw0 / 2, Math.max(pad * 0.6 + tw0 / 2, px + pw * 0.08));
       if (!land && o.rolePos === 'atas') { ry = py + fsTag * 0.25; rx = W / 2; }
-      if (roleBetween) { ry = py + ph + fsTag * 1.35; rx = W / 2; }
+      if (roleBetween) { ry = py + ph + fsTag * 0.4; rx = W / 2; }
       if (!land && o.rolePos === 'bawah') { ry = py + ph * (th.photo === 'circle' ? 0.84 : 0.88); rx = W / 2; }
-      const rStyle = o.theme === 'retro' ? [A, '#fdf1dc', -4] : o.theme === 'navy' ? [A, '#111d42', 0] : o.theme === 'ceria' ? ['#fde047', '#3b0764', -3] : o.theme === 'resmi' ? [A, '#ffffff', 0] : [B, '#111827', 0];
-      fore += drag('role', tag(role, rx, ry, fsTag, rStyle[0], rStyle[1], rStyle[2], land ? col.w : W - pad * 2, { rx: o.theme === 'retro' ? 0 : fsTag * 0.88 }), rx, ry);
+      const gr = G ? G.role(ctx) : null;
+      const rStyle = gr ? gr : o.theme === 'retro' ? [A, '#fdf1dc', -4] : o.theme === 'navy' ? [A, '#111d42', 0] : o.theme === 'ceria' ? ['#fde047', '#3b0764', -3] : o.theme === 'resmi' ? [A, '#ffffff', 0] : [B, '#111827', 0];
+      fore += drag('role', tag(role, rx, ry, fsTag, rStyle[0], rStyle[1], rStyle[2], land ? col.w : W - pad * 2, { rx: gr ? (gr[3] ? fsTag * 0.88 : 0) : o.theme === 'retro' ? 0 : fsTag * 0.88 }), rx, ry);
     }
-    if (!land && d.greet && (o.theme === 'retro' || o.theme === 'ceria')) fore += drag('greet', tag(String(d.greet).toUpperCase(), (land ? col.x : nx - nameW / 2) + fsSmall * 3.6, ny - nameBarH * 0.72, fsSmall * 0.95, '#22b8e0', '#ffffff', -4, nameW), nx - nameW / 2 + fsSmall * 3.6, ny - nameBarH * 0.72);
+    if (!land && d.greet && (o.theme === 'retro' || o.theme === 'ceria' || (G && G.greet))) {
+      // bila jabatan di antara foto & nama, sapaan pindah ke pojok kiri atas foto agar tidak bertumpuk
+      const gx = roleBetween ? Math.min(W - pad * 0.6 - fsSmall * 3.4, px + pw) : nx - nameW / 2 + fsSmall * 3.6, gy = roleBetween ? py + ph * 0.72 : ny - nameBarH * 0.72;
+      fore += drag('greet', tag(String(d.greet).toUpperCase(), gx, gy, fsSmall * 0.95, '#22b8e0', '#ffffff', -4, nameW), gx, gy);
+    }
     let nameSvg = '';
-    if (o.theme === 'retro') {
+    const gn = G ? G.name(ctx) : null;
+    if (gn) {
+      const nf = gn.disp ? { font: F_DISP, w: 900, k: 'disp' } : { w: 800 };
+      const nt = gn.disp ? name.toUpperCase() : name;
+      if (gn.mode === 'bar') nameSvg += `<g transform="rotate(${land ? 0 : -2} ${nx} ${ny})"><rect x="${nx - nameW / 2}" y="${ny - nameBarH / 2}" width="${nameW}" height="${nameBarH}" fill="${gn.bg}"/>${txt(nt, nx, ny + fsName * 0.36, fsName, nameW - fsName, Object.assign({ fill: gn.color }, nf))}</g>`;
+      else if (gn.mode === 'pill') nameSvg += `<rect x="${nx - nameW / 2}" y="${ny - nameBarH / 2}" width="${nameW}" height="${nameBarH}" rx="${nameBarH / 2}" fill="${gn.bg}"/>${txt(nt, nx, ny + fsName * 0.36, fsName, nameW - fsName, Object.assign({ fill: gn.color }, nf))}`;
+      else if (gn.mode === 'underline') nameSvg += txt(nt, nx, ny + fsName * (nb || 0.85), fsName, nameW, Object.assign({ fill: gn.color }, nf)) + `<line x1="${nx - nameW * 0.3}" y1="${ny + fsName * ((nb || 0.85) + 0.5)}" x2="${nx + nameW * 0.3}" y2="${ny + fsName * ((nb || 0.85) + 0.5)}" stroke="${gn.line}" stroke-width="${0.55 * u}"/>`;
+      else nameSvg += txt(nt, nx, ny + fsName * (nb || 0.9), fsName, nameW, Object.assign({ fill: gn.color }, nf));
+    } else if (o.theme === 'retro') {
       nameSvg += `<polygon points="${star(nx + nameW / 2 + 1.5 * u, ny + nameBarH * 0.45, 6.5 * u, 2.3 * u, 11, 0.3)}" fill="${B}"/>`;
       nameSvg += `<g transform="rotate(-2 ${nx} ${ny})"><rect x="${nx - nameW / 2}" y="${ny - nameBarH / 2}" width="${nameW}" height="${nameBarH}" fill="${A}"/>${txt(name.toUpperCase(), nx, ny + fsName * 0.36, fsName, nameW - fsName, { fill: '#fdf1dc', font: F_DISP, w: 900, k: 'disp' })}</g>`;
     } else if (o.theme === 'navy') nameSvg += txt(name, nx, ny + fsName * (nb || 0.85), fsName, nameW, { fill: '#ffffff', w: 800 }) + `<line x1="${nx - nameW * 0.3}" y1="${ny + fsName * ((nb || 0.85) + 0.5)}" x2="${nx + nameW * 0.3}" y2="${ny + fsName * ((nb || 0.85) + 0.5)}" stroke="${A}" stroke-width="${0.5 * u}"/>`;
@@ -208,8 +369,8 @@
     else nameSvg += txt(name, nx, ny + fsName * (nb || 0.9), fsName, nameW, { fill: o.theme === 'resmi' ? B : '#111827', w: 800 });
     fore += drag('name', nameSvg, nx, ny + fsName * 0.4);
     // jarak NIP dari nama (garis bawah nama di Navy & kotak nama di Ceria butuh ruang lebih)
-    const nipY = ny + nameBarH * 0.5 + fsSmall * 1.75 + (o.theme === 'navy' ? fsSmall * 0.75 : o.theme === 'ceria' && !land ? fsName * 0.5 : 0);
-    if (nip) fore += drag('nip', txt(nip, nx, nipY, fsSmall * 0.95, nameW, { fill: onDark ? '#e5e7eb' : '#374151', w: 600, k: 'text' }), nx, nipY - fsSmall * 0.3);
+    const nipY = ny + nameBarH * 0.5 + fsSmall * 1.75 + (o.theme === 'navy' || (gn && gn.mode === 'underline') ? fsSmall * 0.75 : o.theme === 'ceria' && !land ? fsName * 0.5 : 0);
+    if (nip) fore += drag('nip', txt(nip, nx, nipY, fsSmall * 0.95, nameW, { fill: (G && G.nip) || (onDark ? '#e5e7eb' : '#374151'), w: 600, k: 'text' }), nx, nipY - fsSmall * 0.3);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${o.w}mm" height="${o.h}mm"><defs>${defs}${o.fontCss ? `<style>${o.fontCss}</style>` : ''}</defs>${back}${mid}${fore}</svg>`;
   }
 

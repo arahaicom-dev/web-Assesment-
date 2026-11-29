@@ -3521,7 +3521,7 @@ B. VII B</pre></div></div></div>
     const drawThemes = () => {
       const box = $('#pn-themes'); if (!box) return;
       const sample = chosen()[0] || P.members[0] || { id: 'x', name: 'Nama Panitia', role: 'Ketua Panitia' };
-      box.innerHTML = Object.keys(PC.THEMES).map(k => `<button class="pn-theme ${P.theme === k ? 'on' : ''}" data-th="${k}" title="${esc(PC.THEMES[k].desc)}"><div class="pn-th-img">${PC.svg({ school: T.school, title: T.title, event: T.event, greet: T.greet, footer: T.footer, name: sample.name, role: sample.role, photo: photoGet(sample.photo), logo: K.logo }, { theme: k, w: 54, h: 86, id: 't' + k })}</div><b>${esc(PC.THEMES[k].name)}</b></button>`).join('');
+      box.innerHTML = Object.keys(PC.THEMES).map(k => `<button class="pn-theme ${P.theme === k ? 'on' : ''}" data-th="${k}" title="${esc(PC.THEMES[k].desc)}"><div class="pn-th-img">${PC.svg({ school: T.school, title: T.title, event: T.event, greet: T.greet, footer: T.footer, name: sample.name, role: sample.role, photo: photoGet(sample.photo), logo: K.logo }, { theme: k, w: 54, h: 86, id: 't' + k })}</div><b>${esc(PC.THEMES[k].name)}</b><small class="pn-th-use">${esc(PC.THEMES[k].desc)}</small></button>`).join('');
       $$('[data-th]', box).forEach(b => b.onclick = () => { P.theme = b.dataset.th; P.accent = ''; const ac = $('#pn-accent'); if (ac) ac.value = PC.THEMES[P.theme].accent; save(); drawThemes(); drawPreview(); });
     };
     let selKey = '';
