@@ -273,6 +273,7 @@ B. VII B</pre></div></div></div>
   const NAV = [
     { group: 'Utama' },
     { href: 'beranda', ic: '🏠', label: 'Beranda' },
+    { href: 'sekolah', ic: '📈', label: 'Dashboard Sekolah', tag: 'Kepsek', admin: true },
     { href: 'data', ic: '🗂️', label: 'Kelas, Murid & Mapel' },
     { href: 'lms', ic: '🏫', label: 'Kelas Online (LMS)', tag: 'Baru', server: true },
     { href: 'kartu', ic: '🪪', label: 'Kartu Ujian' },
@@ -300,7 +301,7 @@ B. VII B</pre></div></div></div>
   ];
   const RAIL = { 'Utama': ['🏠', 'Utama'], 'Asesmen': ['📚', 'Asesmen'], 'Kuis Interaktif': ['🎮', 'Kuis Seru'], 'Soal': ['📄', 'Bank Soal'], 'Nilai Akhir': ['🧮', 'Nilai Akhir'], 'Lainnya': ['⚙️', 'Lainnya'] };
   function navGroups() {
-    const vis = NAV.filter(n => (!n.server || S.mode === 'server') && (!n.saas || S.saas) && (!n.owner || (S.saas && S.user && S.user.super)));
+    const vis = NAV.filter(n => (!n.admin || isAdminUser()) && (!n.server || S.mode === 'server') && (!n.saas || S.saas) && (!n.owner || (S.saas && S.user && S.user.super)));
     const groups = []; let g = null;
     vis.forEach(n => { if (n.group) { g = { name: n.group, items: [] }; groups.push(g); } else if (g) g.items.push(n); });
     return groups.filter(x => x.items.length);
@@ -422,6 +423,7 @@ B. VII B</pre></div></div></div>
     let out;
     try {
       if (r === 'beranda') out = viewHome();
+      else if (r === 'sekolah') out = viewSchool();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
       else if (r === 'asesmen' && T[parts[1]]) out = viewType(parts[1]);
@@ -3114,7 +3116,7 @@ B. VII B</pre></div></div></div>
 
   /** Data laporan yang seragam untuk kuis & ujian token. */
   async function loadReport(kind, id) {
-    const s = st(), kktp = s.settings.kktp;
+    let s = st(); const kktp = s.settings.kktp;
     const clsOfStudent = sid => s.classes.find(c => c.students.some(m => m.id === sid));
     if (kind === 'g') {
       const d = await S.api('games/' + id);
@@ -3136,6 +3138,7 @@ B. VII B</pre></div></div></div>
       return { title: g.title, kind, mode: isExam ? 'exam' : 'game', when: g.endedAt || g.startedAt || g.createdAt, classes: cids.map(cid => (S.cls(cid) || {}).name).filter(Boolean), questions: qs, rows, notDone, kktp, live: g.status !== 'ended', link: '#/kuis/' + g.id, scoreLabel: isExam ? 'Nilai' : 'Akurasi', game: d };
     }
     await S.pull(true).catch(() => {});
+    s = st(); // data terbaru dari server (jawaban yang baru masuk)
     const a0 = S.asm(id); if (!a0) throw new Error('Asesmen tidak ditemukan.');
     const group = a0.linkId ? s.assessments.filter(x => x.linkId === a0.linkId) : [a0];
     const q = S.qset(a0.qsetId); const qs = q ? q.questions : [];
@@ -3147,12 +3150,119 @@ B. VII B</pre></div></div></div>
         const sb = subs[m.id];
         if (!sb) { notDone.push({ name: m.name, cls: c.name }); return; }
         const det = {}; ((sb.result || {}).detail || []).forEach(x => { det[x.id] = x; });
-        rows.push({ id: m.id, name: m.name, cls: c.name, sid: m.id, score: sb.result ? sb.result.score : null, finished: true, ans: sb.answers || {}, det, secs: sb.duration, review: () => reviewModal(a, m.id, () => route()) });
+        rows.push({ id: m.id, name: m.name, cls: c.name, sid: m.id, aid: a.id, score: sb.result ? sb.result.score : null, finished: true, ans: sb.answers || {}, det, secs: sb.duration, violations: sb.violations || 0, review: () => reviewModal(a, m.id, () => route()) });
       });
     });
     return { title: a0.title, kind, mode: 'token', type: a0.type, when: a0.date, classes: group.map(a => (S.cls(a.classId) || {}).name).filter(Boolean), questions: qs, rows, notDone, kktp, live: !!a0.examOpen, link: '#/asesmen/' + a0.type + '/' + a0.id, scoreLabel: 'Nilai' };
   }
+  /* ---- Dashboard Sekolah (kepala sekolah / admin): ringkasan nilai, kelengkapan, murid perlu perhatian ---- */
+  function viewSchool() {
+    setTitle('📈 Dashboard Sekolah', 'Ringkasan untuk kepala sekolah: capaian per kelas & mapel, kelengkapan nilai, dan murid yang perlu perhatian');
+    renderCtx(false);
+    const s = st(), kktp = s.settings.kktp, per = S.periode();
+    const asms = s.assessments.filter(a => !per || !a.periode || a.periode === per);
+    const val = (a, sid) => C.toNum(((s.scores[a.id] || {})[sid]));
+    const nStu = s.classes.reduce((n, c) => n + c.students.length, 0);
+    const all = []; asms.forEach(a => { const c = S.cls(a.classId); if (c) c.students.forEach(m => { const v = val(a, m.id); if (C.isNum(v)) all.push({ a, c, m, v }); }); });
+    const avg = C.mean(all.map(x => x.v)), tuntas = all.length ? all.filter(x => x.v >= kktp).length / all.length * 100 : null;
+    const group = (key, name) => { const g = {}; all.forEach(x => { const k = key(x); if (!g[k]) g[k] = { name: name(x), vs: [] }; g[k].vs.push(x.v); }); return Object.values(g).map(o => ({ name: o.name, avg: C.mean(o.vs), n: o.vs.length, t: o.vs.filter(v => v >= kktp).length / o.vs.length * 100 })).sort((p, q) => q.avg - p.avg); };
+    const byCls = group(x => x.c.id, x => x.c.name), bySub = group(x => x.a.subjectId || '-', x => (S.subj(x.a.subjectId) || {}).name || 'Tanpa mapel');
+    const bars = list => list.length ? list.map(o => `<div class="ks-bar"><span class="ks-n">${esc(o.name)}</span><div class="ks-track"><i class="${o.avg >= kktp ? 'ok' : 'bad'}" style="width:${Math.max(2, Math.min(100, o.avg))}%"></i><b style="left:${kktp}%"></b></div><span class="ks-v"><b>${fmt(o.avg, 1)}</b><small>${Math.round(o.t)}% tuntas</small></span></div>`).join('') : '<div class="muted small">Belum ada nilai.</div>';
+    // kelengkapan nilai & koreksi tertunda
+    const owner = a => a.ownerName || (S.qset(a.qsetId) || {}).ownerName || '';
+    const comp = asms.map(a => { const c = S.cls(a.classId); if (!c || !c.students.length) return null; const filled = c.students.filter(m => C.isNum(val(a, m.id))).length; const subs = s.submissions[a.id] || {}; const review = Object.values(subs).filter(x => x && x.result && x.result.needsReview).length; return { a, c, filled, total: c.students.length, pct: filled / c.students.length * 100, review }; }).filter(Boolean);
+    const incomplete = comp.filter(x => x.pct < 100).sort((p, q) => p.pct - q.pct), pend = comp.filter(x => x.review > 0);
+    // murid perlu perhatian: rata-rata di bawah KKTP
+    const stu = {}; all.forEach(x => { const k = x.m.id; if (!stu[k]) stu[k] = { m: x.m, c: x.c, vs: [], low: 0 }; stu[k].vs.push(x.v); if (x.v < kktp) stu[k].low++; });
+    const risk = Object.values(stu).map(o => Object.assign(o, { avg: C.mean(o.vs) })).filter(o => o.avg < kktp).sort((p, q) => p.avg - q.avg);
+    // aktivitas guru
+    const tg = {}; asms.forEach(a => { const nm = owner(a) || 'Guru'; if (!tg[nm]) tg[nm] = { nm, n: 0, filled: 0, total: 0, last: '' }; const x = comp.find(y => y.a === a); tg[nm].n++; if (x) { tg[nm].filled += x.filled; tg[nm].total += x.total; } if ((a.date || '') > tg[nm].last) tg[nm].last = a.date || ''; });
+    const tile = (ic, n, l, cls) => `<div class="card stat tilt ${cls || ''}"><div class="blob"><span>${ic}</span></div><div class="z1"><div class="num">${n}</div><div class="lbl">${l}</div></div></div>`;
+    const html = `<div class="grid g4" style="margin-bottom:16px">
+        ${tile('🏫', s.classes.length + ' <small>kelas</small>', nStu + ' murid')}
+        ${tile('📝', asms.length, 'asesmen' + (per ? ' semester ' + esc(per) : ''))}
+        ${tile('📊', C.isNum(avg) ? fmt(avg, 1) : '–', 'rata-rata nilai sekolah', C.isNum(avg) ? (avg >= kktp ? 'ok' : 'bad') : '')}
+        ${tile('✅', tuntas === null ? '–' : Math.round(tuntas) + '%', 'nilai tuntas (≥ KKTP ' + kktp + ')')}
+      </div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><h3>🏫 Capaian per Kelas</h3><span class="small muted">garis = KKTP</span></div>${bars(byCls)}</div>
+        <div class="card"><div class="card-head"><h3>📚 Capaian per Mapel</h3></div>${bars(bySub)}</div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><h3>🧾 Nilai Belum Lengkap</h3><span class="pill ${incomplete.length ? 'warn' : 'ok'}">${incomplete.length}</span></div>
+          ${incomplete.length ? `<div class="table-wrap"><table><thead><tr><th>Asesmen</th><th>Kelas</th><th>Guru</th><th class="num">Terisi</th></tr></thead><tbody>${incomplete.slice(0, 15).map(x => `<tr><td><a href="#/asesmen/${x.a.type}/${x.a.id}">${esc(x.a.title)}</a><div class="small muted">${esc((S.subj(x.a.subjectId) || {}).name || '')} · ${x.a.date ? tgl(x.a.date) : '–'}</div></td><td>${esc(x.c.name)}</td><td class="small">${esc(owner(x.a) || '–')}</td><td class="num"><span class="pill ${x.pct >= 80 ? 'warn' : 'bad'}">${x.filled}/${x.total}</span></td></tr>`).join('')}</tbody></table></div>${incomplete.length > 15 ? `<p class="small muted">+${incomplete.length - 15} lainnya</p>` : ''}` : '<p class="muted">✅ Semua nilai asesmen sudah lengkap.</p>'}
+          ${pend.length ? `<div class="note warn" style="margin-top:10px">✍ <b>${pend.reduce((n, x) => n + x.review, 0)} jawaban uraian</b> belum dikoreksi di ${pend.length} asesmen.</div>` : ''}</div>
+        <div class="card"><div class="card-head"><h3>🚩 Murid Perlu Perhatian</h3><span class="pill ${risk.length ? 'bad' : 'ok'}">${risk.length}</span></div>
+          ${risk.length ? `<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kelas</th><th class="num">Rata-rata</th><th class="num">Di bawah KKTP</th></tr></thead><tbody>${risk.slice(0, 15).map(o => `<tr><td>${esc(o.m.name)}</td><td>${esc(o.c.name)}</td><td class="num"><span class="pill bad">${fmt(o.avg, 1)}</span></td><td class="num">${o.low}/${o.vs.length}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">🎉 Tidak ada murid dengan rata-rata di bawah KKTP.</p>'}
+          <p class="small muted">Gunakan tombol <b>🔁 Remedial & Pengayaan</b> di menu Hasil Ujian untuk menindaklanjuti.</p></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>👩‍🏫 Aktivitas Guru</h3></div>
+        ${Object.keys(tg).length ? `<div class="table-wrap"><table><thead><tr><th>Guru</th><th class="num">Asesmen</th><th class="num">Kelengkapan nilai</th><th>Terakhir</th></tr></thead><tbody>${Object.values(tg).sort((p, q) => q.n - p.n).map(o => `<tr><td><b>${esc(o.nm)}</b></td><td class="num">${o.n}</td><td class="num">${o.total ? `<span class="pill ${o.filled === o.total ? 'ok' : 'warn'}">${Math.round(o.filled / o.total * 100)}%</span>` : '–'}</td><td class="small">${o.last ? tgl(o.last) : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Belum ada asesmen.</p>'}
+      </div>
+      <div class="btns no-print"><button class="btn ghost" data-act="ks-print">🖨 Cetak ringkasan</button></div>`;
+    return { html, actions: { 'ks-print': () => window.print() } };
+  }
   let repTab = 'peserta', repSort = 'score';
+  /**
+   * Remedial & pengayaan otomatis dari hasil ujian token:
+   * - remedial: tugas Kelas Online khusus murid di bawah KKTP, berisi soal yang mereka jawab salah;
+   *   nilai terbaiknya otomatis masuk ke kolom Remedial di daftar nilai (server: lms_apply_remedial)
+   * - pengayaan: tugas/materi khusus murid yang tuntas
+   */
+  function remedialModal(R, aid) {
+    const s = st(), a0 = S.asm(aid), kktp = R.kktp;
+    const done = R.rows.filter(r => C.isNum(r.score));
+    const low = done.filter(r => r.score < kktp), high = done.filter(r => r.score >= kktp);
+    const okD = d => d && (d.status === 'benar' || (d.status === 'dikoreksi' && +d.got >= +d.pts));
+    const graded = R.questions.filter(q => q.type !== 'slide' && q.type !== 'polling');
+    const wrong = graded.filter(q => low.some(r => !okD(r.det[q.id])));
+    const due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    const others = s.questionSets.filter(x => x.id !== a0.qsetId && x.questions && x.questions.length);
+    const m = modal(`<h2>🔁 Remedial & Pengayaan</h2>
+      <p class="small muted" style="margin-top:0">${esc(R.title)} · KKTP ${kktp}. Tugas dibagikan lewat <b>Kelas Online</b> — hanya murid sasaran yang melihatnya.</p>
+      <div class="grid g2" style="gap:12px">
+        <div class="card" style="margin:0"><h3 style="margin-top:0">🔁 Remedial <span class="pill bad">${low.length} murid</span></h3>
+          <div class="small">${low.map(r => `<span class="pill">${esc(r.name)} · ${fmt(r.score, 1)}</span>`).join(' ') || '<span class="muted">Semua murid sudah tuntas 🎉</span>'}</div>
+          ${low.length ? `<label class="field" style="margin-top:10px"><span>Soal remedial</span><select id="rm-mode"><option value="wrong">Soal yang dijawab salah oleh murid remedial (${wrong.length} soal)</option><option value="all">Semua soal (${graded.length} soal)</option></select></label>
+          <div class="row"><label class="field"><span>Batas waktu</span><input type="date" id="rm-due" value="${due}"></label><label class="field"><span>Kesempatan</span><select id="rm-att"><option value="1">1 kali</option><option value="2" selected>2 kali</option><option value="3">3 kali</option><option value="0">Tak terbatas</option></select></label></div>
+          <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-shuf" checked> Acak urutan soal & pilihan</label>
+          <p class="small muted">Nilai terbaik remedial otomatis masuk ke kolom <b>Remedial</b> (maks. ${s.settings.remedialCap !== false ? 'KKTP ' + kktp : '100'}).</p>` : ''}
+        </div>
+        <div class="card" style="margin:0"><h3 style="margin-top:0">🚀 Pengayaan <span class="pill ok">${high.length} murid</span></h3>
+          <div class="small">${high.map(r => `<span class="pill">${esc(r.name)} · ${fmt(r.score, 1)}</span>`).join(' ') || '<span class="muted">Belum ada murid yang tuntas.</span>'}</div>
+          ${high.length ? `<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="pg-on"> Beri pengayaan</label>
+          <label class="field"><span>Bentuk</span><select id="pg-kind"><option value="tugas">Tugas dari paket soal</option><option value="materi">Materi bacaan / tantangan</option></select></label>
+          <label class="field" id="pg-qs-w"><span>Paket soal pengayaan</span><select id="pg-qs">${others.map(x => `<option value="${x.id}">${esc(x.title)} (${x.questions.length} soal)</option>`).join('') || '<option value="">— belum ada paket soal lain —</option>'}</select></label>
+          <label class="field hidden" id="pg-body-w"><span>Isi materi pengayaan</span><textarea id="pg-body" rows="4" placeholder="mis. Tantangan: kerjakan soal HOTS berikut…"></textarea></label>` : ''}
+        </div>
+      </div>
+      <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn ok" id="rm-ok" ${low.length || high.length ? '' : 'disabled'}>✔ Bagikan ke Kelas Online</button></div>`, { wide: true, noFocus: true });
+    const pk = $('#pg-kind', m); if (pk) pk.onchange = () => { $('#pg-qs-w', m).classList.toggle('hidden', pk.value !== 'tugas'); $('#pg-body-w', m).classList.toggle('hidden', pk.value !== 'materi'); };
+    $('#rm-ok', m).onclick = async () => {
+      s.lmsItems = s.lmsItems || [];
+      const clsOf = rows => [...new Set(rows.map(r => (s.classes.find(c => c.students.some(x => x.id === r.sid)) || {}).id).filter(Boolean))];
+      let made = 0;
+      if (low.length) {
+        const qsList = ($('#rm-mode', m).value === 'all' ? graded : wrong).map(q => Object.assign(JSON.parse(JSON.stringify(q)), { id: S.uid('q') }));
+        if (!qsList.length) return toast('Tidak ada soal untuk remedial.', 'bad');
+        const qs = { id: S.uid('qs'), title: 'Remedial — ' + R.title, subjectId: a0.subjectId, created: Date.now(), instructions: 'Soal remedial: kerjakan dengan teliti. Nilai terbaikmu akan dicatat guru.', questions: qsList, ownerId: (S.user || {}).id, ownerName: (S.user || {}).name };
+        s.questionSets.push(qs);
+        const map = {}; low.forEach(r => { map[r.sid] = r.aid || aid; });
+        s.lmsItems.push({ id: S.uid('lm'), kind: 'tugas', title: '🔁 Remedial: ' + R.title, subjectId: a0.subjectId, classIds: clsOf(low), studentIds: low.map(r => r.sid), remedialFor: map, qsetId: qs.id,
+          attempts: +$('#rm-att', m).value, showScore: true, reveal: 'submit', shuffle: $('#rm-shuf', m).checked, published: true, due: $('#rm-due', m).value, created: Date.now(), ownerId: (S.user || {}).id });
+        made++;
+      }
+      if (high.length && $('#pg-on', m) && $('#pg-on', m).checked) {
+        const base = { id: S.uid('lm'), title: '🚀 Pengayaan: ' + R.title, subjectId: a0.subjectId, classIds: clsOf(high), studentIds: high.map(r => r.sid), published: true, created: Date.now() + 1, ownerId: (S.user || {}).id };
+        if ($('#pg-kind', m).value === 'tugas') { const q = $('#pg-qs', m).value; if (!q) return toast('Pilih paket soal pengayaan.', 'bad'); s.lmsItems.push(Object.assign(base, { kind: 'tugas', qsetId: q, attempts: 0, showScore: true, reveal: 'submit' })); }
+        else { const body = $('#pg-body', m).value.trim(); if (!body) return toast('Isi materi pengayaan dulu.', 'bad'); s.lmsItems.push(Object.assign(base, { kind: 'materi', body, images: [], links: [] })); }
+        made++;
+      }
+      if (!made) return toast('Centang pengayaan atau pastikan ada murid remedial.', 'bad');
+      S.save(); closeModal();
+      toast(made + ' tugas dibagikan di Kelas Online. Hanya murid sasaran yang dapat melihatnya.');
+    };
+  }
   function viewReport(kind, id) {
     setTitle('📊 Laporan Hasil Ujian', 'Memuat…');
     renderCtx(false);
@@ -3168,7 +3278,9 @@ B. VII B</pre></div></div></div>
         'rp-xls': () => exportTable($('#rp-xls-table'), 'Hasil_' + out.R.title),
         'rp-print': () => window.print(),
         'rp-rev': el => { const r = out.R.rows.find(x => String(x.id) === el.dataset.id); if (r && r.review) r.review(); else if (r) answersModal(out.R, r); },
-        'rp-save': () => saveGameScores(out.R.game)
+        'rp-save': () => saveGameScores(out.R.game),
+        'ia-xls': () => exportTable($('#ia-table'), 'Analisis_Butir_' + out.R.title),
+        'rp-remed': () => remedialModal(out.R, id)
       }
     };
     function drawReport(R) {
@@ -3187,7 +3299,7 @@ B. VII B</pre></div></div></div>
         return { q, ok, part, emp, manual, n, pct, dist };
       });
       const hard = qstat.filter(x => x.n && x.pct < 40).length;
-      $('#rp-actions').innerHTML = `${R.mode === 'game' || R.mode === 'exam' ? `<a class="btn ghost sm" href="${R.link}">${R.live ? '● Buka layar langsung' : '🖥 Layar kuis'}</a>` : `<a class="btn ghost sm" href="${R.link}">📋 Daftar nilai & token</a>`}${R.game && R.game.game.classId ? '<button class="btn ok sm" data-act="rp-save">💾 Simpan sebagai Nilai</button>' : ''}<button class="btn soft sm" data-act="rp-xls">⬇ Excel</button><button class="btn ghost sm" data-act="rp-print">🖨 Cetak</button>`;
+      $('#rp-actions').innerHTML = `${R.mode === 'game' || R.mode === 'exam' ? `<a class="btn ghost sm" href="${R.link}">${R.live ? '● Buka layar langsung' : '🖥 Layar kuis'}</a>` : `<a class="btn ghost sm" href="${R.link}">📋 Daftar nilai & token</a>`}${R.game && R.game.game.classId ? '<button class="btn ok sm" data-act="rp-save">💾 Simpan sebagai Nilai</button>' : ''}${R.mode === 'token' && S.mode === 'server' ? '<button class="btn ok sm" data-act="rp-remed">🔁 Remedial & Pengayaan</button>' : ''}<button class="btn soft sm" data-act="rp-xls">⬇ Excel</button><button class="btn ghost sm" data-act="rp-print">🖨 Cetak</button>`;
       const tile = (n, l, cls) => `<div class="card stat rep-tile ${cls || ''}"><div class="num">${n}</div><div class="lbl">${l}</div></div>`;
       const rows = R.rows.slice().sort((a, b) => repSort === 'name' ? a.name.localeCompare(b.name) : (C.isNum(b.score) ? b.score : -1) - (C.isNum(a.score) ? a.score : -1));
       const mmss = sec => C.isNum(sec) ? Math.floor(sec / 60) + 'm ' + String(sec % 60).padStart(2, '0') + 'd' : '–';
@@ -3223,8 +3335,8 @@ B. VII B</pre></div></div></div>
           ${tile(scores.length ? Math.round(tuntas / scores.length * 100) + '%' : '–', `tuntas (≥ KKTP ${R.kktp})`)}
         </div>
         ${hard ? `<div class="note warn" style="margin:0 0 12px">😓 <b>${hard} soal</b> dijawab benar oleh kurang dari 40% murid — pertimbangkan pembahasan ulang atau periksa kunci jawabannya (tab Analisis Soal).</div>` : ''}
-        <div class="tabs no-print"><button class="${repTab === 'peserta' ? 'on' : ''}" data-act="rp-tab" data-t="peserta">👥 Peserta</button><button class="${repTab === 'soal' ? 'on' : ''}" data-act="rp-tab" data-t="soal">❓ Analisis Soal</button><button class="${repTab === 'belum' ? 'on' : ''}" data-act="rp-tab" data-t="belum">⏳ Belum mengerjakan <span class="pill">${R.notDone.length}</span></button></div>
-        ${repTab === 'soal' ? soalHTML : repTab === 'belum' ? belumHTML : pesertaHTML}
+        <div class="tabs no-print"><button class="${repTab === 'peserta' ? 'on' : ''}" data-act="rp-tab" data-t="peserta">👥 Peserta</button><button class="${repTab === 'soal' ? 'on' : ''}" data-act="rp-tab" data-t="soal">❓ Analisis Soal</button><button class="${repTab === 'butir' ? 'on' : ''}" data-act="rp-tab" data-t="butir">📐 Analisis Butir</button><button class="${repTab === 'belum' ? 'on' : ''}" data-act="rp-tab" data-t="belum">⏳ Belum mengerjakan <span class="pill">${R.notDone.length}</span></button></div>
+        ${repTab === 'soal' ? soalHTML : repTab === 'belum' ? belumHTML : repTab === 'butir' ? ItemAnalysis.html(ItemAnalysis.compute(R, graded), R, TYPE_LABEL) + '<div class="btns no-print" style="margin-top:10px"><button class="btn soft sm" data-act="ia-xls">⬇ Excel Analisis Butir</button></div>' : pesertaHTML}
         <table id="rp-xls-table" class="hidden"><thead><tr><th>No</th><th>Nama</th><th>Kelas</th><th>${R.scoreLabel}</th>${graded.map(q => `<th>Soal ${R.questions.indexOf(q) + 1}</th>`).join('')}</tr></thead><tbody>${rows.map((r, k) => `<tr><td>${k + 1}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${C.isNum(r.score) ? r.score : ''}</td>${graded.map(q => { const d = r.det[q.id]; return `<td>${d ? (d.status === 'perlu koreksi' ? '?' : (+d.got || 0)) : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
     }
     return out;
@@ -3817,12 +3929,12 @@ B. VII B</pre></div></div></div>
     const drawList = () => {
       const box = $('#lms-list'); if (!box) return;
       const items = s.lmsItems.filter(it => (!cls || (it.classIds || []).indexOf(cls.id) >= 0) && (!subjF || it.subjectId === subjF)).slice().sort((a, b) => (b.created || 0) - (a.created || 0));
-      const size = it => (it.classIds || []).reduce((n, id) => n + ((S.cls(id) || { students: [] }).students.length), 0);
+      const size = it => (it.studentIds && it.studentIds.length) ? it.studentIds.length : (it.classIds || []).reduce((n, id) => n + ((S.cls(id) || { students: [] }).students.length), 0);
       box.innerHTML = items.length ? items.map(it => {
         const sub = S.subj(it.subjectId), n = size(it), done = it.kind === 'tugas' ? (sum.submitted[it.id] || 0) : (sum.viewed[it.id] || 0), qs = it.kind === 'tugas' ? S.qset(it.qsetId) : null;
         const late = it.due && new Date(it.due) < new Date();
         return `<div class="lms-item ${it.published ? '' : 'draft'}"><div class="lms-ic ${it.kind}">${it.kind === 'tugas' ? '📝' : lmsSubjIc(it.subjectId)}</div>
-          <div class="lms-body"><div class="lms-t"><b>${esc(it.title || '(tanpa judul)')}</b> ${it.published ? '' : '<span class="pill">Draf</span>'} <span class="pill ${it.kind === 'tugas' ? 'pri' : 'ok'}">${it.kind === 'tugas' ? 'Tugas' : 'Materi'}</span></div>
+          <div class="lms-body"><div class="lms-t"><b>${esc(it.title || '(tanpa judul)')}</b> ${it.published ? '' : '<span class="pill">Draf</span>'} <span class="pill ${it.kind === 'tugas' ? 'pri' : 'ok'}">${it.kind === 'tugas' ? 'Tugas' : 'Materi'}</span>${it.studentIds && it.studentIds.length ? ` <span class="pill warn" title="Hanya untuk murid tertentu">🎯 ${it.studentIds.length} murid</span>` : ''}</div>
             <div class="small muted">${esc(sub ? sub.name : 'Tanpa mapel')} · ${esc((it.classIds || []).map(id => (S.cls(id) || {}).name).filter(Boolean).join(', '))}${it.kind === 'tugas' ? ` · ${qs ? qs.questions.length + ' soal' : '<b style="color:var(--bad)">paket soal hilang</b>'}${it.due ? ' · batas ' + esc(tglJam(it.due)) + (late ? ' (lewat)' : '') : ''}` : ''}${it.ownerName ? ' · ' + esc(it.ownerName) : ''}</div>
             <div class="lms-prog"><div class="bar"><i style="width:${n ? Math.round(done / n * 100) : 0}%"></i></div><span class="small">${done}/${n} ${it.kind === 'tugas' ? 'mengumpulkan' : 'membuka'}</span></div></div>
           <div class="btns lms-act"><button class="btn soft sm" data-act="lms-res" data-id="${it.id}">📊 Hasil</button>${lmsCanEdit(it) ? `<button class="btn ghost sm" data-act="lms-edit" data-id="${it.id}">✏️</button><button class="btn ghost sm" data-act="lms-pub" data-id="${it.id}" title="${it.published ? 'Sembunyikan dari siswa' : 'Terbitkan ke siswa'}">${it.published ? '🙈' : '🚀'}</button><button class="btn ghost sm" data-act="lms-del" data-id="${it.id}">🗑</button>` : ''}</div></div>`;

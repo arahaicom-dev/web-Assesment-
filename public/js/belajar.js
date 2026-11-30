@@ -172,7 +172,7 @@
       <div class="bl-card bl-q pop"><div class="bl-qn"><span>${R.idx + 1}</span><small>Soal ${R.idx + 1} dari ${qs.length}</small></div>
         ${QT.passageHTML(q)}
         ${q.image && ['titik', 'label', 'gambar'].indexOf(q.type) < 0 ? `<img src="${q.image}" alt="" class="q-img zoomable">` : ''}
-        ${q.type === 'seret' || q.type === 'dropdown' ? '' : `<div class="q-text bl-qt">${QT.rich(q.text, q)}</div>`}
+        ${q.type === 'seret' || q.type === 'dropdown' ? '' : `${QT.speakBtn(q)}<div class="q-text bl-qt">${QT.rich(q.text, q)}</div>`}
         <div id="qt-host"></div>
         <div class="bl-nav"><button class="btn ghost" id="prev" ${R.idx ? '' : 'disabled'}>←</button>${R.idx < qs.length - 1 ? '<button class="btn lg" id="next">Berikutnya →</button>' : '<button class="btn ok lg" id="sub">✔ Kumpulkan</button>'}</div></div>
       <div class="bl-card"><div class="qnav">${qs.map((x, i) => `<button class="${i === R.idx ? 'cur' : answered(x) ? 'done' : ''}" data-i="${i}">${i + 1}</button>`).join('')}</div>

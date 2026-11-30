@@ -61,12 +61,15 @@ function lms_new_code() {
   bad(500, 'Gagal membuat kode kelas.');
 }
 /** Item (materi/tugas) yang boleh dilihat siswa kelas ini. */
-function lms_item_visible($it, $classId) {
-  return $it && prop($it, 'published') && in_array($classId, (array)prop($it, 'classIds', array()), true);
+function lms_item_visible($it, $classId, $sid = null) {
+  if (!$it || !prop($it, 'published') || !in_array($classId, (array)prop($it, 'classIds', array()), true)) return false;
+  // tugas khusus (mis. remedial/pengayaan) hanya untuk siswa tertentu
+  $only = (array)prop($it, 'studentIds', array());
+  return !$only || ($sid !== null && in_array((string)$sid, array_map('strval', $only), true));
 }
-function lms_items_for($tid, $classId) {
+function lms_items_for($tid, $classId, $sid = null) {
   $out = array();
-  foreach (rows("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'lmsItems'", array($tid)) as $r) { $it = json_decode($r['data']); if (lms_item_visible($it, $classId)) $out[] = $it; }
+  foreach (rows("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'lmsItems'", array($tid)) as $r) { $it = json_decode($r['data']); if (lms_item_visible($it, $classId, $sid)) $out[] = $it; }
   return $out;
 }
 function lms_due_passed($it) { $d = prop($it, 'due'); return $d && strtotime($d) !== false && strtotime($d) < time(); }
@@ -85,6 +88,22 @@ function lms_work_summary($tid, $itemId, $sid) {
 }
 /** Pengawasan anti-nyontek tugas: -1 = mati (bawaan untuk tugas rumah), 0 = catat, N = kumpul otomatis setelah N kali keluar. */
 function lms_watch($it) { $w = prop($it, 'maxViol', null); return ($w === null || $w === '') ? -1 : max(-1, min(20, (int)$w)); }
+/** Tugas remedial: nilai terbaik masuk ke kolom Remedial asesmen asal (dibatasi KKTP seperti input manual). */
+function lms_apply_remedial($tid, $it, $sid, $score) {
+  $map = prop($it, 'remedialFor'); if (!is_object($map) || !isset($map->$sid) || !is_numeric($score)) return;
+  $aid = clean_id($map->$sid); if (!$aid) return;
+  $set = lms_doc($tid, 'settings', 'main');
+  $kktp = $set && is_numeric(prop($set, 'kktp')) ? (float)$set->kktp : 75;
+  $cap = ($set && prop($set, 'remedialCap') === false) ? 100 : $kktp;
+  $row = one('SELECT value FROM scores WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $aid, $sid));
+  $pv = $row ? json_decode($row['value']) : null;
+  if (!is_object($pv)) $pv = (object)array('score' => is_numeric($pv) ? (float)$pv : null);
+  $base = is_numeric(prop($pv, 'score')) ? (float)$pv->score : null;
+  $rem = is_numeric(prop($pv, 'remedial')) ? max((float)$pv->remedial, (float)$score) : (float)$score;
+  $pv->remedial = round($rem, 2);
+  if ($base !== null && $base < $kktp) $pv->final = round(max($base, min($rem, $cap)), 2);
+  q('INSERT INTO scores (tenant_id, assessment_id, student_id, value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', array($tid, $aid, $sid, jenc($pv)));
+}
 /** Siswa yang sedang login (token siswa). */
 function lms_student() {
   $t = bearer_token();
@@ -157,7 +176,7 @@ function lms_route($route, $seg, $method, $body) {
       $subs = array(); foreach (rows("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'subjects'", array($tid)) as $r) { $s = json_decode($r['data']); if ($s) $subs[$s->id] = prop($s, 'name', ''); }
       $items = array(); $used = array();
       $views = array(); foreach (rows('SELECT item_id, done FROM lms_views WHERE tenant_id = ? AND student_id = ?', array($tid, $me['sid'])) as $v) $views[$v['item_id']] = (int)$v['done'];
-      foreach (lms_items_for($tid, $me['cid']) as $it) {
+      foreach (lms_items_for($tid, $me['cid'], $me['sid']) as $it) {
         $o = lms_public_item($it, false);
         if ($o['kind'] === 'tugas') { $w = lms_work_summary($tid, $it->id, $me['sid']); $o['work'] = array('count' => count($w['done']), 'open' => $w['open'] !== null, 'best' => $o['showScore'] ? $w['best'] : null); $o['late'] = lms_due_passed($it); }
         else $o['read'] = isset($views[$it->id]) ? ($views[$it->id] ? 'done' : 'seen') : '';
@@ -171,14 +190,14 @@ function lms_route($route, $seg, $method, $body) {
     // gambar di materi
     if ($act === 'media' && isset($seg[2]) && $method === 'GET') {
       $id = preg_replace('/[^a-f0-9]/', '', $seg[2]); $ok = false;
-      foreach (lms_items_for($tid, $me['cid']) as $it) if (in_array('media:' . $id, (array)prop($it, 'images', array()), true)) $ok = true;
+      foreach (lms_items_for($tid, $me['cid'], $me['sid']) as $it) if (in_array('media:' . $id, (array)prop($it, 'images', array()), true)) $ok = true;
       if (!$ok) bad(404, 'Gambar tidak ditemukan.');
       $m = one('SELECT data FROM media WHERE id = ? AND tenant_id = ?', array($id, $tid)); if (!$m) bad(404, 'Gambar tidak ditemukan.');
       out(array('data' => $m['data']));
     }
     if ($act === 'item' && isset($seg[2])) {
       $it = lms_doc($tid, 'lmsItems', clean_id($seg[2]));
-      if (!lms_item_visible($it, $me['cid'])) bad(404, 'Materi/tugas tidak ditemukan.');
+      if (!lms_item_visible($it, $me['cid'], $me['sid'])) bad(404, 'Materi/tugas tidak ditemukan.');
       $sub = isset($seg[3]) ? $seg[3] : '';
       if ($sub === '' && $method === 'GET') {
         $o = lms_public_item($it, true);
@@ -232,6 +251,7 @@ function lms_route($route, $seg, $method, $body) {
         if (lms_watch($it) > 0 && has_column(db(), 'lms_work', 'violations')) { $vr = one('SELECT violations FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, $me['sid'], $w['open'])); if ($vr && (int)$vr['violations'] >= lms_watch($it)) $res['auto'] = true; }
         q('UPDATE lms_work SET answers = ?, result = ?, score = ?, submitted_at = NOW() WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL',
           array(jenc((object)$ans), jenc($res), $res['score'], $tid, $it->id, $me['sid'], $w['open']));
+        lms_apply_remedial($tid, $it, $me['sid'], $res['score']);
         $show = prop($it, 'showScore') !== false; $rev = (string)prop($it, 'reveal', 'submit');
         out(array('ok' => true, 'attempt' => $w['open'], 'result' => $show ? array('score' => $res['score'], 'earned' => $res['earned'], 'total' => $res['total'], 'needsReview' => $res['needsReview']) : null,
           'canReview' => $rev === 'submit' || ($rev === 'due' && lms_due_passed($it)),
@@ -283,7 +303,9 @@ function lms_route($route, $seg, $method, $body) {
     $rows = array();
     foreach ((array)prop($it, 'classIds', array()) as $cid) {
       $c = lms_doc($tid, 'classes', $cid); if (!$c) continue;
+      $only = array_map('strval', (array)prop($it, 'studentIds', array()));
       foreach ((array)prop($c, 'students', array()) as $s) {
+        if ($only && !in_array((string)$s->id, $only, true)) continue;
         $r = array('id' => $s->id, 'name' => prop($s, 'name', ''), 'cls' => prop($c, 'name', ''), 'classId' => $cid);
         if (prop($it, 'kind') === 'tugas') { $w = lms_work_summary($tid, $it->id, $s->id); $r['work'] = $w; }
         else { $v = one('SELECT viewed_at, done FROM lms_views WHERE tenant_id = ? AND item_id = ? AND student_id = ?', array($tid, $it->id, $s->id)); $r['viewed'] = $v ? $v['viewed_at'] : null; $r['done'] = $v ? (int)$v['done'] : 0; }

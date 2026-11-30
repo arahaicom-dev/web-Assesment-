@@ -414,7 +414,40 @@
     const before = ti < 0 ? text : lines.slice(0, ti).join('\n'), after = ti < 0 ? '' : lines.slice(ti).join('\n');
     return (before.trim() ? `<div class="pz-text">${rich(before)}</div>` : '') + img + (after.trim() ? `<div class="pz-text">${rich(after)}</div>` : '');
   }
-  const QT = { rich, reg, passageHTML, instructionsHTML, DEFAULT_INSTR, TYPES, ORDER, publicView, mount, editor, bindEditor, convert, blank, hasKey, keyText, answerHTML, segs };
+  /* ---- Bacakan soal (Web Speech API, suara bawaan perangkat; gratis & tanpa server) ---- */
+  const SPK = {};
+  function speakText(q) {
+    const clean = t => String(t || '').replace(/\{\{arab:[^}]+\}\}/g, ' (teks Arab) ').replace(new RegExp('[' + AR + '][' + AR + '\\s]*', 'g'), ' (teks Arab) ')
+      .replace(/\[\[(.+?)\]\]/g, ' titik-titik ').replace(/\|/g, ', ').replace(/\.{3,}|…/g, ' titik-titik ').replace(/_{2,}/g, ' titik-titik ')
+      .replace(/(\d+)\/(\d+)/g, '$1 per $2').replace(/\s+/g, ' ').trim();
+    const parts = [];
+    if (q.passage && q.passage.text) parts.push(clean((q.passage.title ? q.passage.title + '. ' : '') + q.passage.text));
+    parts.push(clean(q.text));
+    if (q.type === 'bs') parts.push('Pilih: benar, atau salah.');
+    (q.options || []).forEach(o => { if (o && (o.text || '').trim()) parts.push('Pilihan ' + o.label + '. ' + clean(o.text) + '.'); });
+    if (q.type === 'jodoh' && q.left) parts.push('Pasangkan: ' + q.left.map(clean).join(', ') + '.');
+    return parts.filter(Boolean).join(' ');
+  }
+  const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  function speakBtn(q) {
+    if (!canSpeak() || !q) return '';
+    const id = 'sp' + Math.random().toString(36).slice(2, 8); SPK[id] = q;
+    return `<button type="button" class="qt-speak" data-speak="${id}" title="Bacakan soal" aria-label="Bacakan soal">🔊 <span>Bacakan</span></button>`;
+  }
+  let spkOn = null;
+  function speakStop() { if (canSpeak()) window.speechSynthesis.cancel(); if (spkOn) spkOn.classList.remove('on'); spkOn = null; }
+  if (typeof document !== 'undefined') document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-speak]'); if (!b) return;
+    e.preventDefault();
+    if (spkOn === b) return speakStop();
+    speakStop();
+    const q = SPK[b.dataset.speak]; if (!q) return;
+    const u = new SpeechSynthesisUtterance(speakText(q)); u.lang = 'id-ID'; u.rate = 0.92;
+    const v = window.speechSynthesis.getVoices().find(x => /^id(-|_|$)/i.test(x.lang)); if (v) u.voice = v;
+    u.onend = u.onerror = () => { if (spkOn === b) { b.classList.remove('on'); spkOn = null; } };
+    spkOn = b; b.classList.add('on'); window.speechSynthesis.speak(u);
+  });
+  const QT = { rich, reg, speakBtn, speakText, speakStop, passageHTML, instructionsHTML, DEFAULT_INSTR, TYPES, ORDER, publicView, mount, editor, bindEditor, convert, blank, hasKey, keyText, answerHTML, segs };
   if (typeof window !== 'undefined') window.QT = QT;
   if (typeof module !== 'undefined' && module.exports) module.exports = QT;
 })();

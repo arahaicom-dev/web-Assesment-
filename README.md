@@ -136,6 +136,14 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Analisis butir, remedial otomatis, bacakan soal & dashboard sekolah (v5.29)
+
+- **📐 Analisis Butir Soal** (Hasil Ujian → tab *Analisis Butir*): tingkat kesukaran (p), daya beda (D, kelompok atas/bawah 27%), korelasi butir–total, efektivitas tiap pengecoh, reliabilitas **Cronbach α / KR-20**, SEM, dan keputusan per soal (*Diterima / Revisi / Buang / Periksa kunci / Menunggu koreksi*). Bisa diunduh ke Excel. Kode: `public/js/analisis.js`.
+- **🔁 Remedial & Pengayaan otomatis** (Hasil Ujian → tombol *Remedial & Pengayaan*): murid di bawah KKTP otomatis mendapat tugas Kelas Online berisi soal yang mereka jawab salah; murid tuntas bisa diberi tugas/materi pengayaan. Tugas hanya terlihat oleh murid sasaran (`studentIds`). Nilai terbaik remedial langsung masuk ke kolom **Remedial** daftar nilai (dibatasi KKTP sesuai pengaturan).
+- **🔊 Bacakan Soal**: tombol di atas setiap soal (Ujian Token, Kelas Online, Mode Ujian) membacakan teks soal & pilihan memakai suara bahasa Indonesia bawaan perangkat — membantu siswa SD kelas rendah & berkebutuhan khusus. Tanpa server, tanpa biaya.
+- **📈 Dashboard Sekolah** (khusus admin/kepala sekolah): rata-rata & ketuntasan per kelas dan per mapel, daftar nilai yang belum lengkap, uraian yang belum dikoreksi, murid perlu perhatian, dan aktivitas guru.
+- Perbaikan: laporan hasil ujian kini langsung memuat jawaban yang masuk setelah guru membuka aplikasi.
+
 ## Anti-nyontek: siswa tidak bisa keluar dari halaman soal (v5.27)
 
 Berlaku di **Ujian Token** (bawaan: aktif, kumpul otomatis setelah 3× keluar), **tugas Kelas Online** (bawaan: mati — aktifkan per tugas) dan **Mode Ujian** (sudah ada sejak v5).

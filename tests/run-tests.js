@@ -392,5 +392,30 @@ t('kunci uraian berisi angka tidak terpecah', () => {
   assert.strictEqual(r.questions[0].answer, 'Ada 6 provinsi di Pulau Jawa.'); assert.strictEqual(r.questions[1].answer, '12 + 13 = 25');
 });
 
+console.log('\nAnalisis butir soal');
+const IA = require('../public/js/analisis.js') || globalThis.ItemAnalysis;
+const IAx = globalThis.ItemAnalysis;
+const mkR = (M, qs) => ({ questions: qs, rows: M.map((row, i) => ({ id: 's' + i, name: 'M' + i, finished: true, score: row.reduce((a, b) => a + b, 0) / row.length * 100,
+  ans: Object.fromEntries(qs.map((q, j) => [q.id, row[j] ? q.answer : (q.wrong || 'C')])), det: Object.fromEntries(qs.map((q, j) => [q.id, { got: row[j], pts: 1, status: row[j] ? 'benar' : 'salah' }])) })) });
+t('daya beda: butir yang hanya dijawab benar kelompok atas bernilai D tinggi', () => {
+  const qs = [{ id: 'a', type: 'pg', answer: 'A', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] }, { id: 'b', type: 'pg', answer: 'A', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] }];
+  const M = [[1, 1], [1, 1], [1, 0], [1, 0], [0, 0], [0, 0]];
+  const r = IAx.compute(mkR(M, qs), qs);
+  assert.ok(Math.abs(r.items[0].D - 2 / 3) < 1e-9, 'D butir a = ' + r.items[0].D); // atas 3/3, bawah 1/3
+  assert.strictEqual(r.items[0].dec, 'Diterima (perbaiki pengecoh)'); // pengecoh B tidak pernah dipilih
+});
+t('daya beda negatif → periksa kunci', () => {
+  const qs = [{ id: 'a', type: 'bs', answer: 'B' }, { id: 'b', type: 'bs', answer: 'B' }, { id: 'c', type: 'bs', answer: 'B' }];
+  const M = [[1, 1, 0], [1, 1, 0], [0, 0, 1], [0, 0, 1]];
+  const r = IAx.compute(mkR(M, qs), qs);
+  assert.ok(r.items[2].D < 0); assert.strictEqual(r.items[2].dec, 'Periksa kunci / buang');
+});
+t('reliabilitas α = KR-20 untuk data contoh buku teks', () => {
+  const qs = ['a', 'b', 'c', 'd'].map(id => ({ id, type: 'bs', answer: 'B' }));
+  const M = [[1, 1, 1, 1], [1, 1, 1, 0], [1, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0]];
+  const r = IAx.compute(mkR(M, qs), qs);
+  assert.ok(Math.abs(r.alpha - 0.8) < 1e-9, 'alpha = ' + r.alpha);
+});
+
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

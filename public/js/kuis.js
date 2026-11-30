@@ -465,7 +465,7 @@
           <div class="exam-qhead"><span class="grade">${E.idx + 1}</span><span class="pill">${typeLabel(q.type)}</span><span class="small muted" style="margin-left:auto">Soal ${E.idx + 1} dari ${n}</span></div>
           ${QT.passageHTML(q)}
           ${q.image && !ownImg(q.type) ? `<img src="${q.image}" alt="" class="kz-img zoomable">` : ''}
-          ${hideText(q.type) ? '' : `<div class="q-text" style="font-size:1.1rem;margin-bottom:14px">${QT.rich(q.text, q)}</div>`}
+          ${hideText(q.type) ? '' : `${QT.speakBtn(q)}<div class="q-text" style="font-size:1.1rem;margin-bottom:14px">${QT.rich(q.text, q)}</div>`}
           <div id="qt-host"></div>
           <div class="btns" style="justify-content:space-between;margin-top:16px">
             <button class="btn ghost" id="ex-prev" ${E.idx === 0 ? 'disabled' : ''}>← Sebelumnya</button>
