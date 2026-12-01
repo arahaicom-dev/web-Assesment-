@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.29.0');
+define('APP_VERSION', '5.30.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -245,14 +245,14 @@ try {
   }
 
   /* ---------- data aplikasi per sekolah ---------- */
-  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems');
+  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx');
   $exam_code_of = function ($kind, $data) {
     return ($kind === 'assessments' && prop($data, 'examOpen') && prop($data, 'examCode')) ? substr(strtoupper((string)$data->examCode), 0, 16) : null;
   };
 
   if ($route === 'state') {
     $u = auth(); $tid = tenant_of($u);
-    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array());
+    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array());
     $names = array(); foreach (rows('SELECT id, name FROM users WHERE tenant_id = ?', array($tid)) as $x) $names[(int)$x['id']] = $x['name'];
     foreach (rows('SELECT kind, data, updated_by FROM docs WHERE tenant_id = ?', array($tid)) as $d) {
       if ($d['kind'] === 'settings') { $settings = $d['data']; continue; }
@@ -314,6 +314,12 @@ try {
           elseif (!$isAdmin && (int)$owner !== $uid) { $rejected++; continue; }
           else { $data->ownerId = $owner === null ? ($isAdmin ? prop($data, 'ownerId') : $uid) : $owner; }
         }
+        if ($kind === 'jurnal') {
+          $owner = $docOwner('jurnal', $id);
+          if ($owner === false) { $data->ownerId = $uid; $data->ownerName = $u['name']; }
+          elseif (!$isAdmin && (int)$owner !== $uid) { $rejected++; continue; }
+          else { $data->ownerId = $owner === null ? $uid : $owner; }
+        }
         if ($kind === 'lmsItems') {
           $owner = $lmsOwner($id);
           if ($owner === false) { if (!prop($data, 'ownerId') || !$isAdmin) { $data->ownerId = $uid; $data->ownerName = $u['name']; } }
@@ -339,6 +345,7 @@ try {
         if (!in_array($kind, $DOC_KINDS, true) || !$id) continue;
         if ($kind === 'questionSets' && !$isAdmin) { $owner = $qsOwner($id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
         if ($kind === 'lmsItems' && !$isAdmin) { $owner = $lmsOwner($id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
+        if ($kind === 'jurnal' && !$isAdmin) { $owner = $docOwner('jurnal', $id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
         if ($kind === 'assessments' && !$canAsm($id)) { $rejected++; continue; }
         if (($kind === 'classes' || $kind === 'subjects') && !$isAdmin) { $rejected++; continue; }
         q('DELETE FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id)); $n++;
@@ -385,7 +392,7 @@ try {
     try {
       foreach (array('docs', 'scores', 'submissions') as $t) q("DELETE FROM `$t` WHERE tenant_id = ?", array($tid));
       if (is_object(prop($d, 'settings'))) q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'settings', 'main', jenc($d->settings)));
-      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems') as $kind) {
+      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx') as $kind) {
         foreach ((array)prop($d, $kind, array()) as $it) {
           if (is_object($it) && clean_id(prop($it, 'id'))) q('INSERT INTO docs (tenant_id, kind, id, data, exam_code) VALUES (?,?,?,?,?)', array($tid, $kind, $it->id, jenc($it), $exam_code_of($kind, $it)));
         }
@@ -1146,6 +1153,24 @@ try {
         }
       }
     }
+    // Token lama (sudah diganti guru): ujian yang sedang berjalan tetap bisa disimpan & dikumpulkan
+    $oldCode = false;
+    if (!$exs && $code !== '' && strlen($code) >= 4) {
+      foreach (rows('SELECT tenant_id, data FROM docs WHERE kind = ? AND data LIKE ? AND data LIKE ?', array('assessments', '%"prevCodes"%', '%"' . $code . '"%')) as $r) {
+        $a = json_decode($r['data']);
+        if (!$a || !prop($a, 'examOpen') || !prop($a, 'qsetId') || !in_array($code, array_map('strtoupper', (array)prop($a, 'prevCodes', array())), true)) continue;
+        $tid = (int)$r['tenant_id'];
+        $ti = tenant_info($tid);
+        if (!$ti || !$ti['active']) { $closedBySub = true; continue; }
+        $load = function ($kind, $id) use ($tid) { $x = one('SELECT data FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, (string)$id)); return $x ? json_decode($x['data']) : null; };
+        $qset = $load('questionSets', $a->qsetId); $cls = $load('classes', prop($a, 'classId'));
+        if ($qset && $cls) {
+          if ($exs && $exs[0]['tid'] !== $tid) continue;
+          $exs[] = array('tid' => $tid, 'a' => $a, 'qset' => $qset, 'cls' => $cls, 'subj' => $load('subjects', prop($a, 'subjectId')), 'settings' => $load('settings', 'main'));
+          $oldCode = true;
+        }
+      }
+    }
     // Satu token bisa dipakai beberapa kelas: pilih asesmen sesuai kelas murid
     if ($exs) {
       $ex = $exs[0];
@@ -1164,6 +1189,13 @@ try {
       return array('err' => 'Nama murid tidak ditemukan.');
     };
     $action = isset($seg[2]) ? $seg[2] : '';
+    // Token lama: hanya murid yang sudah mulai mengerjakan (punya draf) atau sudah mengumpulkan yang boleh masuk
+    if ($oldCode && $action === 'start') {
+      $sid0 = (string)prop($body, 'studentId', '');
+      $has = one('SELECT 1 AS x FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ? AND started_ms > 0', array($tid, $a->id, $sid0))
+        || one('SELECT 1 AS x FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid0));
+      if (!$has) bad(410, 'Token ini sudah diganti oleh guru. Minta token yang baru.');
+    }
     // Pengawasan anti-nyontek: -1 = mati, 0 = catat saja, N = kumpulkan otomatis setelah N kali keluar (bawaan 3)
     $watch = prop($a, 'maxViol', null); $watch = ($watch === null || $watch === '') ? 3 : max(-1, min(20, (int)$watch));
     $viol_col = function () { if (!has_column(db(), 'exam_drafts', 'violations')) db()->exec('ALTER TABLE exam_drafts ADD violations INT NOT NULL DEFAULT 0'); };

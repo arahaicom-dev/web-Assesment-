@@ -127,7 +127,7 @@
       $('#go').onclick = () => { S.startedAt = Date.now(); persist(); renderQ(); };
     } catch (err) {
       if (err.status === 401) stepNis(st, err.message);
-      else if (err.status === 404) stepToken(err.message);
+      else if (err.status === 404 || err.status === 410) stepToken(err.message);
       else toast(err.message, 'bad');
     }
   }

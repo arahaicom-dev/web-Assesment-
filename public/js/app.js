@@ -278,6 +278,8 @@ B. VII B</pre></div></div></div>
     { href: 'lms', ic: '🏫', label: 'Kelas Online (LMS)', tag: 'Baru', server: true },
     { href: 'kartu', ic: '🪪', label: 'Kartu Ujian' },
     { href: 'absen', ic: '📋', label: 'Absensi Ujian' },
+    { href: 'presensi', ic: '🗓️', label: 'Presensi Harian', tag: 'Baru' },
+    { href: 'jurnal', ic: '📓', label: 'Jurnal Mengajar', tag: 'Baru' },
     { href: 'panitia', ic: '🎫', label: 'Kartu Panitia', tag: 'Baru' },
     { group: 'Asesmen' },
     ...C.TYPE_ORDER.map(k => ({ href: 'asesmen/' + k, ic: T[k].icon, label: T[k].name, tag: T[k].short })),
@@ -292,6 +294,7 @@ B. VII B</pre></div></div></div>
     { group: 'Nilai Akhir' },
     { href: 'rekap', ic: '🧮', label: 'Rekap Nilai Rapor', tag: 'Total' },
     { href: 'leger', ic: '🏆', label: 'Leger Semua Mapel' },
+    { href: 'rapor', ic: '📘', label: 'Cetak Rapor', tag: 'Baru' },
     { group: 'Lainnya' },
     { href: 'istilah', ic: '📖', label: 'Istilah Lama → Baru' },
     { href: 'pengaturan', ic: '🎨', label: 'Pengaturan & Tema' },
@@ -424,6 +427,9 @@ B. VII B</pre></div></div></div>
     try {
       if (r === 'beranda') out = viewHome();
       else if (r === 'sekolah') out = viewSchool();
+      else if (r === 'presensi') out = viewPresensi();
+      else if (r === 'jurnal') out = viewJurnal();
+      else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
       else if (r === 'asesmen' && T[parts[1]]) out = viewType(parts[1]);
@@ -1157,7 +1163,13 @@ B. VII B</pre></div></div></div>
           toast(a.examOpen ? 'Ujian dibuka. Bagikan token ' + a.examCode + ' ke murid.' : 'Ujian ditutup.');
         },
         'exam-opt': el => { const v = !a[el.dataset.k]; linkedAsm(a).forEach(x => { if (canEditAsm(x)) x[el.dataset.k] = v; }); S.save(); keepScroll(); },
-        'exam-newcode': async () => { if (!await confirmBox('Buat token baru? Token lama tidak bisa dipakai lagi.', 'Buat Token Baru')) return; const c = newExamCode(); linkedAsm(a).forEach(x => { if (canEditAsm(x)) x.examCode = c; }); S.save(); keepScroll(); },
+        'exam-newcode': async () => {
+          if (!await confirmBox('Buat token baru?<br><span class="small">Murid yang <b>sedang mengerjakan</b> tetap bisa menyimpan dan mengumpulkan jawabannya. Murid yang <b>belum mulai</b> harus memakai token baru.</span>', 'Buat Token Baru')) return;
+          const c = newExamCode();
+          // token lama diingat agar ujian yang sedang berjalan tetap bisa dikumpulkan
+          linkedAsm(a).forEach(x => { if (!canEditAsm(x)) return; if (x.examCode && x.examCode !== c) x.prevCodes = [x.examCode].concat((x.prevCodes || []).filter(k => k !== x.examCode && k !== c)).slice(0, 10); x.examCode = c; });
+          S.save(); keepScroll(); toast('Token baru: ' + c + '. Murid yang sedang mengerjakan tetap bisa mengumpulkan.');
+        },
         'exam-wa': () => {
           const subj = S.subj(a.subjectId);
           const txt = `Ujian ${a.title} (${subj ? subj.name : ''}) sudah dibuka.\nToken: ${a.examCode}\nKerjakan di: ${examLink(a)}\nMasuk dengan memilih nama dan mengisi NIS.`;
@@ -3201,6 +3213,276 @@ B. VII B</pre></div></div></div>
       </div>
       <div class="btns no-print"><button class="btn ghost" data-act="ks-print">🖨 Cetak ringkasan</button></div>`;
     return { html, actions: { 'ks-print': () => window.print() } };
+  }
+  /* ================= Presensi harian, jurnal mengajar, cetak rapor (v5.30) ================= */
+  const pad2 = n => String(n).padStart(2, '0');
+  const ymd = d => { const z = d instanceof Date ? d : new Date(d); return z.getFullYear() + '-' + pad2(z.getMonth() + 1) + '-' + pad2(z.getDate()); };
+  const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const tglPanjang = d => { const z = new Date(d + 'T00:00:00'); return HARI[z.getDay()] + ', ' + z.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
+  const PR = { H: ['Hadir', 'ok'], S: ['Sakit', 'warn'], I: ['Izin', 'pri'], A: ['Alpa', 'bad'] };
+  const prId = (cid, date) => 'pr_' + cid + '_' + date.replace(/-/g, '');
+  const prDoc = (cid, date, make) => { const s = st(); let d = s.presensi.find(x => x.id === prId(cid, date)); if (!d && make) { d = { id: prId(cid, date), classId: cid, date, marks: {}, notes: {} }; s.presensi.push(d); } return d; };
+  /** Rentang tanggal semester aktif: ganjil Juli–Desember, genap Januari–Juni */
+  function semRange(sett) {
+    const y = parseInt(String(sett.tahunAjaran || '').slice(0, 4), 10) || new Date().getFullYear();
+    return sett.semester === 'genap' ? [(y + 1) + '-01-01', (y + 1) + '-06-30'] : [y + '-07-01', y + '-12-31'];
+  }
+  /** Rekap kehadiran murid dalam rentang tanggal: {S, I, A, H, hari} */
+  function attendanceOf(cid, sid, from, to) {
+    const r = { H: 0, S: 0, I: 0, A: 0, hari: 0 };
+    st().presensi.forEach(d => { if (d.classId !== cid || d.date < from || d.date > to) return; r.hari++; const m = (d.marks || {})[sid]; if (m && r[m] !== undefined) r[m]++; });
+    return r;
+  }
+  function printSheet(html) {
+    let el = document.getElementById('print-sheet'); if (!el) { el = document.createElement('div'); el.id = 'print-sheet'; document.body.appendChild(el); }
+    el.innerHTML = html; document.body.classList.add('print-cards');
+    const done = () => { el.remove(); document.body.classList.remove('print-cards'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); setTimeout(() => window.print(), 120);
+  }
+  function kopHTML(title, sub) {
+    const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    return `<div class="ab-kop">${K.logo ? `<img class="ab-logo" src="${K.logo}" alt="">` : ''}<div style="flex:1;text-align:center"><div style="font-size:15pt;font-weight:700">${esc(s.settings.schoolName || '')}</div><div style="font-size:12pt;font-weight:700;margin-top:1mm">${esc(title)}</div>${sub ? `<div style="font-size:10pt">${sub}</div>` : ''}</div></div>`;
+  }
+  let prState = { tab: 'harian', date: ymd(new Date()), month: ymd(new Date()).slice(0, 7) };
+  function viewPresensi() {
+    setTitle('🗓️ Presensi Harian', 'Catat kehadiran murid setiap hari — ketuk H/S/I/A atau pindai QR kartu murid. Rekap otomatis masuk ke rapor.');
+    renderCtx(false);
+    const s = st();
+    if (!s.classes.length) return { html: '<div class="card empty">Buat kelas & murid dulu di menu <a href="#/data">Kelas, Murid & Mapel</a>.</div>' };
+    const cls = S.cls(prState.cls) || S.cls(s.ui.classId) || s.classes[0]; prState.cls = cls.id;
+    const head = `<div class="card pr-bar no-print"><label class="field"><span>Kelas</span><select id="pr-cls">${s.classes.map(c => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)} (${c.students.length})</option>`).join('')}</select></label>
+      ${prState.tab === 'harian' ? `<label class="field"><span>Tanggal</span><input type="date" id="pr-date" value="${prState.date}"></label>` : `<label class="field"><span>Bulan</span><input type="month" id="pr-month" value="${prState.month}"></label>`}
+      <div class="tabs" style="margin:0 0 0 auto"><button class="${prState.tab === 'harian' ? 'on' : ''}" data-act="pr-tab" data-t="harian">📝 Harian</button><button class="${prState.tab === 'rekap' ? 'on' : ''}" data-act="pr-tab" data-t="rekap">📊 Rekap Bulanan</button></div></div>`;
+    let body = '';
+    if (prState.tab === 'harian') {
+      const d = prDoc(cls.id, prState.date), marks = d ? d.marks : {}, notes = d ? d.notes || {} : {};
+      const cnt = { H: 0, S: 0, I: 0, A: 0 }; cls.students.forEach(m => { if (marks[m.id]) cnt[marks[m.id]]++; });
+      const belum = cls.students.length - Object.values(cnt).reduce((a, b) => a + b, 0);
+      const z = new Date(prState.date + 'T00:00:00'), libur = z.getDay() === 0;
+      body = `<div class="card"><div class="card-head"><h3>${esc(cls.name)} · ${tglPanjang(prState.date)}</h3>
+          <div class="btns">${Object.keys(PR).map(k => `<span class="pill ${PR[k][1]}">${PR[k][0]} ${cnt[k]}</span>`).join('')}<span class="pill">${belum ? 'Belum diisi ' + belum : '✔ Lengkap'}</span></div></div>
+        ${libur ? '<div class="note warn" style="margin-bottom:10px">Hari Minggu — pastikan tanggalnya benar.</div>' : ''}
+        <div class="btns" style="margin-bottom:12px"><button class="btn ok" data-act="pr-all">✔ Semua Hadir</button><button class="btn soft" data-act="pr-scan">📷 Pindai QR Kartu</button><button class="btn ghost" data-act="pr-prev">← Hari sebelumnya</button><button class="btn ghost" data-act="pr-next">Hari berikutnya →</button>${d ? '<button class="btn ghost" data-act="pr-clear">🗑 Kosongkan</button>' : ''}</div>
+        <div class="table-wrap"><table class="pr-table"><thead><tr><th class="num">No</th><th>Nama</th><th>NIS</th><th>Kehadiran</th><th>Keterangan</th></tr></thead><tbody>
+        ${cls.students.map((m, i) => `<tr data-sid="${m.id}"><td class="num">${i + 1}</td><td><b>${esc(m.name)}</b></td><td class="small muted">${esc(m.nis || '')}</td>
+          <td><div class="pr-btns">${Object.keys(PR).map(k => `<button class="pr-b ${k}${marks[m.id] === k ? ' on' : ''}" data-act="pr-mark" data-sid="${m.id}" data-k="${k}" title="${PR[k][0]}">${k}</button>`).join('')}</div></td>
+          <td><input class="pr-note" data-note-sid="${m.id}" value="${esc(notes[m.id] || '')}" placeholder="${marks[m.id] && marks[m.id] !== 'H' ? 'mis. surat dokter' : ''}"></td></tr>`).join('')}
+        </tbody></table></div><p class="small muted">Tersimpan otomatis. Tips: cetak <a href="#/kartu">Kartu Ujian</a> dengan QR, lalu murid cukup memindai kartunya di HP/laptop guru.</p></div>`;
+    } else {
+      const [Y, M] = prState.month.split('-').map(Number), days = new Date(Y, M, 0).getDate();
+      const docs = s.presensi.filter(d => d.classId === cls.id && d.date.slice(0, 7) === prState.month).sort((a, b) => a.date.localeCompare(b.date));
+      const dset = docs.map(d => d.date);
+      const rows = cls.students.map(m => { const c = { H: 0, S: 0, I: 0, A: 0 }; docs.forEach(d => { const k = (d.marks || {})[m.id]; if (k) c[k]++; }); return { m, c }; });
+      const bulan = new Date(Y, M - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      body = `<div class="card"><div class="card-head"><h3>Rekap ${esc(cls.name)} · ${bulan}</h3><div class="btns"><span class="pill">${docs.length} hari efektif</span><button class="btn soft sm" data-act="pr-xls">⬇ Excel</button><button class="btn ghost sm" data-act="pr-print">🖨 Cetak</button></div></div>
+        ${docs.length ? `<div class="table-wrap"><table class="pr-rekap" id="pr-rekap"><thead><tr><th>No</th><th>Nama</th>${Array.from({ length: days }, (_, k) => { const dd = Y + '-' + pad2(M) + '-' + pad2(k + 1); return `<th class="${dset.indexOf(dd) >= 0 ? '' : 'off'}">${k + 1}</th>`; }).join('')}<th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead><tbody>
+          ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(r.m.name)}</td>${Array.from({ length: days }, (_, k) => { const dd = Y + '-' + pad2(M) + '-' + pad2(k + 1), d = docs.find(x => x.date === dd), v = d ? (d.marks || {})[r.m.id] || '' : ''; return `<td class="pr-c ${v}">${v === 'H' ? '•' : v}</td>`; }).join('')}<td>${r.c.H}</td><td>${r.c.S}</td><td>${r.c.I}</td><td>${r.c.A}</td><td><b>${docs.length ? Math.round(r.c.H / docs.length * 100) : 0}%</b></td></tr>`).join('')}
+          </tbody></table></div>` : '<div class="empty">Belum ada presensi di bulan ini.</div>'}</div>`;
+    }
+    const setMark = (sid, k) => { const d = prDoc(cls.id, prState.date, true); if (d.marks[sid] === k) delete d.marks[sid]; else d.marks[sid] = k; d.by = (S.user || {}).name || ''; S.save(); keepScroll(); };
+    return {
+      html: head + body,
+      mount(v) {
+        const c = $('#pr-cls', v); if (c) c.onchange = () => { prState.cls = c.value; route(); };
+        const dt = $('#pr-date', v); if (dt) dt.onchange = () => { prState.date = dt.value || ymd(new Date()); route(); };
+        const mo = $('#pr-month', v); if (mo) mo.onchange = () => { prState.month = mo.value; route(); };
+        $$('[data-note-sid]', v).forEach(inp => inp.addEventListener('change', () => { const d = prDoc(cls.id, prState.date, true); d.notes = d.notes || {}; if (inp.value.trim()) d.notes[inp.dataset.noteSid] = inp.value.trim(); else delete d.notes[inp.dataset.noteSid]; S.save(); }));
+      },
+      actions: {
+        'pr-tab': el => { prState.tab = el.dataset.t; route(); },
+        'pr-mark': el => setMark(el.dataset.sid, el.dataset.k),
+        'pr-all': () => { const d = prDoc(cls.id, prState.date, true); cls.students.forEach(m => { if (!d.marks[m.id]) d.marks[m.id] = 'H'; }); S.save(); keepScroll(); toast('Murid yang belum diisi ditandai Hadir.'); },
+        'pr-clear': async () => { if (!await confirmBox('Kosongkan presensi tanggal ini?', 'Kosongkan')) return; const s2 = st(); s2.presensi = s2.presensi.filter(x => x.id !== prId(cls.id, prState.date)); S.save(); route(); },
+        'pr-prev': () => { const z = new Date(prState.date + 'T00:00:00'); z.setDate(z.getDate() - 1); prState.date = ymd(z); route(); },
+        'pr-next': () => { const z = new Date(prState.date + 'T00:00:00'); z.setDate(z.getDate() + 1); prState.date = ymd(z); route(); },
+        'pr-scan': () => qrScanModal(cls, code => {
+          const t = String(code || '').trim(); let key = t;
+          try { const u = new URL(t); key = u.searchParams.get('nama') || u.searchParams.get('nis') || u.searchParams.get('id') || t; } catch (e) { /* bukan URL */ }
+          key = key.replace(/^(SISWA|NIS|S):/i, '').trim().toLowerCase();
+          const m = cls.students.find(x => x.id.toLowerCase() === key || (x.nis && x.nis.toLowerCase() === key) || (x.nisn && String(x.nisn).toLowerCase() === key) || x.name.toLowerCase() === key);
+          if (!m) return { ok: false, msg: 'Tidak dikenali di kelas ' + cls.name + ': ' + t.slice(0, 40) };
+          const d = prDoc(cls.id, prState.date, true); const was = d.marks[m.id]; d.marks[m.id] = 'H'; S.save();
+          return { ok: true, msg: (was === 'H' ? 'Sudah hadir: ' : '✔ Hadir: ') + m.name, dup: was === 'H' };
+        }, () => route()),
+        'pr-xls': () => exportTable($('#pr-rekap'), 'Presensi_' + cls.name + '_' + prState.month),
+        'pr-print': () => { const t = $('#pr-rekap'); if (!t) return; printSheet(`<div class="ab-page pr-page">${kopHTML('REKAP PRESENSI MURID', 'Kelas ' + esc(cls.name) + ' · ' + esc(new Date(prState.month + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })))}<div style="margin-top:4mm">${t.outerHTML}</div><p style="font-size:8pt">• = hadir, S = sakit, I = izin, A = alpa. Kolom abu-abu = tidak ada presensi.</p></div>`); }
+      }
+    };
+  }
+  /** Pemindai QR kamera: BarcodeDetector bila ada, selain itu jsQR (lib/jsqr). onCode(text) → {ok,msg,dup} */
+  function qrScanModal(cls, onCode, onClose) {
+    const m = modal(`<h2>📷 Pindai QR Kartu Murid</h2><p class="small muted" style="margin-top:0">Arahkan kartu murid ke kamera. Murid yang terbaca otomatis ditandai <b>Hadir</b>. Kelas: <b>${esc(cls.name)}</b></p>
+      <div class="qr-cam"><video id="qr-v" playsinline muted></video><div class="qr-frame"></div><div class="qr-msg" id="qr-msg">Menyalakan kamera…</div></div>
+      <div class="row" style="margin-top:10px"><label class="field" style="flex:1"><span>…atau ketik NIS / nama lalu Enter</span><input id="qr-man" autocomplete="off"></label></div>
+      <div id="qr-log" class="qr-log"></div>
+      <div class="foot"><button class="btn" data-close>Selesai</button></div>`, { noFocus: true, sticky: true });
+    let stream = null, stop = false, last = '', lastAt = 0, det = null;
+    const v = $('#qr-v', m), msg = $('#qr-msg', m), logEl = $('#qr-log', m);
+    const beep = ok => { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = .12; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? .12 : .3)); } catch (e) { /* */ } };
+    const handle = text => {
+      if (!text || (text === last && Date.now() - lastAt < 2500)) return; last = text; lastAt = Date.now();
+      const r = onCode(text) || {}; beep(r.ok && !r.dup);
+      msg.textContent = r.msg || ''; msg.className = 'qr-msg ' + (r.ok ? 'ok' : 'bad');
+      logEl.insertAdjacentHTML('afterbegin', `<div class="${r.ok ? 'ok' : 'bad'}">${new Date().toLocaleTimeString('id-ID')} · ${esc(r.msg || '')}</div>`);
+    };
+    $('#qr-man', m).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); last = ''; handle(e.target.value.trim()); e.target.value = ''; } };
+    const cleanup = () => { stop = true; if (stream) stream.getTracks().forEach(t => t.stop()); };
+    const obs = new MutationObserver(() => { if (!document.body.contains(m)) { cleanup(); obs.disconnect(); if (onClose) onClose(); } });
+    obs.observe(document.getElementById('modal-root'), { childList: true });
+    (async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Kamera tidak tersedia di peramban ini.');
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        v.srcObject = stream; await v.play(); msg.textContent = 'Arahkan QR ke dalam kotak';
+        if ('BarcodeDetector' in window) { try { det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; } }
+        if (!det && !window.jsQR) await loadScript('lib/jsqr/jsQR.js');
+        const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+        const tick = async () => {
+          if (stop) return;
+          try {
+            if (v.readyState >= 2) {
+              if (det) { const r = await det.detect(v); if (r && r[0]) handle(r[0].rawValue); }
+              else { const w = 480, h = Math.round(v.videoHeight / v.videoWidth * w) || 360; cv.width = w; cv.height = h; g.drawImage(v, 0, 0, w, h); const c = window.jsQR(g.getImageData(0, 0, w, h).data, w, h); if (c) handle(c.data); }
+            }
+          } catch (e) { /* bingkai berikutnya */ }
+          setTimeout(tick, 220);
+        };
+        tick();
+      } catch (e) { msg.textContent = (e && e.name === 'NotAllowedError') ? 'Izin kamera ditolak. Ketik NIS/nama di bawah.' : (e.message || 'Kamera tidak bisa dibuka.') + ' Ketik NIS/nama di bawah.'; msg.className = 'qr-msg bad'; }
+    })();
+    window.__qrHandle = handle; // untuk pengujian
+  }
+
+  /* ---- Jurnal mengajar ---- */
+  let jrState = { month: ymd(new Date()).slice(0, 7), mine: true };
+  function viewJurnal() {
+    setTitle('📓 Jurnal Mengajar', 'Catatan setiap pertemuan: materi, kegiatan, dan murid yang tidak hadir (otomatis dari presensi). Bisa dicetak per bulan untuk supervisi.');
+    renderCtx(false);
+    const s = st(), me = (S.user || {}).id, admin = isAdminUser();
+    const list = s.jurnal.filter(j => j.date && j.date.slice(0, 7) === jrState.month && (!jrState.cls || j.classId === jrState.cls) && (!jrState.mine || S.mode !== 'server' || !j.ownerId || +j.ownerId === +me)).sort((a, b) => (a.date + (a.jam || '')).localeCompare(b.date + (b.jam || '')));
+    const bulan = new Date(jrState.month + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const absentTxt = j => (j.absen || []).map(x => `${x.name} (${x.k})`).join(', ');
+    const html = `<div class="card pr-bar no-print"><label class="field"><span>Bulan</span><input type="month" id="jr-month" value="${jrState.month}"></label>
+        <label class="field"><span>Kelas</span><select id="jr-cls"><option value="">Semua kelas</option>${s.classes.map(c => `<option value="${c.id}" ${c.id === jrState.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        ${S.mode === 'server' && admin ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="jr-mine" ${jrState.mine ? 'checked' : ''}> Milik saya saja</label>` : ''}
+        <div class="btns" style="margin-left:auto"><button class="btn ok" data-act="jr-new">＋ Tulis Jurnal</button><button class="btn soft" data-act="jr-print" ${list.length ? '' : 'disabled'}>🖨 Cetak</button><button class="btn ghost" data-act="jr-xls" ${list.length ? '' : 'disabled'}>⬇ Excel</button></div></div>
+      <div class="card"><div class="card-head"><h3>Jurnal ${bulan}</h3><span class="pill">${list.length} pertemuan</span></div>
+      ${list.length ? `<div class="table-wrap"><table id="jr-table"><thead><tr><th>No</th><th>Hari/Tanggal</th><th>Kelas</th><th>Mapel</th><th>Jam ke</th><th>Materi / TP</th><th>Kegiatan</th><th>Tidak hadir</th><th>Catatan</th>${admin && !jrState.mine ? '<th>Guru</th>' : ''}<th class="no-print"></th></tr></thead><tbody>
+        ${list.map((j, i) => `<tr><td>${i + 1}</td><td class="small">${esc(tglPanjang(j.date))}</td><td>${esc((S.cls(j.classId) || {}).name || '–')}</td><td>${esc((S.subj(j.subjectId) || {}).name || '–')}</td><td>${esc(j.jam || '')}</td><td>${esc(j.materi || '')}</td><td class="small">${esc(j.kegiatan || '')}</td><td class="small">${esc(absentTxt(j) || 'Nihil')}</td><td class="small">${esc(j.catatan || '')}</td>${admin && !jrState.mine ? `<td class="small">${esc(j.ownerName || '')}</td>` : ''}
+          <td class="no-print btns" style="flex-wrap:nowrap">${!j.ownerId || +j.ownerId === +me || admin ? `<button class="btn ghost sm" data-act="jr-edit" data-id="${j.id}">✏️</button><button class="btn ghost sm" data-act="jr-del" data-id="${j.id}">🗑</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">Belum ada jurnal di bulan ini. Klik <b>＋ Tulis Jurnal</b>.</div>'}</div>`;
+    const form = j0 => {
+      const isNew = !j0; const j = j0 ? JSON.parse(JSON.stringify(j0)) : { id: S.uid('jr'), date: ymd(new Date()), classId: jrState.cls || s.ui.classId || (s.classes[0] || {}).id, subjectId: s.ui.subjectId || (s.subjects[0] || {}).id, jam: '', materi: '', kegiatan: '', catatan: '' };
+      const m = modal(`<h2>📓 ${isNew ? 'Tulis' : 'Ubah'} Jurnal Mengajar</h2>
+        <div class="row"><label class="field"><span>Tanggal</span><input type="date" id="jf-date" value="${j.date}"></label><label class="field"><span>Jam ke-</span><input id="jf-jam" value="${esc(j.jam)}" placeholder="mis. 1–2"></label></div>
+        <div class="row"><label class="field"><span>Kelas</span><select id="jf-cls">${s.classes.map(c => `<option value="${c.id}" ${c.id === j.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+          <label class="field"><span>Mata pelajaran</span><select id="jf-sub">${s.subjects.map(c => `<option value="${c.id}" ${c.id === j.subjectId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div>
+        <label class="field"><span>Materi / Tujuan Pembelajaran</span><input id="jf-mat" list="jf-tps" value="${esc(j.materi)}" placeholder="mis. TP 1 — Ciri-ciri makhluk hidup"><datalist id="jf-tps"></datalist></label>
+        <label class="field"><span>Kegiatan / metode</span><textarea id="jf-keg" rows="3" placeholder="mis. Diskusi kelompok, presentasi, kuis">${esc(j.kegiatan)}</textarea></label>
+        <label class="field"><span>Catatan / kejadian khusus</span><textarea id="jf-cat" rows="2">${esc(j.catatan)}</textarea></label>
+        <div class="note small" id="jf-abs"></div>
+        <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="jf-ok">💾 Simpan</button></div>`, { wide: true, noFocus: true });
+      const absOf = () => { const cid = $('#jf-cls', m).value, d = prDoc(cid, $('#jf-date', m).value), c = S.cls(cid); if (!d || !c) return null; return c.students.filter(x => d.marks[x.id] && d.marks[x.id] !== 'H').map(x => ({ id: x.id, name: x.name, k: d.marks[x.id] })); };
+      const tps = () => { const sj = S.subj($('#jf-sub', m).value); $('#jf-tps', m).innerHTML = ((sj && sj.tps) || []).map(t => `<option value="${esc(t.code + ' — ' + t.desc)}">`).join(''); };
+      const showAbs = () => { const a = absOf(); $('#jf-abs', m).innerHTML = a === null ? '🗓️ Presensi kelas ini pada tanggal tersebut belum diisi — <a href="#/presensi">isi presensi</a> agar murid tidak hadir tercatat otomatis.' : a.length ? '🗓️ Tidak hadir (dari presensi): <b>' + esc(a.map(x => x.name + ' (' + x.k + ')').join(', ')) + '</b>' : '🗓️ Semua murid hadir.'; };
+      ['#jf-cls', '#jf-date'].forEach(q => $(q, m).addEventListener('change', showAbs)); $('#jf-sub', m).addEventListener('change', tps); showAbs(); tps();
+      $('#jf-ok', m).onclick = () => {
+        j.date = $('#jf-date', m).value; j.jam = $('#jf-jam', m).value.trim(); j.classId = $('#jf-cls', m).value; j.subjectId = $('#jf-sub', m).value;
+        j.materi = $('#jf-mat', m).value.trim(); j.kegiatan = $('#jf-keg', m).value.trim(); j.catatan = $('#jf-cat', m).value.trim(); j.absen = absOf() || j.absen || [];
+        if (!j.date || !j.materi) return toast('Isi tanggal dan materi.', 'bad');
+        if (S.mode === 'server' && S.user && !j.ownerId) { j.ownerId = S.user.id; j.ownerName = S.user.name; }
+        const s2 = st(), k = s2.jurnal.findIndex(x => x.id === j.id); if (k >= 0) s2.jurnal[k] = j; else s2.jurnal.push(j);
+        S.save(); closeModal(); jrState.month = j.date.slice(0, 7); route(); toast('Jurnal tersimpan.');
+      };
+    };
+    return {
+      html,
+      mount(v) {
+        const mo = $('#jr-month', v); if (mo) mo.onchange = () => { jrState.month = mo.value; route(); };
+        const c = $('#jr-cls', v); if (c) c.onchange = () => { jrState.cls = c.value; route(); };
+        const mi = $('#jr-mine', v); if (mi) mi.onchange = () => { jrState.mine = mi.checked; route(); };
+      },
+      actions: {
+        'jr-new': () => form(null),
+        'jr-edit': el => form(st().jurnal.find(x => x.id === el.dataset.id)),
+        'jr-del': async el => { if (!await confirmBox('Hapus jurnal ini?', 'Hapus')) return; const s2 = st(); s2.jurnal = s2.jurnal.filter(x => x.id !== el.dataset.id); S.save(); route(); },
+        'jr-xls': () => exportTable($('#jr-table'), 'Jurnal_' + jrState.month),
+        'jr-print': () => { const t = $('#jr-table').cloneNode(true); t.querySelectorAll('.no-print').forEach(x => x.remove()); const K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+          printSheet(`<div class="ab-page jr-page">${kopHTML('JURNAL MENGAJAR GURU', 'Bulan ' + esc(bulan) + ' · ' + esc(s.settings.tahunAjaran || '') + ' ' + esc(s.settings.semester || ''))}<p style="margin:3mm 0">Nama guru: <b>${esc((S.user || {}).name || s.settings.teacherName || '')}</b></p>${t.outerHTML}
+            <div class="ab-ttd" style="display:flex;justify-content:space-between;margin-top:8mm"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><b>${esc(K.kepala || '........................')}</b><br>${K.nip ? 'NIP ' + esc(K.nip) : ''}</div><div>${esc(K.kota || '')}${K.kota ? ', ' : ''}${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>Guru Mata Pelajaran<br><br><br><br><b>${esc((S.user || {}).name || s.settings.teacherName || '........................')}</b></div></div></div>`); }
+      }
+    };
+  }
+
+  /* ---- Cetak rapor lengkap ---- */
+  let rpState = { tab: 'data' };
+  function viewRapor() {
+    setTitle('📘 Cetak Rapor', 'Rapor lengkap per murid: nilai & capaian kompetensi semua mapel, ekstrakurikuler, ketidakhadiran (otomatis dari presensi), dan catatan wali kelas.');
+    renderCtx(false);
+    const s = st();
+    if (!s.classes.length) return { html: '<div class="card empty">Buat kelas & murid dulu.</div>' };
+    const cls = S.cls(rpState.cls) || S.cls(s.ui.classId) || s.classes[0]; rpState.cls = cls.id;
+    const per = S.periode(), xid = 'rx_' + cls.id + '_' + per.replace(/[^0-9a-z]/gi, '');
+    let X = s.raporx.find(x => x.id === xid);
+    const ensureX = () => { if (!X) { X = { id: xid, classId: cls.id, periode: per, wali: '', waliNip: '', tanggal: ymd(new Date()), students: {} }; st().raporx.push(X); } return X; };
+    const xs = sid => (X && X.students[sid]) || {};
+    const [from, to] = semRange(s.settings);
+    const K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    const subs = s.subjects;
+    const rep = (m) => subs.map(sj => { const r = C.studentReport(S.ctx(cls.id, sj.id), m.id, m.name); return { sj, na: r.nilaiAkhir, desc: r.deskripsi, pred: r.predikat }; });
+    const att = m => { const a = attendanceOf(cls.id, m.id, from, to), o = xs(m.id); return { S: o.sakit !== undefined && o.sakit !== '' ? +o.sakit : a.S, I: o.izin !== undefined && o.izin !== '' ? +o.izin : a.I, A: o.alpa !== undefined && o.alpa !== '' ? +o.alpa : a.A, auto: a }; };
+    const autoNote = m => { const r = rep(m).filter(x => C.isNum(x.na)); if (!r.length) return ''; const best = r.slice().sort((a, b) => b.na - a.na)[0], low = r.filter(x => x.na < s.settings.kktp); const nm = m.name.split(' ')[0];
+      return `${nm} menunjukkan capaian yang ${C.mean(r.map(x => x.na)) >= s.settings.kktp ? 'baik' : 'perlu ditingkatkan'}, terutama pada ${best.sj.name}.${low.length ? ' Perlu bimbingan lebih lanjut pada ' + low.map(x => x.sj.name).join(', ') + '.' : ' Pertahankan semangat belajarmu!'}`; };
+    const head = `<div class="card pr-bar no-print"><label class="field"><span>Kelas</span><select id="rp-cls2">${s.classes.map(c => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>Wali kelas</span><input id="rx-wali" value="${esc(X ? X.wali : '')}" placeholder="Nama wali kelas"></label><label class="field"><span>NIP wali kelas</span><input id="rx-nip" value="${esc(X ? X.waliNip : '')}"></label>
+      <label class="field"><span>Tanggal rapor</span><input type="date" id="rx-tgl" value="${X ? X.tanggal : ymd(new Date())}"></label>
+      <div class="tabs" style="margin:0 0 0 auto"><button class="${rpState.tab === 'data' ? 'on' : ''}" data-act="rx-tab" data-t="data">✏️ Lengkapi Data</button><button class="${rpState.tab === 'cetak' ? 'on' : ''}" data-act="rx-tab" data-t="cetak">🖨 Pratinjau & Cetak</button></div></div>
+      <p class="small muted no-print">Periode ${esc(per)} · kehadiran dihitung dari presensi ${tgl(from)} – ${tgl(to)}. Kepala sekolah, NIP, kota & logo diambil dari pengaturan <a href="#/kartu">Kartu Ujian</a>${K.kepala ? '' : ' <b style="color:var(--warn)">(nama kepala sekolah belum diisi)</b>'}.</p>`;
+    let body;
+    if (rpState.tab === 'data') {
+      body = `<div class="card"><div class="card-head"><h3>Data pelengkap rapor — ${esc(cls.name)}</h3><button class="btn soft sm" data-act="rx-auto">✨ Isi catatan wali kelas otomatis</button></div>
+        <div class="table-wrap"><table class="rx-table"><thead><tr><th>No</th><th>Nama</th><th class="num">Sakit</th><th class="num">Izin</th><th class="num">Alpa</th><th>Ekstrakurikuler <small class="muted">(nama: predikat; …)</small></th><th>Catatan wali kelas</th></tr></thead><tbody>
+        ${cls.students.map((m, i) => { const o = xs(m.id), a = attendanceOf(cls.id, m.id, from, to); return `<tr><td>${i + 1}</td><td><b>${esc(m.name)}</b><div class="small muted">${esc(m.nis || '')}</div></td>
+          ${['sakit', 'izin', 'alpa'].map((k, j) => `<td class="num"><input class="rx-n" type="number" min="0" data-rx="${m.id}" data-k="${k}" value="${o[k] !== undefined ? esc(o[k]) : ''}" placeholder="${a[['S', 'I', 'A'][j]]}" title="Kosongkan untuk memakai data presensi (${a[['S', 'I', 'A'][j]]})"></td>`).join('')}
+          <td><input data-rx="${m.id}" data-k="ekskul" value="${esc(o.ekskul || '')}" placeholder="mis. Pramuka: Baik; Futsal: Sangat Baik"></td>
+          <td><textarea rows="2" data-rx="${m.id}" data-k="catatan" placeholder="Catatan untuk murid & orang tua">${esc(o.catatan || '')}</textarea></td></tr>`; }).join('')}
+        </tbody></table></div><p class="small muted">Angka abu-abu di kolom kehadiran = hasil otomatis dari presensi harian. Isi angka hanya bila ingin menggantinya.</p></div>`;
+    } else {
+      const page = m => { const r = rep(m), a = att(m), o = xs(m.id), ek = String(o.ekskul || '').split(/;|\n/).map(x => x.trim()).filter(Boolean).map(x => { const [n, p] = x.split(':'); return { n: (n || '').trim(), p: (p || '').trim() }; });
+        return `<div class="ab-page rx-page">${kopHTML('LAPORAN HASIL BELAJAR (RAPOR)', '')}
+          <table class="rx-id"><tr><td>Nama Murid</td><td>: <b>${esc(m.name)}</b></td><td>Kelas</td><td>: ${esc(cls.name)}</td></tr>
+            <tr><td>NIS / NISN</td><td>: ${esc(m.nis || '-')} / ${esc(m.nisn || '-')}</td><td>Fase</td><td>: ${esc(cls.fase || '-')}</td></tr>
+            <tr><td>Sekolah</td><td>: ${esc(s.settings.schoolName || '')}</td><td>Semester</td><td>: ${s.settings.semester === 'genap' ? '2 (Genap)' : '1 (Ganjil)'}</td></tr>
+            <tr><td></td><td></td><td>Tahun Ajaran</td><td>: ${esc(s.settings.tahunAjaran || '')}</td></tr></table>
+          <table class="rx-grid"><thead><tr><th style="width:7mm">No</th><th style="width:42mm">Mata Pelajaran</th><th style="width:16mm">Nilai Akhir</th><th>Capaian Kompetensi</th></tr></thead><tbody>
+            ${r.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.sj.name)}</td><td class="c"><b>${C.isNum(x.na) ? x.na : '-'}</b></td><td class="d">${esc(x.desc || '-')}</td></tr>`).join('')}</tbody></table>
+          <table class="rx-grid"><thead><tr><th style="width:7mm">No</th><th style="width:60mm">Ekstrakurikuler</th><th>Keterangan</th></tr></thead><tbody>
+            ${(ek.length ? ek : [{ n: '-', p: '' }]).map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.n)}</td><td>${esc(x.p)}</td></tr>`).join('')}</tbody></table>
+          <div style="display:flex;gap:5mm;align-items:flex-start">
+            <table class="rx-grid" style="width:70mm"><thead><tr><th colspan="2">Ketidakhadiran</th></tr></thead><tbody><tr><td>Sakit</td><td class="c">${a.S} hari</td></tr><tr><td>Izin</td><td class="c">${a.I} hari</td></tr><tr><td>Tanpa keterangan</td><td class="c">${a.A} hari</td></tr></tbody></table>
+            <table class="rx-grid" style="flex:1"><thead><tr><th>Catatan Wali Kelas</th></tr></thead><tbody><tr><td style="height:22mm;vertical-align:top">${esc(o.catatan || '')}</td></tr></tbody></table></div>
+          <table class="rx-grid"><thead><tr><th>Tanggapan Orang Tua/Wali Murid</th></tr></thead><tbody><tr><td style="height:14mm"></td></tr></tbody></table>
+          <div class="rx-ttd"><div>Orang Tua/Wali Murid<br><br><br><br>.............................</div><div>${esc(K.kota || '')}${K.kota ? ', ' : ''}${X && X.tanggal ? new Date(X.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}<br>Wali Kelas<br><br><br><b>${esc((X && X.wali) || '.............................')}</b><br>${X && X.waliNip ? 'NIP ' + esc(X.waliNip) : ''}</div></div>
+          <div class="rx-ttd" style="justify-content:center;margin-top:3mm"><div style="text-align:center">Mengetahui,<br>Kepala Sekolah<br><br><br><b>${esc(K.kepala || '.............................')}</b><br>${K.nip ? 'NIP ' + esc(K.nip) : ''}</div></div></div>`; };
+      const missing = subs.filter(sj => cls.students.some(m => !C.isNum(C.studentReport(S.ctx(cls.id, sj.id), m.id, m.name).nilaiAkhir)));
+      body = `${missing.length ? `<div class="note warn no-print" style="margin-bottom:12px">⚠ Nilai akhir belum lengkap untuk <b>${esc(missing.map(x => x.name).join(', '))}</b> (biasanya nilai Sumatif Akhir Semester/Tahun belum diisi). Lengkapi di menu <a href="#/rekap">Rekap Nilai Rapor</a> sebelum mencetak.</div>` : ''}<div class="btns no-print" style="margin-bottom:12px"><button class="btn ok" data-act="rx-print">🖨 Cetak semua (${cls.students.length} murid)</button><span class="small muted">Atau cetak satu murid: tombol 🖨 di atas halamannya.</span></div>
+        <div class="rx-pages">${cls.students.map(m => `<div class="rx-wrap"><button class="btn ghost sm no-print" data-act="rx-print1" data-sid="${m.id}">🖨 ${esc(m.name)}</button>${page(m)}</div>`).join('')}</div>`;
+      window.__rxPage = page;
+    }
+    return {
+      html: head + body,
+      mount(v) {
+        const c = $('#rp-cls2', v); if (c) c.onchange = () => { rpState.cls = c.value; route(); };
+        [['#rx-wali', 'wali'], ['#rx-nip', 'waliNip'], ['#rx-tgl', 'tanggal']].forEach(([q, k]) => { const el = $(q, v); if (el) el.addEventListener('change', () => { ensureX()[k] = el.value.trim(); S.save(); }); });
+        $$('[data-rx]', v).forEach(el => el.addEventListener('change', () => { const x = ensureX(); const o = x.students[el.dataset.rx] = x.students[el.dataset.rx] || {}; const val = el.value.trim(); if (val === '') delete o[el.dataset.k]; else o[el.dataset.k] = el.type === 'number' ? Math.max(0, +val) : val; S.save(); }));
+      },
+      actions: {
+        'rx-tab': el => { rpState.tab = el.dataset.t; route(); },
+        'rx-auto': async () => { if (!await confirmBox('Isi catatan wali kelas otomatis untuk murid yang catatannya masih kosong (berdasarkan nilai rapor)?', 'Isi otomatis')) return; const x = ensureX(); let n = 0; cls.students.forEach(m => { const o = x.students[m.id] = x.students[m.id] || {}; if (!o.catatan) { const t = autoNote(m); if (t) { o.catatan = t; n++; } } }); S.save(); keepScroll(); toast(n + ' catatan terisi. Silakan disesuaikan.'); },
+        'rx-print': () => printSheet(cls.students.map(m => window.__rxPage(m)).join('')),
+        'rx-print1': el => { const m = cls.students.find(x => x.id === el.dataset.sid); if (m) printSheet(window.__rxPage(m)); }
+      }
+    };
   }
   let repTab = 'peserta', repSort = 'score';
   /**

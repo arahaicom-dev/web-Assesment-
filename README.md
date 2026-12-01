@@ -136,6 +136,14 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Presensi harian, jurnal mengajar & cetak rapor lengkap (v5.30)
+
+- **🗓️ Presensi Harian**: per kelas per tanggal, tombol H/S/I/A + keterangan, *Semua Hadir*, pindah hari. **Pindai QR** dengan kamera HP/laptop (BarcodeDetector bawaan atau `lib/jsqr` Apache-2.0) — QR di Kartu Ujian langsung bisa dipakai; bisa juga ketik NIS/nama. **Rekap bulanan** (H/S/I/A & % hadir) siap Excel/cetak.
+- **📓 Jurnal Mengajar**: tanggal, jam ke-, kelas, mapel, materi/TP (saran dari daftar TP), kegiatan, catatan; murid tidak hadir terisi otomatis dari presensi. Cetak per bulan dengan tanda tangan kepala sekolah. Guru hanya bisa mengubah jurnalnya sendiri; admin melihat semua.
+- **📘 Cetak Rapor**: identitas murid, nilai akhir & capaian kompetensi semua mapel (dari Rekap Nilai Rapor), ekstrakurikuler, ketidakhadiran **otomatis dari presensi semester** (bisa diganti manual), catatan wali kelas (bisa diisi otomatis dari nilai), tanggapan orang tua, tanda tangan orang tua/wali kelas/kepala sekolah. Cetak semua murid sekaligus atau satu per satu (A4).
+- Data baru disinkronkan ke server sebagai dokumen `presensi`, `jurnal`, `raporx`.
+- **Perbaikan Ganti Token**: token lama kini diingat (`prevCodes`, maks. 10). Murid yang **sedang mengerjakan** tetap bisa menyimpan, memuat ulang halaman, dan **mengumpulkan** jawabannya walaupun guru mengganti token; murid yang **belum mulai** ditolak dengan pesan untuk meminta token baru.
+
 ## Analisis butir, remedial otomatis, bacakan soal & dashboard sekolah (v5.29)
 
 - **📐 Analisis Butir Soal** (Hasil Ujian → tab *Analisis Butir*): tingkat kesukaran (p), daya beda (D, kelompok atas/bawah 27%), korelasi butir–total, efektivitas tiap pengecoh, reliabilitas **Cronbach α / KR-20**, SEM, dan keputusan per soal (*Diterima / Revisi / Buang / Periksa kunci / Menunggu koreksi*). Bisa diunduh ke Excel. Kode: `public/js/analisis.js`.
