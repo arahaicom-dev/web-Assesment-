@@ -797,3 +797,64 @@ function shuffle_keep_passages($items, $passageOf) {
   $out = array(); foreach ($groups as $g) foreach ($g as $it) $out[] = $it;
   return $out;
 }
+
+/**
+ * Kumpulkan jawaban ujian token (dipakai tombol Kumpulkan murid, Tutup & Kumpulkan, dan durasi habis).
+ * $extra: data tambahan pengumpulan (mis. auto => 'close'|'time'). Mengembalikan hasil penilaian, atau null bila sudah pernah dikumpulkan.
+ */
+function token_finalize($tid, $a, $questions, $settings, $sid, $clean, $started, $extra = array()) {
+  $result = grade($questions, $clean);
+  $kktp = $settings && prop($settings, 'kktp') ? (float)$settings->kktp : 75;
+  $cap = ($settings && prop($settings, 'remedialCap') === false) ? 100 : $kktp;
+  $pdo = db(); $pdo->beginTransaction();
+  try {
+    if (one('SELECT 1 AS x FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ? FOR UPDATE', array($tid, $a->id, $sid))) { $pdo->rollBack(); return null; }
+    $vio = 0;
+    if (has_column($pdo, 'exam_drafts', 'violations')) { $dv = one('SELECT violations FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid)); $vio = $dv ? (int)$dv['violations'] : 0; }
+    $now = round(microtime(true) * 1000);
+    $sub = array_merge(array('violations' => $vio, 'auto' => false, 'answers' => $clean ? $clean : new stdClass(), 'manual' => new stdClass(), 'result' => $result, 'at' => $now,
+      'duration' => $started ? max(0, (int)round(($now - $started) / 1000)) : null, 'online' => true), $extra);
+    q('INSERT INTO submissions (tenant_id, assessment_id, student_id, data) VALUES (?,?,?,?)', array($tid, $a->id, $sid, jenc($sub)));
+    q('DELETE FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid));
+    $prev = one('SELECT value FROM scores WHERE tenant_id = ? AND assessment_id = ? AND student_id = ? FOR UPDATE', array($tid, $a->id, $sid));
+    $val = $result['score'];
+    $pv = $prev ? json_decode($prev['value']) : null;
+    if (is_object($pv)) {
+      $pv->score = $result['score'];
+      if (is_numeric(prop($pv, 'remedial')) && $result['score'] < $kktp) $pv->final = max($result['score'], min((float)$pv->remedial, $cap));
+      else { unset($pv->remedial); unset($pv->final); }
+      $val = $pv;
+    }
+    q('INSERT INTO scores (tenant_id, assessment_id, student_id, value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', array($tid, $a->id, $sid, jenc($val)));
+    $pdo->commit();
+  } catch (Exception $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+  return $result;
+}
+/** Kumpulkan semua draf (murid yang sudah mulai) dari satu asesmen token. $only: hanya draf yang waktunya habis. */
+function token_collect_drafts($tid, $aid, $reason, $dry = false, $onlyExpired = false) {
+  $ad = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'assessments' AND id = ?", array($tid, $aid)); if (!$ad) return array();
+  $a = json_decode($ad['data']); if (!$a || !prop($a, 'qsetId')) return array();
+  $qs = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'questionSets' AND id = ?", array($tid, $a->qsetId)); if (!$qs) return array();
+  $qset = json_decode($qs['data']); $questions = (array)prop($qset, 'questions', array());
+  $st = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'settings' AND id = 'main'", array($tid)); $settings = $st ? json_decode($st['data']) : null;
+  $cls = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'classes' AND id = ?", array($tid, (string)prop($a, 'classId'))); $names = array();
+  if ($cls) foreach ((array)prop(json_decode($cls['data']), 'students', array()) as $s0) $names[(string)prop($s0, 'id')] = prop($s0, 'name', '');
+  $dur = (int)prop($a, 'duration', 0); $now = now_ms(); $out = array();
+  foreach (rows('SELECT student_id, data, started_ms FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND started_ms > 0', array($tid, $aid)) as $d) {
+    if (one('SELECT 1 AS x FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $aid, $d['student_id']))) continue;
+    if ($onlyExpired && (!$dur || $now < (int)$d['started_ms'] + $dur * 60000 + 90000)) continue;
+    $sid = (string)$d['student_id'];
+    $out[] = array('id' => $sid, 'name' => isset($names[$sid]) ? $names[$sid] : $sid);
+    if ($dry) continue;
+    $ids = array(); foreach ($questions as $qq) $ids[$qq->id] = true;
+    $clean = array(); foreach ((array)(json_decode($d['data'], true) ?: array()) as $k => $v) if (isset($ids[$k])) $clean[$k] = $v;
+    token_finalize($tid, $a, $questions, $settings, $sid, $clean, (float)$d['started_ms'], array('auto' => $reason));
+  }
+  return $out;
+}
+/** Durasi habis tapi murid tidak mengumpulkan (HP mati/offline): kumpulkan otomatis. Murah: hanya asesmen yang punya draf. */
+function token_sweep_expired($tid) {
+  $done = 0;
+  foreach (rows('SELECT DISTINCT assessment_id a FROM exam_drafts WHERE tenant_id = ? AND started_ms > 0', array($tid)) as $r) $done += count(token_collect_drafts($tid, $r['a'], 'time', false, true));
+  return $done;
+}

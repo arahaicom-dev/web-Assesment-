@@ -34,8 +34,23 @@
     try { localStorage.setItem(saveKey(), JSON.stringify({ answers: S.answers, idx: S.idx, startedAt: S.startedAt })); } catch (e) { /* */ }
     if (!S.student || !S.startedAt) return;
     clearTimeout(syncT);
-    syncT = setTimeout(() => { api('exam/' + encodeURIComponent(S.token) + '/save', { studentId: S.student.id, nis: S.nis, answers: S.answers, startedAt: S.startedAt }).catch(() => {}); }, 2500);
+    syncT = setTimeout(() => { api('exam/' + encodeURIComponent(S.token) + '/save', { studentId: S.student.id, nis: S.nis, answers: S.answers, startedAt: S.startedAt }).then(r => { if (r && r.submitted) checkClosed(true); }).catch(e => { if (e.status === 404 || e.status === 410) checkClosed(true); }); }, 2500);
   }
+  /* Guru menutup ujian (Tutup & Kumpulkan) atau durasi habis: jawaban sudah dikumpulkan server → tampilkan hasil */
+  let watchT = null;
+  async function checkClosed(force) {
+    if (!S.ref || !S.student || sending) return false;
+    let r; try { r = await api('exam-res', { ref: S.ref, studentId: S.student.id }); } catch (e) { return false; }
+    if (r.submitted) {
+      clearInterval(watchT); clearInterval(S.timer); clearTimeout(syncT); if (window.Awas) Awas.stop();
+      try { localStorage.removeItem(saveKey()); } catch (e) { /* */ }
+      showResult(r.result, false, r.auto === 'close' ? '⏹ Ujian sudah ditutup oleh guru. Jawabanmu dikumpulkan otomatis.' : r.auto === 'time' ? '⏱ Waktu habis. Jawabanmu dikumpulkan otomatis.' : '');
+      return true;
+    }
+    if (force && !r.open) toast('Ujian sudah ditutup guru. Jawabanmu tersimpan — beri tahu guru.', 'bad');
+    return false;
+  }
+  function watchClose() { clearInterval(watchT); watchT = setInterval(() => { if (S.startedAt && $('#qt-host')) checkClosed(false); else clearInterval(watchT); }, 20000); }
   function restore() { try { const d = JSON.parse(localStorage.getItem(saveKey()) || 'null'); if (d) { S.answers = d.answers || {}; S.idx = d.idx || 0; S.startedAt = d.startedAt || 0; } } catch (e) { /* */ } }
 
   /* 1. Token */
@@ -100,7 +115,7 @@
       S.student = st; S.nis = nis;
       if (r.submitted) return showResult(r.result, true);
       if (window.Quran) await Quran.fixAll(r.questions);
-      S.questions = r.questions; S.duration = r.duration; S.watch = typeof r.watch === 'number' ? r.watch : 3; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
+      S.questions = r.questions; S.duration = r.duration; S.ref = r.ref || null; S.watch = typeof r.watch === 'number' ? r.watch : 3; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
       restore();
       const rs = r.resume;
       if (rs) {
@@ -145,7 +160,7 @@
     });
   }
   function renderQ() {
-    clearInterval(S.timer); watch();
+    clearInterval(S.timer); watch(); if (!watchT) watchClose();
     const qs = S.questions, q = qs[S.idx], ans = S.answers[q.id];
     const done = qs.filter(answered).length;
     view.innerHTML = `
@@ -203,15 +218,18 @@
       localStorage.removeItem(saveKey());
       showResult(r.result, false);
     } catch (err) {
-      if (err.status === 409) { localStorage.removeItem(saveKey()); showResult(null, true); }
+      sending = false;
+      if (err.status === 409) { localStorage.removeItem(saveKey()); if (!await checkClosed(false)) showResult(null, true); }
+      else if ((err.status === 404 || err.status === 410) && await checkClosed(true)) { /* sudah dikumpulkan otomatis */ }
       else { toast(err.message + ' — coba tekan Kumpulkan lagi.', 'bad'); renderQ(); }
     } finally { sending = false; }
   }
 
-  function showResult(res, already) {
-    clearInterval(S.timer); if (window.Awas) Awas.stop();
+  function showResult(res, already, info) {
+    clearInterval(S.timer); clearInterval(watchT); watchT = null; if (window.Awas) Awas.stop();
     const sc = res && typeof res.score === 'number' ? res.score : null;
-    view.innerHTML = `<div class="card tilt" style="max-width:560px;margin:20px auto;text-align:center"><div style="font-size:56px">🎉</div>
+    view.innerHTML = `<div class="card tilt" style="max-width:560px;margin:20px auto;text-align:center"><div style="font-size:56px">${info ? '📨' : '🎉'}</div>
+      ${info ? `<div class="note warn" style="text-align:left;margin-bottom:10px">${esc(info)}</div>` : ''}
       <h2>${already ? 'Kamu sudah mengumpulkan' : 'Jawaban terkirim!'}</h2>
       <p>${esc(S.student ? S.student.name : '')}</p>
       ${sc !== null ? `<div class="score-big">${sc.toLocaleString('id-ID', { maximumFractionDigits: 1 })}</div>${res.needsReview ? '<p class="note warn">Soal uraian/gambar/rekaman akan dikoreksi guru, nilai bisa berubah.</p>' : ''}` : '<p class="muted">Nilai akan diumumkan oleh guru.</p>'}

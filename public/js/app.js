@@ -1005,7 +1005,7 @@ B. VII B</pre></div></div></div>
           <td data-ket="${m.id}">${a.type === 'diagnostik' ? `<span class="pill">${esc(C.diagnosticGroup(eff, s.settings) || '–')}</span>` : ketPill(eff)}</td>
           ${isF ? `<td><input data-note="${m.id}" value="${esc(o.note || '')}" placeholder="Umpan balik untuk murid" style="width:100%;min-width:200px"${dis}></td>` : ''}`;
       }
-      const subCell = q ? `<td class="btns" style="flex-wrap:nowrap">${sub && sub.violations ? `<span class="pill bad" title="${sub.violations}× keluar dari halaman ujian${sub.auto ? ' — dikumpulkan otomatis' : ''}">⚠ ${sub.violations}${sub.auto ? ' ⛔' : ''}</span>` : ''}${sub ? `<button class="btn ${sub.result.needsReview ? 'soft' : 'ghost'} sm" data-act="review" data-id="${m.id}">${sub.result.needsReview ? '📝 Koreksi' : '👁 Jawaban'}</button>` : can ? `<a class="btn ghost sm" href="#/ujian/${a.id}/${m.id}">▶</a>` : '<span class="muted small">–</span>'}${can && S.mode === 'server' && (sub || a.examOpen) ? `<button class="btn ghost sm" data-act="tfix" data-id="${m.id}" title="Atasi masalah murid ini">🛠</button>` : ''}</td>` : '';
+      const subCell = q ? `<td class="btns" style="flex-wrap:nowrap">${sub && (sub.auto === 'close' || sub.auto === 'time') ? `<span class="pill warn" title="${sub.auto === 'close' ? 'Dikumpulkan otomatis saat guru menutup ujian' : 'Dikumpulkan otomatis karena waktu habis'}">⏱</span>` : ''}${sub && sub.violations ? `<span class="pill bad" title="${sub.violations}× keluar dari halaman ujian${sub.auto ? ' — dikumpulkan otomatis' : ''}">⚠ ${sub.violations}${sub.auto ? ' ⛔' : ''}</span>` : ''}${sub ? `<button class="btn ${sub.result.needsReview ? 'soft' : 'ghost'} sm" data-act="review" data-id="${m.id}">${sub.result.needsReview ? '📝 Koreksi' : '👁 Jawaban'}</button>` : can ? `<a class="btn ghost sm" href="#/ujian/${a.id}/${m.id}">▶</a>` : '<span class="muted small">–</span>'}${can && S.mode === 'server' && (sub || a.examOpen) ? `<button class="btn ghost sm" data-act="tfix" data-id="${m.id}" title="Atasi masalah murid ini">🛠</button>` : ''}</td>` : '';
       return `<tr><td class="num">${i + 1}</td><td class="muted small">${esc(m.nis || '')}</td><td class="sticky-col">${esc(m.name)}</td>${cells}${subCell}</tr>`;
     }).join('');
 
@@ -1157,9 +1157,26 @@ B. VII B</pre></div></div></div>
           });
         },
         'exam-link': () => linkClassesModal(a, keepScroll),
-        'exam-toggle': () => {
+        'exam-toggle': async () => {
           if (!a.examCode) a.examCode = newExamCode();
-          const open = !a.examOpen; linkedAsm(a).forEach(x => { if (canEditAsm(x)) { x.examOpen = open; x.examCode = a.examCode; } }); S.save(); keepScroll();
+          const open = !a.examOpen;
+          if (!open && S.mode === 'server') {
+            // Tutup & Kumpulkan otomatis: jawaban murid yang masih mengerjakan dinilai dan dikumpulkan
+            const ids = linkedAsm(a).filter(x => canEditAsm(x)).map(x => x.id);
+            let dry = { count: 0, students: [] };
+            try { dry = await S.api('exam-close', { body: { assessmentIds: ids, dry: true } }); } catch (e) { toast(e.message, 'bad'); return; }
+            const msg = dry.count
+              ? `<b>${dry.count} murid masih mengerjakan:</b><br><span class="small">${dry.students.map(x => esc(x.name)).join(', ')}</span><br><br>Jawaban terakhir mereka yang sudah tersimpan akan <b>dikumpulkan & dinilai otomatis</b>, lalu ujian ditutup.`
+              : 'Tutup ujian sekarang? Murid tidak bisa masuk lagi dengan token ini.';
+            if (!await confirmBox(msg, dry.count ? '⏹ Tutup & Kumpulkan' : 'Tutup Ujian')) return;
+            let done = { count: 0 };
+            if (dry.count) { try { done = await S.api('exam-close', { body: { assessmentIds: ids } }); } catch (e) { toast(e.message, 'bad'); return; } }
+            linkedAsm(a).forEach(x => { if (canEditAsm(x)) { x.examOpen = false; x.examCode = a.examCode; } }); S.save();
+            await S.pull(true).catch(() => {}); route();
+            toast(done.count ? `Ujian ditutup. ${done.count} jawaban dikumpulkan otomatis.` : 'Ujian ditutup.');
+            return;
+          }
+          linkedAsm(a).forEach(x => { if (canEditAsm(x)) { x.examOpen = open; x.examCode = a.examCode; } }); S.save(); keepScroll();
           toast(a.examOpen ? 'Ujian dibuka. Bagikan token ' + a.examCode + ' ke murid.' : 'Ujian ditutup.');
         },
         'exam-opt': el => { const v = !a[el.dataset.k]; linkedAsm(a).forEach(x => { if (canEditAsm(x)) x[el.dataset.k] = v; }); S.save(); keepScroll(); },
@@ -1284,6 +1301,7 @@ B. VII B</pre></div></div></div>
       const res = P.grade(q.questions, sub.answers, manual);
       return `<h2>Jawaban ${esc(stu ? stu.name : '')}</h2>
         <div class="btns" style="margin-bottom:12px"><span class="score-big" style="font-size:2.6rem">${fmt(res.score, 1)}</span><span class="muted">${fmt(res.earned)} / ${fmt(res.total)} poin · dikumpulkan ${new Date(sub.at).toLocaleString('id-ID')}</span></div>
+        ${sub.auto === 'close' || sub.auto === 'time' ? `<div class="note warn" style="margin-bottom:12px">⏱ Jawaban ini <b>dikumpulkan otomatis</b> ${sub.auto === 'close' ? 'saat ujian ditutup guru' : 'karena waktu ujian habis'} — memakai jawaban terakhir yang tersimpan.</div>` : ''}
         ${sub.violations ? `<div class="note bad" style="margin-bottom:12px">⚠ Murid ini <b>${sub.violations}× keluar dari halaman ujian</b> (pindah aplikasi/tab).${sub.auto ? ' Jawaban <b>dikumpulkan otomatis</b> karena batas pelanggaran tercapai.' : ''}</div>` : ''}
         ${q.questions.map((qq, i) => {
           const d = res.detail[i]; const ans = sub.answers[qq.id];
@@ -4370,8 +4388,11 @@ B. VII B</pre></div></div></div>
         'mon-close': async el => {
           const a = S.asm(el.dataset.id); if (!a) return toast('Asesmen tidak ditemukan. Muat ulang halaman.', 'bad');
           if (!canEditAsm(a)) return toast('Hanya pembuat atau admin sekolah yang bisa menutup ujian ini.', 'bad');
-          if (!await confirmBox(`Tutup ujian token <b>${esc(a.examCode)}</b>? Murid yang belum mengumpulkan tidak bisa masuk lagi.`, 'Tutup')) return;
-          linkedAsm(a).forEach(x => { if (canEditAsm(x)) x.examOpen = false; }); S.save(); await S.flush(); toast('Ujian ditutup.'); out.load();
+          const ids = linkedAsm(a).filter(x => canEditAsm(x)).map(x => x.id);
+          let dry = { count: 0, students: [] }; try { dry = await S.api('exam-close', { body: { assessmentIds: ids, dry: true } }); } catch (e) { /* */ }
+          if (!await confirmBox(dry.count ? `Tutup ujian token <b>${esc(a.examCode)}</b>?<br><b>${dry.count} murid masih mengerjakan</b> (${dry.students.map(x => esc(x.name)).join(', ')}) — jawaban terakhir mereka akan <b>dikumpulkan & dinilai otomatis</b>.` : `Tutup ujian token <b>${esc(a.examCode)}</b>? Murid tidak bisa masuk lagi.`, dry.count ? '⏹ Tutup & Kumpulkan' : 'Tutup')) return;
+          let done = { count: 0 }; if (dry.count) { try { done = await S.api('exam-close', { body: { assessmentIds: ids } }); } catch (e) { return toast(e.message, 'bad'); } }
+          linkedAsm(a).forEach(x => { if (canEditAsm(x)) x.examOpen = false; }); S.save(); await S.flush(); toast(done.count ? `Ujian ditutup. ${done.count} jawaban dikumpulkan otomatis.` : 'Ujian ditutup.'); out.load();
         }
       }
     };

@@ -136,6 +136,14 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Tutup & Kumpulkan Otomatis (v5.30.1)
+
+- Saat guru menekan **■ Tutup Ujian** (di halaman asesmen atau *Ujian Berjalan*), muncul daftar murid yang masih mengerjakan. Jawaban terakhir mereka yang tersimpan di server **dinilai & dikumpulkan otomatis**, lalu ujian ditutup. Murid yang belum mulai tidak ikut dikumpulkan.
+- **Waktu habis saat HP murid mati/offline**: draf yang durasinya sudah lewat (+90 detik) otomatis dikumpulkan saat guru membuka aplikasi atau murid mengecek status.
+- HP murid mengecek status setiap ±20 detik: bila ujian ditutup, layar langsung berganti ke *"Ujian sudah ditutup oleh guru. Jawabanmu dikumpulkan otomatis"* beserta nilainya (bila nilai tidak disembunyikan).
+- Di daftar nilai & lembar jawaban ada tanda **⏱** untuk jawaban yang dikumpulkan otomatis.
+- Endpoint baru: `exam-close` (guru), `exam-res` (murid); penilaian memakai satu fungsi bersama `token_finalize()` sehingga hasilnya sama persis dengan tombol Kumpulkan.
+
 ## Presensi harian, jurnal mengajar & cetak rapor lengkap (v5.30)
 
 - **🗓️ Presensi Harian**: per kelas per tanggal, tombol H/S/I/A + keterangan, *Semua Hadir*, pindah hari. **Pindai QR** dengan kamera HP/laptop (BarcodeDetector bawaan atau `lib/jsqr` Apache-2.0) — QR di Kartu Ujian langsung bisa dipakai; bisa juga ketik NIS/nama. **Rekap bulanan** (H/S/I/A & % hadir) siap Excel/cetak.

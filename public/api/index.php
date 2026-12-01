@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.30.0');
+define('APP_VERSION', '5.30.1');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -252,6 +252,7 @@ try {
 
   if ($route === 'state') {
     $u = auth(); $tid = tenant_of($u);
+    try { token_sweep_expired($tid); } catch (Exception $e) { log_error('sweep: ' . $e->getMessage()); }
     $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array());
     $names = array(); foreach (rows('SELECT id, name FROM users WHERE tenant_id = ?', array($tid)) as $x) $names[(int)$x['id']] = $x['name'];
     foreach (rows('SELECT kind, data, updated_by FROM docs WHERE tenant_id = ?', array($tid)) as $d) {
@@ -608,6 +609,33 @@ try {
     $m = one('SELECT data FROM media WHERE id = ? AND tenant_id = ?', array(preg_replace('/[^a-f0-9]/', '', $seg[1]), $tid));
     if (!$m) bad(404, 'Berkas tidak ditemukan.');
     out(array('data' => $m['data']));
+  }
+
+  /* ---------- Ujian token: Tutup & Kumpulkan otomatis ---------- */
+  if ($route === 'exam-close' && $method === 'POST') {
+    $u = auth(); require_active($u); $tid = tenant_of($u);
+    $all = array(); $dry = (bool)prop($body, 'dry', false);
+    foreach ((array)prop($body, 'assessmentIds', array()) as $aid0) {
+      $aid = clean_id($aid0); if (!$aid) continue;
+      $row = one("SELECT data, updated_by FROM docs WHERE tenant_id = ? AND kind = 'assessments' AND id = ?", array($tid, $aid)); if (!$row) continue;
+      $ad = json_decode($row['data']); $own = (int)(prop($ad, 'ownerId') ?: $row['updated_by']);
+      if ($u['role'] !== 'admin' && $own && $own !== (int)$u['id']) continue;
+      $all = array_merge($all, token_collect_drafts($tid, $aid, 'close', $dry));
+    }
+    out(array('count' => count($all), 'students' => $all, 'dry' => $dry));
+  }
+  /* ---------- Murid: status ujian setelah ditutup (tanpa token) ---------- */
+  if ($route === 'exam-res' && $method === 'POST') {
+    $aid = clean_id(prop($body, 'ref')); $sid = clean_id(prop($body, 'studentId'));
+    if (!$aid || !$sid) bad(400, 'Data tidak lengkap.');
+    $row = one("SELECT tenant_id, data FROM docs WHERE kind = 'assessments' AND id = ?", array($aid)); if (!$row) bad(404, 'Ujian tidak ditemukan.');
+    $tid = (int)$row['tenant_id']; $a = json_decode($row['data']);
+    token_sweep_expired($tid);
+    $sub = one('SELECT data FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $aid, $sid));
+    if (!$sub) out(array('submitted' => false, 'open' => (bool)prop($a, 'examOpen')));
+    $d = json_decode($sub['data'], true);
+    out(array('submitted' => true, 'auto' => isset($d['auto']) ? $d['auto'] : false, 'open' => (bool)prop($a, 'examOpen'),
+      'result' => prop($a, 'hideScore') ? null : array('score' => isset($d['result']['score']) ? $d['result']['score'] : null, 'needsReview' => !empty($d['result']['needsReview']))));
   }
 
   /* ---------- Ujian token: atasi masalah satu murid ---------- */
@@ -1232,7 +1260,7 @@ try {
       if (prop($a, 'shuffle')) { mt_srand(crc32($a->id . $sid)); $qs = shuffle_keep_passages($qs, function ($q) { return isset($q['passage']['id']) ? $q['passage']['id'] : null; }); mt_srand(); }
       $dr = one('SELECT data, started_ms, reopened_ms FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid));
       $resume = $dr ? array('answers' => (object)(json_decode($dr['data'], true) ?: array()), 'startedAt' => (int)$dr['started_ms'], 'reopenedAt' => (int)$dr['reopened_ms']) : null;
-      out(array('submitted' => false, 'resume' => $resume, 'instructions' => (string)prop($ex['qset'], 'instructions', ''), 'student' => array('id' => $chk['st']->id, 'name' => prop($chk['st'], 'name', '')), 'questions' => $qs, 'duration' => (int)prop($a, 'duration', 0), 'watch' => $watch, 'serverTime' => round(microtime(true) * 1000)));
+      out(array('submitted' => false, 'resume' => $resume, 'instructions' => (string)prop($ex['qset'], 'instructions', ''), 'student' => array('id' => $chk['st']->id, 'name' => prop($chk['st'], 'name', '')), 'questions' => $qs, 'duration' => (int)prop($a, 'duration', 0), 'watch' => $watch, 'ref' => $a->id, 'serverTime' => round(microtime(true) * 1000)));
     }
 
     if ($action === 'save' && $method === 'POST') {
@@ -1277,31 +1305,8 @@ try {
       $ids = array(); foreach ($questions as $qq) $ids[$qq->id] = true;
       $clean = array(); $given = prop($body, 'answers');
       if (is_object($given)) foreach (get_object_vars($given) as $k => $v) if (isset($ids[$k])) $clean[$k] = clean_answer($tid, $v);
-      $result = grade($questions, $clean);
-      $kktp = $ex['settings'] && prop($ex['settings'], 'kktp') ? (float)$ex['settings']->kktp : 75;
-      $cap = ($ex['settings'] && prop($ex['settings'], 'remedialCap') === false) ? 100 : $kktp;
-      $pdo = db(); $pdo->beginTransaction();
-      try {
-        if (one('SELECT 1 AS x FROM submissions WHERE tenant_id = ? AND assessment_id = ? AND student_id = ? FOR UPDATE', array($tid, $a->id, $sid))) { $pdo->rollBack(); bad(409, 'Jawaban kamu sudah pernah dikumpulkan.'); }
-        $started = (float)prop($body, 'startedAt', 0);
-        $vio = 0;
-        if (has_column($pdo, 'exam_drafts', 'violations')) { $dv = one('SELECT violations FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid)); $vio = $dv ? (int)$dv['violations'] : 0; }
-        $sub = array('violations' => $vio, 'auto' => (bool)prop($body, 'auto', false),'answers' => $clean ? $clean : new stdClass(), 'manual' => new stdClass(), 'result' => $result, 'at' => round(microtime(true) * 1000),
-          'duration' => $started ? max(0, (int)round((microtime(true) * 1000 - $started) / 1000)) : null, 'online' => true);
-        q('INSERT INTO submissions (tenant_id, assessment_id, student_id, data) VALUES (?,?,?,?)', array($tid, $a->id, $sid, jenc($sub)));
-        q('DELETE FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid));
-        $prev = one('SELECT value FROM scores WHERE tenant_id = ? AND assessment_id = ? AND student_id = ? FOR UPDATE', array($tid, $a->id, $sid));
-        $val = $result['score'];
-        $pv = $prev ? json_decode($prev['value']) : null;
-        if (is_object($pv)) {
-          $pv->score = $result['score'];
-          if (is_numeric(prop($pv, 'remedial')) && $result['score'] < $kktp) $pv->final = max($result['score'], min((float)$pv->remedial, $cap));
-          else { unset($pv->remedial); unset($pv->final); }
-          $val = $pv;
-        }
-        q('INSERT INTO scores (tenant_id, assessment_id, student_id, value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', array($tid, $a->id, $sid, jenc($val)));
-        $pdo->commit();
-      } catch (Exception $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+      $result = token_finalize($tid, $a, $questions, $ex['settings'], $sid, $clean, (float)prop($body, 'startedAt', 0), array('auto' => (bool)prop($body, 'auto', false)));
+      if ($result === null) bad(409, 'Jawaban kamu sudah pernah dikumpulkan.');
       out(array('ok' => true, 'result' => prop($a, 'hideScore') ? null : array('score' => $result['score'], 'earned' => $result['earned'], 'total' => $result['total'], 'needsReview' => $result['needsReview'])));
     }
   }
