@@ -392,6 +392,23 @@ t('kunci uraian berisi angka tidak terpecah', () => {
   assert.strictEqual(r.questions[0].answer, 'Ada 6 provinsi di Pulau Jawa.'); assert.strictEqual(r.questions[1].answer, '12 + 13 = 25');
 });
 
+t('kunci uraian: baris lanjutan yang diawali kata "benar" tidak dianggap judul bagian B/S', () => {
+  const r = P.parse(`I. PILIHAN GANDA
+1. Ibu kota Sulawesi Barat adalah ....
+A. Mamuju
+B. Makassar
+II. URAIAN
+2. Jelaskan letak geografis Indonesia!
+KUNCI JAWABAN
+I. PILIHAN GANDA
+1. A
+II. URAIAN
+2. Indonesia terletak di antara dua benua dan dua samudra. (Dampak lain yang
+benar juga diterima, misalnya kekayaan hasil laut.)`);
+  assert.strictEqual(r.questions[0].answer, 'A');
+  assert.ok(/benar juga diterima, misalnya kekayaan hasil laut/.test(r.questions[1].answer), r.questions[1].answer);
+});
+
 console.log('\nAnalisis butir soal');
 const IA = require('../public/js/analisis.js') || globalThis.ItemAnalysis;
 const IAx = globalThis.ItemAnalysis;

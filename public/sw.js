@@ -1,6 +1,6 @@
 /* Service worker Asesmen Merdeka: aplikasi bisa dipasang & kerangka tetap terbuka saat sinyal lemah.
    Data (/api/) TIDAK pernah disimpan di cache — selalu langsung ke server. */
-const VERSION = 'am-5.30.1';
+const VERSION = 'am-5.30.2';
 const SHELL = [
   'app.html', 'kuis.html', 'gabung.html', 'ujian.html', 'belajar.html', 'index.html', 'offline.html',
   'css/fonts.css', 'css/style.css', 'css/kuis.css', 'css/landing.css', 'css/belajar.css',

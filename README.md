@@ -136,6 +136,10 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Perbaikan pembaca kunci jawaban (v5.30.2)
+
+- Di bagian *KUNCI JAWABAN*, baris lanjutan jawaban uraian yang diawali kata seperti "benar …" tidak lagi dianggap judul bagian *Benar/Salah* (sebelumnya sisa kalimat kunci uraian bisa terpotong). Judul bagian di kunci kini harus pendek dan berupa judul yang jelas.
+
 ## Tutup & Kumpulkan Otomatis (v5.30.1)
 
 - Saat guru menekan **■ Tutup Ujian** (di halaman asesmen atau *Ujian Berjalan*), muncul daftar murid yang masih mengerjakan. Jawaban terakhir mereka yang tersimpan di server **dinilai & dikumpulkan otomatis**, lalu ujian ditutup. Murid yang belum mulai tidak ikut dikumpulkan.

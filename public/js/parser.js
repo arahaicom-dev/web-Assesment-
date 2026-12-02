@@ -286,8 +286,9 @@
         line = rm[2].trim();
         if (!line) continue;
       }
-      const st = sectionTypeOf(line) || (/^(pilihan\s*ganda|pg)\b/i.test(line) ? 'pg' : /^(isian)\b/i.test(line) ? 'isian' : /^(uraian|esai|essay)\b/i.test(line) ? 'uraian' : /^benar/i.test(line) ? 'bs' : /^(menjodohkan|jodohkan)\b/i.test(line) ? 'jodoh' : null);
-      if (st && !/^\d/.test(line)) { sec = st; pendNum = null; continue; }
+      const st = sectionTypeOf(line) || (/^(pilihan\s*ganda|pg)\b/i.test(line) ? 'pg' : /^(isian)\b/i.test(line) ? 'isian' : /^(uraian|esai|essay)\b/i.test(line) ? 'uraian' : /^benar\s*(atau|\/|-|dan)\s*salah\b|^b\s*\/\s*s\b/i.test(line) ? 'bs' : /^(menjodohkan|jodohkan)\b/i.test(line) ? 'jodoh' : null);
+      // judul bagian di kunci selalu pendek; baris panjang = lanjutan jawaban (mis. "benar juga diterima, ...")
+      if (st && !/^\d/.test(line) && line.length <= 60 && !(pendNum === null && keys.length && /[a-z]/.test(line[0]) && !sectionTypeOf(line))) { sec = st; pendNum = null; continue; }
       // Tabel mendatar: "No 1 2 3 4 5" lalu "Kunci B A C D A"
       const numRow = line.replace(/^(?:no\.?|nomor)(?:\s+soal)?\s*[:.]?\s*/i, '');
       if (/^\d{1,3}(?:\s+\d{1,3}){2,}$/.test(numRow)) {
