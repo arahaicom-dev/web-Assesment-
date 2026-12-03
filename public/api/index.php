@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.30.2');
+define('APP_VERSION', '5.30.3');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -624,6 +624,24 @@ try {
     }
     out(array('count' => count($all), 'students' => $all, 'dry' => $dry));
   }
+  /* ---------- Guru: ruang tunggu ujian token ---------- */
+  if ($route === 'exam-lobby' && $method === 'POST') {
+    $u = auth(); $tid = tenant_of($u); $wait = array(); $work = 0; $done = 0;
+    foreach ((array)prop($body, 'assessmentIds', array()) as $aid0) {
+      $aid = clean_id($aid0); if (!$aid) continue;
+      $row = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'assessments' AND id = ?", array($tid, $aid)); if (!$row) continue;
+      $a = json_decode($row['data']); $names = array();
+      $cls = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'classes' AND id = ?", array($tid, (string)prop($a, 'classId')));
+      if ($cls) foreach ((array)prop(json_decode($cls['data']), 'students', array()) as $s0) $names[(string)prop($s0, 'id')] = prop($s0, 'name', '');
+      foreach (rows('SELECT student_id, started_ms, updated_at > (NOW() - INTERVAL 20 SECOND) AS live FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ?', array($tid, $aid)) as $r) {
+        if ((int)$r['started_ms'] > 0) $work++;
+        elseif ((int)$r['live']) $wait[] = isset($names[$r['student_id']]) ? $names[$r['student_id']] : $r['student_id'];
+      }
+      $done += (int)one('SELECT COUNT(*) AS n FROM submissions WHERE tenant_id = ? AND assessment_id = ?', array($tid, $aid))['n'];
+    }
+    out(array('waiting' => $wait, 'working' => $work, 'done' => $done));
+  }
+
   /* ---------- Murid: status ujian setelah ditutup (tanpa token) ---------- */
   if ($route === 'exam-res' && $method === 'POST') {
     $aid = clean_id(prop($body, 'ref')); $sid = clean_id(prop($body, 'studentId'));
@@ -1260,7 +1278,7 @@ try {
       if (prop($a, 'shuffle')) { mt_srand(crc32($a->id . $sid)); $qs = shuffle_keep_passages($qs, function ($q) { return isset($q['passage']['id']) ? $q['passage']['id'] : null; }); mt_srand(); }
       $dr = one('SELECT data, started_ms, reopened_ms FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a->id, $sid));
       $resume = $dr ? array('answers' => (object)(json_decode($dr['data'], true) ?: array()), 'startedAt' => (int)$dr['started_ms'], 'reopenedAt' => (int)$dr['reopened_ms']) : null;
-      out(array('submitted' => false, 'resume' => $resume, 'instructions' => (string)prop($ex['qset'], 'instructions', ''), 'student' => array('id' => $chk['st']->id, 'name' => prop($chk['st'], 'name', '')), 'questions' => $qs, 'duration' => (int)prop($a, 'duration', 0), 'watch' => $watch, 'ref' => $a->id, 'serverTime' => round(microtime(true) * 1000)));
+      out(array('submitted' => false, 'resume' => $resume, 'instructions' => (string)prop($ex['qset'], 'instructions', ''), 'student' => array('id' => $chk['st']->id, 'name' => prop($chk['st'], 'name', '')), 'questions' => $qs, 'duration' => (int)prop($a, 'duration', 0), 'watch' => $watch, 'ref' => $a->id, 'wait' => (bool)prop($a, 'waitStart') && !prop($a, 'goAt'), 'serverTime' => round(microtime(true) * 1000)));
     }
 
     if ($action === 'save' && $method === 'POST') {
@@ -1275,6 +1293,16 @@ try {
       q('INSERT INTO exam_drafts (tenant_id, assessment_id, student_id, data, started_ms) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE data = VALUES(data), started_ms = IF(started_ms > 0 AND (reopened_ms = 0 OR started_ms >= reopened_ms), LEAST(started_ms, VALUES(started_ms)), VALUES(started_ms))',
         array($tid, $a->id, $sid, jenc((object)$clean), $stm));
       out(array('ok' => true));
+    }
+
+    if ($action === 'wait' && $method === 'POST') {
+      $sid = (string)prop($body, 'studentId', '');
+      $chk = $find_student($sid, prop($body, 'nis', ''));
+      if (isset($chk['err'])) bad(401, $chk['err']);
+      q("INSERT INTO exam_drafts (tenant_id, assessment_id, student_id, data, started_ms) VALUES (?,?,?,'{}',0) ON DUPLICATE KEY UPDATE updated_at = NOW()", array($tid, $a->id, $sid));
+      $go = !prop($a, 'waitStart') || (bool)prop($a, 'goAt');
+      $ready = (int)one('SELECT COUNT(*) AS n FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ? AND (started_ms > 0 OR updated_at > (NOW() - INTERVAL 20 SECOND))', array($tid, $a->id))['n'];
+      out(array('go' => $go, 'ready' => $ready, 'total' => count($students)));
     }
 
     if ($action === 'violation' && $method === 'POST') {

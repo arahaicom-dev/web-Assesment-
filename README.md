@@ -136,6 +136,14 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Ruang tunggu ujian token bermusik (v5.30.3)
+
+- Pilihan baru di panel token: **⏳ Murid menunggu guru menekan Mulai** (otomatis aktif saat ujian dibuka; bisa dimatikan).
+- Murid yang sudah mencentang petunjuk menekan **Saya Siap ✋** lalu masuk **ruang tunggu**: maskot beranimasi, jumlah teman yang sudah siap, tips bergantian, dan **musik latar** (Santai, Arkade, Lo-fi, Alam — bisa dimatikan & diatur volumenya; dibangkitkan di browser, tanpa file musik).
+- Guru melihat daftar murid di ruang tunggu (diperbarui tiap 4 detik) dan menekan **▶ Mulai Ujian Sekarang** → semua HP murid menghitung mundur 3-2-1 dengan bunyi, musik berhenti, soal terbuka serentak. Waktu ujian tiap murid dihitung sejak soal terbuka.
+- Murid yang datang setelah ujian dimulai langsung mengerjakan. Kuis Seru dan Mode Ujian sudah memiliki ruang tunggu sendiri sejak sebelumnya.
+- Endpoint baru: `exam/{token}/wait` (murid), `exam-lobby` (guru).
+
 ## Perbaikan pembaca kunci jawaban (v5.30.2)
 
 - Di bagian *KUNCI JAWABAN*, baris lanjutan jawaban uraian yang diawali kata seperti "benar …" tidak lagi dianggap judul bagian *Benar/Salah* (sebelumnya sisa kalimat kunci uraian bisa terpotong). Judul bagian di kunci kini harus pendek dan berupa judul yang jelas.

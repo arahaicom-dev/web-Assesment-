@@ -1157,6 +1157,11 @@ B. VII B</pre></div></div></div>
           });
         },
         'exam-link': () => linkClassesModal(a, keepScroll),
+        'exam-go': async () => {
+          const n = ($('#lobby-names') && $('#lobby-names').dataset.n) || 0;
+          if (!await confirmBox(`Mulai ujian sekarang?<br><span class="small">${n ? `<b>${n} murid</b> di ruang tunggu akan langsung mulai mengerjakan.` : 'Belum ada murid di ruang tunggu. Murid yang masuk setelah ini langsung mengerjakan.'}</span>`, '▶ Mulai')) return;
+          const t = Date.now(); linkedAsm(a).forEach(x => { if (canEditAsm(x)) x.goAt = t; }); S.save(); await S.flush(); keepScroll(); toast('Ujian dimulai! Semua murid di ruang tunggu mulai mengerjakan.');
+        },
         'exam-toggle': async () => {
           if (!a.examCode) a.examCode = newExamCode();
           const open = !a.examOpen;
@@ -1176,8 +1181,8 @@ B. VII B</pre></div></div></div>
             toast(done.count ? `Ujian ditutup. ${done.count} jawaban dikumpulkan otomatis.` : 'Ujian ditutup.');
             return;
           }
-          linkedAsm(a).forEach(x => { if (canEditAsm(x)) { x.examOpen = open; x.examCode = a.examCode; } }); S.save(); keepScroll();
-          toast(a.examOpen ? 'Ujian dibuka. Bagikan token ' + a.examCode + ' ke murid.' : 'Ujian ditutup.');
+          linkedAsm(a).forEach(x => { if (canEditAsm(x)) { x.examOpen = open; x.examCode = a.examCode; if (open) { if (x.waitStart === undefined) x.waitStart = true; delete x.goAt; } } }); S.save(); keepScroll();
+          toast(a.examOpen ? 'Ujian dibuka. Bagikan token ' + a.examCode + ' ke murid.' + (a.waitStart ? ' Murid menunggu sampai Anda menekan ▶ Mulai.' : '') : 'Ujian ditutup.');
         },
         'exam-opt': el => { const v = !a[el.dataset.k]; linkedAsm(a).forEach(x => { if (canEditAsm(x)) x[el.dataset.k] = v; }); S.save(); keepScroll(); },
         'exam-newcode': async () => {
@@ -1227,7 +1232,20 @@ B. VII B</pre></div></div></div>
       S.save(); closeModal(); toast('Token ' + a.examCode + ' berlaku untuk ' + want.length + ' kelas.'); done();
     };
   }
+  let lobbyT = null, lobbyLast = null;
+  const lobbyCount = r => r ? r.waiting.length + ' murid siap' + (r.working ? ' · ' + r.working + ' mengerjakan' : '') + (r.done ? ' · ' + r.done + ' selesai' : '') : 'memuat…';
+  const lobbyNames = r => !r ? '' : r.waiting.length ? r.waiting.map(x => `<span class="pill">${esc(x)}</span>`).join(' ') : '<span class="muted">Belum ada murid yang siap. Bagikan token/link ke murid.</span>';
+  async function lobbyTick() {
+    const box = document.getElementById('lobby-box'); if (!box || S.mode !== 'server') return;
+    try {
+      const ids = box.dataset.ids, r = await S.api('exam-lobby', { body: { assessmentIds: ids.split(',') } }); lobbyLast = Object.assign(r, { ids });
+      const nm = $('#lobby-names'), n = $('#lobby-n'); if (!nm || !n) return;
+      n.textContent = lobbyCount(r); nm.dataset.n = r.waiting.length; nm.innerHTML = lobbyNames(r);
+    } catch (e) { /* coba lagi */ }
+  }
+  function lobbyWatch() { if (!lobbyT) lobbyT = setInterval(lobbyTick, 4000); setTimeout(lobbyTick, 150); }
   function examPanel(a) {
+    if (a.examOpen && a.waitStart && !a.goAt) lobbyWatch();
     const cls = S.cls(a.classId); const subs = st().submissions[a.id] || {};
     const done = cls.students.filter(m => subs[m.id]).length;
     const review = cls.students.filter(m => subs[m.id] && subs[m.id].result && subs[m.id].result.needsReview).length;
@@ -1254,10 +1272,14 @@ B. VII B</pre></div></div></div>
           <div class="btns" style="margin:6px 0">
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="exam-opt" data-k="shuffle" ${a.shuffle ? 'checked' : ''}> Acak urutan soal</label>
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="exam-opt" data-k="hideScore" ${a.hideScore ? 'checked' : ''}> Sembunyikan nilai dari murid</label>
+            <label class="small" style="display:flex;gap:6px;align-items:center" title="Murid yang sudah siap menunggu di ruang tunggu bermusik sampai guru menekan Mulai"><input type="checkbox" data-act="exam-opt" data-k="waitStart" ${a.waitStart ? 'checked' : ''}> ⏳ Murid menunggu guru menekan Mulai</label>
             <label class="small" style="display:flex;gap:6px;align-items:center" title="Layar penuh, tombol Kembali ditahan, salin/tempel mati, keluar dari halaman soal dicatat & diberi peringatan">🛡 Anti-nyontek <select data-exam-sel="maxViol" style="padding:4px 8px;font-size:.85rem">${[[-1, 'Mati'], [0, 'Peringatan & catat saja'], [1, 'Kumpulkan otomatis setelah 1× keluar'], [2, 'Kumpulkan otomatis setelah 2× keluar'], [3, 'Kumpulkan otomatis setelah 3× keluar'], [5, 'Kumpulkan otomatis setelah 5× keluar']].map(([v, t]) => `<option value="${v}" ${(a.maxViol === undefined || a.maxViol === null ? 3 : +a.maxViol) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
             ${a.examOpen ? '<button class="btn ghost sm" data-act="exam-newcode">↻ Ganti Token</button>' : ''}
           </div>
           ${a.examOpen ? `<div class="small" style="margin:4px 0 8px">🏫 Kelas: ${linkedAsm(a).map(x => { const c = S.cls(x.classId), sb = st().submissions[x.id] || {}; return c ? `<span class="pill ${x.id === a.id ? 'pri' : ''}">${esc(c.name)} · ${c.students.filter(m => sb[m.id]).length}/${c.students.length}</span>` : ''; }).join(' ')} <button class="btn ghost sm" data-act="exam-link">＋ Kelas lain (token sama)</button></div>` : ''}
+          ${a.examOpen && a.waitStart ? (a.goAt ? `<div class="note ok" style="margin:6px 0">✅ Ujian dimulai pukul <b>${new Date(a.goAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</b>. Murid yang baru masuk langsung mengerjakan.</div>`
+            : `<div class="lobby-box" id="lobby-box" data-ids="${linkedAsm(a).map(x => x.id).join(',')}"><div class="lobby-head"><span class="lobby-pulse"></span><b>Ruang tunggu</b> <span class="pill" id="lobby-n">${lobbyCount(lobbyLast && lobbyLast.ids === linkedAsm(a).map(x => x.id).join(',') ? lobbyLast : null)}</span></div><div class="lobby-names small" id="lobby-names" data-n="${lobbyLast ? lobbyLast.waiting.length : 0}">${lobbyNames(lobbyLast && lobbyLast.ids === linkedAsm(a).map(x => x.id).join(',') ? lobbyLast : null)}</div>
+              <button class="btn ok lg" data-act="exam-go" style="width:100%;margin-top:8px">▶ Mulai Ujian Sekarang</button></div>`) : ''}
           <div class="small muted">Sudah mengumpulkan: <b>${done}/${cls.students.length}</b>${review ? ` · <span style="color:var(--warn)">${review} perlu koreksi uraian</span>` : ''} · <a href="#" data-act="refresh">🔄 muat ulang hasil</a></div>
           <div class="bar" style="margin-top:6px"><i style="width:${cls.students.length ? done / cls.students.length * 100 : 0}%"></i></div>
         </div>

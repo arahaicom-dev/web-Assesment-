@@ -115,7 +115,7 @@
       S.student = st; S.nis = nis;
       if (r.submitted) return showResult(r.result, true);
       if (window.Quran) await Quran.fixAll(r.questions);
-      S.questions = r.questions; S.duration = r.duration; S.ref = r.ref || null; S.watch = typeof r.watch === 'number' ? r.watch : 3; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
+      S.questions = r.questions; S.duration = r.duration; S.ref = r.ref || null; S.wait = !!r.wait; S.watch = typeof r.watch === 'number' ? r.watch : 3; S.instructions = r.instructions || ''; S.answers = {}; S.idx = 0; S.startedAt = 0;
       restore();
       const rs = r.resume;
       if (rs) {
@@ -137,14 +137,63 @@
         ${S.watch >= 0 ? `<div class="note warn" style="text-align:left;margin:10px 0">🛡 <b>Ujian ini diawasi.</b> Layar akan menjadi penuh. <b>Jangan keluar dari halaman soal</b> (pindah aplikasi/tab, membuka notifikasi, menekan tombol Kembali) — setiap kali keluar tercatat sebagai pelanggaran dan dilaporkan ke guru${S.watch > 0 ? `; setelah <b>${S.watch} kali</b>, jawaban <b>dikumpulkan otomatis</b>` : ''}. Salin/tempel juga dinonaktifkan.</div>` : ''}
         <label class="ins-ok"><input type="checkbox" id="ins-ok"> Saya sudah membaca petunjuk</label>
         <p class="small muted">⏱ Waktu${S.duration ? ' ' + S.duration + ' menit' : ''} baru mulai dihitung setelah tombol <b>Mulai</b> ditekan.</p>
-        <button class="btn lg" id="go" disabled>Mulai Mengerjakan ▶</button></div>`;
+        <button class="btn lg" id="go" disabled>${S.wait ? 'Saya Siap ✋' : 'Mulai Mengerjakan ▶'}</button></div>`;
       $('#ins-ok').onchange = e => { $('#go').disabled = !e.target.checked; };
-      $('#go').onclick = () => { S.startedAt = Date.now(); persist(); renderQ(); };
+      $('#go').onclick = () => { if (S.wait) return waitRoom(); S.startedAt = Date.now(); persist(); renderQ(); };
     } catch (err) {
       if (err.status === 401) stepNis(st, err.message);
       else if (err.status === 404 || err.status === 410) stepToken(err.message);
       else toast(err.message, 'bad');
     }
+  }
+
+  /* 3b. Ruang tunggu: murid sudah siap, menunggu guru menekan Mulai (dengan musik agar tidak bosan) */
+  const WR_TRACKS = [['santai', '🎸 Santai'], ['arkade', '🕹️ Arkade'], ['lofi', '🎧 Lo-fi'], ['alam', '🌿 Alam']];
+  const WR_TIPS = ['Tarik napas dalam-dalam, lalu hembuskan pelan-pelan 😌', 'Baca setiap soal sampai selesai sebelum menjawab 📖', 'Kerjakan soal yang mudah lebih dulu 💡',
+    'Jawabanmu tersimpan otomatis — tidak perlu panik 💾', 'Tetap di halaman ujian ya, jangan pindah aplikasi 🛡️', 'Periksa lagi jawabanmu sebelum menekan Kumpulkan ✅',
+    'Kamu sudah belajar, kamu pasti bisa! 💪', 'Berdoa dulu sebelum mulai mengerjakan 🤲'];
+  let wrPoll = null, wrTip = null;
+  function wrPref() { try { return Object.assign({ on: true, t: 'santai', v: 0.45 }, JSON.parse(localStorage.getItem('ruang-tunggu') || '{}')); } catch (e) { return { on: true, t: 'santai', v: 0.45 }; } }
+  function wrSave(p) { try { localStorage.setItem('ruang-tunggu', JSON.stringify(p)); } catch (e) { /* */ } }
+  function wrMusic() { const p = wrPref(); if (!window.Music) return; Music.unlock(); Music.setVolume(p.v); if (p.on) Music.play(p.t); else Music.stop(true); }
+  function wrStop() { clearInterval(wrPoll); clearInterval(wrTip); wrPoll = wrTip = null; if (window.Music) Music.stop(); }
+  function beep(f, d) { try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { /* */ } }
+  function waitRoom() {
+    const p = wrPref(); let tip = 0;
+    view.innerHTML = `<div class="card wr-card"><div class="wr-mascot"><span>🧑‍🎓</span><i></i><i></i><i></i></div>
+      <h2>Kamu sudah siap, ${esc((S.student.name || '').split(' ')[0])}!</h2>
+      <p class="muted">Tunggu sebentar ya, ujian dimulai saat <b>guru menekan Mulai</b>.</p>
+      <div class="wr-dots"><i></i><i></i><i></i></div>
+      <div class="wr-count" id="wr-count">Menghubungkan…</div>
+      <div class="wr-tip" id="wr-tip">${WR_TIPS[0]}</div>
+      <div class="wr-music"><button class="btn ghost sm" id="wr-mute">${p.on ? '🎵 Musik: nyala' : '🔇 Musik: mati'}</button>
+        ${WR_TRACKS.map(([id, l]) => `<button class="btn sm ${p.t === id && p.on ? 'soft on' : 'ghost'}" data-wr="${id}">${l}</button>`).join('')}
+        <input type="range" id="wr-vol" min="0" max="1" step="0.05" value="${p.v}" aria-label="Volume musik"></div>
+      <p class="small muted" style="margin-top:12px">Jangan tutup halaman ini. Soal terbuka otomatis.</p></div>`;
+    wrMusic();
+    $('#wr-mute').onclick = () => { const q = wrPref(); q.on = !q.on; wrSave(q); wrMusic(); waitRoomPaint(); };
+    $$('[data-wr]').forEach(b => b.onclick = () => { const q = wrPref(); q.t = b.dataset.wr; q.on = true; wrSave(q); wrMusic(); waitRoomPaint(); });
+    $('#wr-vol').oninput = e => { const q = wrPref(); q.v = +e.target.value; wrSave(q); if (window.Music) Music.setVolume(q.v); };
+    wrTip = setInterval(() => { tip = (tip + 1) % WR_TIPS.length; const el = $('#wr-tip'); if (el) { el.classList.remove('in'); void el.offsetWidth; el.textContent = WR_TIPS[tip]; el.classList.add('in'); } }, 5000);
+    const check = async () => {
+      let r; try { r = await api('exam/' + encodeURIComponent(S.token) + '/wait', { studentId: S.student.id, nis: S.nis }); } catch (e) {
+        if (e.status === 404 || e.status === 410) { wrStop(); stepToken(e.message); } return;
+      }
+      const el = $('#wr-count'); if (el) el.innerHTML = `👥 <b>${r.ready}</b> dari ${r.total} teman sudah siap`;
+      if (r.go) { clearInterval(wrPoll); wrPoll = null; goCountdown(); }
+    };
+    check(); wrPoll = setInterval(check, 3000);
+  }
+  function waitRoomPaint() {
+    const p = wrPref(), m = $('#wr-mute'); if (m) m.textContent = p.on ? '🎵 Musik: nyala' : '🔇 Musik: mati';
+    $$('[data-wr]').forEach(b => { const on = b.dataset.wr === p.t && p.on; b.className = 'btn sm ' + (on ? 'soft on' : 'ghost'); });
+  }
+  function goCountdown() {
+    clearInterval(wrTip); wrTip = null; if (window.Music) Music.stop();
+    let n = 3;
+    const show = () => { view.innerHTML = `<div class="wr-go"><div class="wr-go-n">${n}</div><div class="muted">Ujian dimulai…</div></div>`; beep(660, .12); };
+    show();
+    const t = setInterval(() => { n--; if (n > 0) show(); else { clearInterval(t); beep(990, .25); S.wait = false; S.startedAt = Date.now(); persist(); renderQ(); } }, 900);
   }
 
   /* 4. Mengerjakan */
