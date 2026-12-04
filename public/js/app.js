@@ -343,7 +343,9 @@ B. VII B</pre></div></div></div>
   ];
   // warna ikon per kelompok
   const GHUE = { 'Utama': 215, 'Asesmen': 265, 'Ujian & Kuis': 330, 'Bank Soal': 168, 'Nilai & Rapor': 32, 'Akun & Pengaturan': 195 };
-  const RAIL = { 'Utama': ['home', 'Utama'], 'Asesmen': ['clip', 'Asesmen'], 'Ujian & Kuis': ['game', 'Ujian & Kuis'], 'Bank Soal': ['library', 'Bank Soal'], 'Nilai & Rapor': ['calc', 'Nilai & Rapor'], 'Akun & Pengaturan': ['gear', 'Akun & Pengaturan'] };
+  const RAIL = { 'Utama': ['home', 'Utama'], 'Asesmen': ['clip', 'Asesmen'], 'Ujian & Kuis': ['game', 'Ujian & Kuis'], 'Bank Soal': ['library', 'Bank Soal'], 'Nilai & Rapor': ['calc', 'Nilai & Rapor'], 'Akun & Pengaturan': ['gear', 'Pengaturan'] };
+  const RAIL_SHORT = { 'Asesmen': 'Asesmen', 'Ujian & Kuis': 'Ujian', 'Bank Soal': 'Soal', 'Nilai & Rapor': 'Nilai', 'Akun & Pengaturan': 'Akun' };
+  let navPeek = null; // kelompok yang sedang dibuka dari bilah ikon (tanpa pindah halaman)
   function navGroups() {
     const vis = NAV.filter(n => (!n.admin || isAdminUser()) && (!n.team || !soloUser()) && (!n.server || S.mode === 'server') && (!n.saas || S.saas) && (!n.owner || (S.saas && S.user && S.user.super)));
     const groups = []; let g = null;
@@ -354,10 +356,15 @@ B. VII B</pre></div></div></div>
     const groups = navGroups();
     route = String(route).replace(/\?.*$/, '');
     const isActive = n => route === n.href || route.startsWith(n.href + '/');
-    let cur = groups.find(g => g.items.some(isActive)) || groups[0];
+    const here = groups.find(g => g.items.some(isActive)) || groups[0];
+    let cur = (navPeek && groups.find(g => g.name === navPeek)) || here;
     const school = st().settings.schoolName || 'Asesmen Merdeka';
-    $('#rail').innerHTML = `<a class="rail-home ${cur === groups[0] ? 'on' : ''}" href="#/beranda" title="${esc(school)}"><span>${esc((school.match(/[A-Za-z0-9]/) || ['A'])[0].toUpperCase())}</span></a><i class="rail-sep"></i>` +
-      groups.slice(1).map(g => { const [ic, lbl] = RAIL[g.name] || ['file', g.name]; return `<a class="rail-btn ${g === cur ? 'on' : ''}" href="#/${g.items[0].href}" data-tip="${esc(lbl)}" aria-label="${esc(lbl)}" style="--ih:${GHUE[g.name] || 215}">${ico(ic)}</a>`; }).join('');
+    $('#rail').innerHTML = `<a class="rail-home ${cur === groups[0] ? 'on' : ''}" href="#/beranda" title="${esc(school)}" data-rg="${esc(groups[0].name)}"><span>${esc((school.match(/[A-Za-z0-9]/) || ['A'])[0].toUpperCase())}</span></a><i class="rail-sep"></i>` +
+      groups.slice(1).map(g => { const [ic, lbl] = RAIL[g.name] || ['file', g.name]; return `<a class="rail-btn ${g === cur ? 'on' : ''} ${g === here && g !== cur ? 'here' : ''}" href="#/${g.items[0].href}" data-rg="${esc(g.name)}" aria-label="${esc(lbl)}" style="--ih:${GHUE[g.name] || 215}">${ico(ic)}<small>${esc(RAIL_SHORT[g.name] || lbl)}</small></a>`; }).join('');
+    // klik ikon → tampilkan semua menu kelompok itu beserta namanya
+    $$('#rail .rail-btn').forEach(a => a.onclick = e => { e.preventDefault(); const g = groups.find(x => x.name === a.dataset.rg); if (!g) return;
+      if ($('#rail-fly') && navPeek === g.name) { closeRailFly(); return; }
+      navPeek = g.name; renderNav(route); openRailFly(g, $(`#rail [data-rg="${CSS.escape(g.name)}"]`), isActive); });
     $('#side-title').textContent = cur ? (RAIL[cur.name] || [0, cur.name])[1] : 'Menu';
     $('#nav').innerHTML = `<div class="nav-group">${esc(cur.name)}</div>` + cur.items.map(n =>
       `<a href="#/${n.href}" class="${isActive(n) ? 'active' : ''}" style="--ih:${GHUE[cur.name] || 215}"><span class="ic">${ico(n.sv)}</span><span>${n.label}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ''}</a>`).join('');
@@ -365,6 +372,22 @@ B. VII B</pre></div></div></div>
     renderUserBox();
     renderTabbar(groups, cur, isActive);
   }
+
+  function closeRailFly(keepPeek) { const f = $('#rail-fly'); if (f) f.remove(); document.removeEventListener('mousedown', railOutside, true); if (!keepPeek && navPeek) { navPeek = null; renderNav((location.hash || '#/beranda').replace(/^#\/?/, '')); } }
+  function railOutside(e) { if (!e.target.closest('#rail-fly') && !e.target.closest('#rail')) closeRailFly(); }
+  function openRailFly(g, btn, isActive) {
+    closeRailFly(true);
+    const f = document.createElement('div'); f.id = 'rail-fly'; f.className = 'rail-fly'; f.style.setProperty('--ih', GHUE[g.name] || 215);
+    const r = btn ? btn.getBoundingClientRect() : { top: 80 };
+    f.innerHTML = `<div class="rf-head">${ico((RAIL[g.name] || ['file'])[0])}<b>${esc(g.name)}</b><button class="rf-x" aria-label="Tutup">✕</button></div>
+      <div class="rf-list">${g.items.map(n => `<a href="#/${n.href}" class="${isActive(n) ? 'on' : ''}"><span class="ic">${ico(n.sv)}</span><span class="rf-l">${n.label}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ''}</a>`).join('')}</div>`;
+    document.body.appendChild(f);
+    const h = f.offsetHeight; f.style.top = Math.max(10, Math.min(r.top - 8, innerHeight - h - 10)) + 'px';
+    $('.rf-x', f).onclick = () => closeRailFly();
+    $$('.rf-list a', f).forEach(a => a.addEventListener('click', () => { navPeek = null; closeRailFly(true); document.body.classList.remove('nav-open'); }));
+    setTimeout(() => document.addEventListener('mousedown', railOutside, true), 0);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#rail-fly')) closeRailFly(); });
 
   /* ---- Tampilan HP: bilah tab bawah & lembar menu ---- */
   function renderTabbar(groups, cur, isActive) {
@@ -459,6 +482,7 @@ B. VII B</pre></div></div></div>
     if (S.locked() && !/^(langganan|akun|pemilik)/.test(hash)) { hash = 'langganan'; history.replaceState(null, '', '#/langganan'); }
     const parts = hash.replace(/\?.*$/, '').split('/');
     const r = parts[0] || 'beranda';
+    navPeek = null; { const f = $("#rail-fly"); if (f) f.remove(); }
     renderNav(hash);
     const hashChanged = hash !== lastHash; lastHash = hash;
     if (hashChanged) menuIntro(r, parts);
@@ -2599,9 +2623,9 @@ B. VII B</pre></div></div></div>
         $('#billing', v).innerHTML = `
           ${locked ? `<div class="note warn" style="margin-bottom:16px"><b>${sb.status === 'suspended' ? 'Langganan akun ini dihentikan oleh pemilik. Data Anda tetap aman.' : 'Masa ' + (sb.plan === 'trial' ? 'coba gratis' : 'langganan') + ' sudah berakhir.'}</b> Data Anda tetap aman, tetapi aplikasi terkunci sampai langganan diperpanjang. ${sb.status === 'suspended' ? 'Hubungi pengelola.' : 'Pilih paket di bawah, bayar lewat ' + (d.payMethod === 'bank' || !d.qris ? 'transfer' : 'QRIS') + ', lalu kirim bukti pembayarannya.'}</div>` : ''}
           <div class="grid g3">
-            <div class="card stat tilt"><div class="blob"><span>🏫</span></div><div class="z1"><div class="lbl">Sekolah</div><div class="num" style="font-size:1.3rem">${esc(sb.name)}</div></div></div>
-            <div class="card stat tilt"><div class="blob"><span>${sb.active ? '✅' : '⛔'}</span></div><div class="z1"><div class="lbl">Status</div><div class="num" style="font-size:1.3rem">${subLabel(sb)}</div></div></div>
-            <div class="card stat tilt"><div class="blob"><span>📅</span></div><div class="z1"><div class="lbl">Aktif sampai</div><div class="num" style="font-size:1.3rem">${sb.status === 'unlimited' ? 'Tanpa batas' : tgl(sb.paidUntil)}</div></div></div>
+            <div class="card stat stat-txt tilt"><div class="blob"><span>${sb.kind === 'guru' ? '👩‍🏫' : '🏫'}</span></div><div class="z1"><div class="lbl">${sb.kind === 'guru' ? 'Akun guru' : 'Sekolah'}</div><div class="num" title="${esc(sb.name)}">${esc(sb.name)}</div>${sb.kind === 'guru' && sb.school ? `<div class="sub">🏫 ${esc(sb.school)}</div>` : ''}</div></div>
+            <div class="card stat stat-txt tilt"><div class="blob"><span>${sb.active ? '✅' : '⛔'}</span></div><div class="z1"><div class="lbl">Status</div><div class="num">${sb.status === 'unlimited' ? 'Aktif' : subLabel(sb)}</div>${sb.status === 'unlimited' ? '<div class="sub">tanpa masa berlaku</div>' : ''}</div></div>
+            <div class="card stat stat-txt tilt"><div class="blob"><span>📅</span></div><div class="z1"><div class="lbl">Aktif sampai</div><div class="num">${sb.status === 'unlimited' ? '∞ Selamanya' : tgl(sb.paidUntil)}</div>${sb.status !== 'unlimited' && sb.daysLeft !== null && sb.daysLeft !== undefined ? `<div class="sub">sisa ${sb.daysLeft} hari</div>` : ''}</div></div>
           </div>
           ${sb.status === 'unlimited' ? '<div class="card"><p style="margin:0">Sekolah ini tidak memiliki batas waktu langganan.</p></div>' : `
           <h2 style="margin:24px 0 12px">Pilih Paket</h2>

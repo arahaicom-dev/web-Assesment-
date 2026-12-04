@@ -141,6 +141,8 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Ikon menu diganti ikon garis (SVG) yang seragam & tajam di semua HP/laptop, berwarna per kelompok: **Utama** (biru), **Asesmen** (ungu), **Ujian & Kuis** (merah muda), **Bank Soal** (hijau toska), **Nilai & Rapor** (oranye), **Akun & Pengaturan** (biru muda).
 - Susunan baru: Kartu Ujian, Absensi Ujian & Kartu Panitia pindah ke **Ujian & Kuis**; Akun/Langganan/Pengaturan dikumpulkan di **Akun & Pengaturan**; label "Baru" yang menumpuk dihapus. Bilah bawah HP: Beranda · Asesmen · Ujian · Soal · Menu.
 - Tautan ajakan bergaris bawah (mis. "Pilih paket langganan →") kini berupa tombol kapsul berwarna dengan panah beranimasi; tautan di dalam teks bergaris putus-putus yang rapi.
+- Bilah ikon kiri kini berlabel (Asesmen · Ujian · Soal · Nilai · Akun). **Klik ikon → muncul panel berisi semua menu kelompok itu beserta namanya**; pilih salah satu untuk membuka halaman (Esc / klik di luar untuk menutup).
+- Kartu Langganan (Sekolah/Akun guru, Status, Aktif sampai) tidak lagi tertimpa ikon pojok; nama panjang dibatasi 2 baris.
 - Akun guru individu tidak lagi melihat fitur bersama: filter "Milik saya / Guru lain" di Perpustakaan Soal, Dashboard Sekolah (Kepsek), dan teks "guru lain". Menu "Akun Guru" menjadi **Akun Saya**.
 
 ## Akun guru individu, pemisahan data sekolah & integrasi e-Rapor (v5.31)
