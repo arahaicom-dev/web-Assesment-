@@ -227,6 +227,9 @@ function migrate($pdo = null) {
     $pdo->exec('ALTER TABLE game_players ADD exam_score DECIMAL(6,2) NULL, ADD violations INT NOT NULL DEFAULT 0, ADD started_ms BIGINT NOT NULL DEFAULT 0, ADD flags TEXT NULL, ADD extra LONGTEXT NULL');
   }
   if (!has_column($pdo, 'users', 'email')) $pdo->exec('ALTER TABLE users ADD email VARCHAR(150) NULL AFTER theme');
+  // v5.31: akun guru individu (1 mapel/akun), pemisahan sekolah, kunci API e-Rapor — kolom baru, data lama tidak diubah
+  if (!has_column($pdo, 'users', 'mapel')) $pdo->exec('ALTER TABLE users ADD mapel TEXT NULL');
+  if (has_table($pdo, 'tenants') && !has_column($pdo, 'tenants', 'kind')) $pdo->exec("ALTER TABLE tenants ADD kind VARCHAR(16) NOT NULL DEFAULT 'sekolah', ADD school VARCHAR(200) NULL, ADD split_from INT UNSIGNED NULL, ADD erapor_key CHAR(64) NULL"); 
   if ($hadUsers && !has_column($pdo, 'users', 'tenant_id')) {
     $pdo->exec('ALTER TABLE users ADD tenant_id INT UNSIGNED NULL AFTER id, ADD is_super TINYINT NOT NULL DEFAULT 0 AFTER role, MODIFY username VARCHAR(150) NOT NULL');
     foreach (array('docs' => 'kind, id', 'scores' => 'assessment_id, student_id', 'submissions' => 'assessment_id, student_id') as $t => $pk) {
@@ -287,6 +290,7 @@ function tenant_info($t) {
   $status = $t['suspended'] ? 'suspended' : ($unlimited ? 'unlimited' : (!$active ? 'expired' : ($t['plan'] === 'trial' ? 'trial' : 'active')));
   return array(
     'id' => (int)$t['id'], 'name' => $t['name'], 'plan' => $t['plan'], 'status' => $status, 'active' => $active,
+    'kind' => isset($t['kind']) ? $t['kind'] : 'sekolah', 'school' => isset($t['school']) ? $t['school'] : null,
     'paidUntil' => $unlimited ? null : date('c', $until),
     'daysLeft' => $unlimited ? null : max(0, (int)ceil(($until - time()) / 86400)),
     'uniqueCode' => 100 + ((int)$t['id'] * 37) % 900
@@ -308,12 +312,15 @@ function valid_password($p) { return is_string($p) && strlen($p) >= 6 && strlen(
 function valid_username($u) { return is_string($u) && preg_match('/^[a-zA-Z0-9._@+-]{3,150}$/', $u); }
 function valid_email($e) { return is_string($e) && filter_var($e, FILTER_VALIDATE_EMAIL) && strlen($e) <= 150; }
 function public_user($u) {
-  return array('id' => (int)$u['id'], 'username' => $u['username'], 'name' => $u['name'], 'email' => isset($u['email']) ? $u['email'] : null, 'role' => $u['role'], 'super' => !empty($u['is_super']), 'tenantId' => $u['tenant_id'] === null ? null : (int)$u['tenant_id']);
+  return array('id' => (int)$u['id'], 'username' => $u['username'], 'name' => $u['name'], 'email' => isset($u['email']) ? $u['email'] : null, 'role' => $u['role'], 'super' => !empty($u['is_super']), 'tenantId' => $u['tenant_id'] === null ? null : (int)$u['tenant_id'], 'mapel' => user_mapel($u));
 }
 function new_session($uid) {
   $token = bin2hex(random_bytes(32));
   q('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)', array($token, $uid, date('Y-m-d H:i:s', time() + SESSION_DAYS * 86400)));
   q('DELETE FROM sessions WHERE expires_at < NOW()');
+  // satu akun untuk satu guru: maksimal MAX_DEVICES perangkat; perangkat terlama otomatis keluar
+  $keep = rows('SELECT token FROM sessions WHERE user_id = ? ORDER BY expires_at DESC LIMIT ' . (defined('MAX_DEVICES') ? (int)MAX_DEVICES : 2), array($uid));
+  if ($keep) { $ph = implode(',', array_fill(0, count($keep), '?')); q("DELETE FROM sessions WHERE user_id = ? AND token NOT IN ($ph)", array_merge(array($uid), array_map(function ($r) { return $r['token']; }, $keep))); }
   return $token;
 }
 function bearer_token() {
@@ -327,7 +334,15 @@ function auth() {
   $t = bearer_token();
   if (!preg_match('/^[a-f0-9]{64}$/', $t)) bad(401, 'Silakan login.');
   $u = one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > NOW()', array($t));
-  if (!$u) bad(401, 'Sesi berakhir, silakan login lagi.');
+  if (!$u) bad(401, 'Sesi berakhir, silakan login lagi. (Satu akun hanya bisa dipakai di 2 perangkat; perangkat terlama otomatis keluar.)');
+  // sesi lama (sebelum ada batas perangkat): sisakan perangkat terbaru saja
+  $lim = defined('MAX_DEVICES') ? (int)MAX_DEVICES : 2;
+  if ((int)one('SELECT COUNT(*) n FROM sessions WHERE user_id = ?', array($u['id']))['n'] > $lim) {
+    $keep = rows('SELECT token FROM sessions WHERE user_id = ? ORDER BY expires_at DESC LIMIT ' . $lim, array($u['id']));
+    $tok = array_map(function ($r) { return $r['token']; }, $keep);
+    if (!in_array($t, $tok, true)) { $tok[$lim - 1] = $t; } // perangkat yang sedang dipakai tidak dikeluarkan
+    $ph = implode(',', array_fill(0, count($tok), '?')); q("DELETE FROM sessions WHERE user_id = ? AND token NOT IN ($ph)", array_merge(array($u['id']), $tok));
+  }
   $GLOBALS['TOKEN'] = $t;
   return $u;
 }
@@ -336,7 +351,7 @@ function super_only($u) { if (empty($u['is_super'])) bad(403, 'Hanya pemilik pla
 function tenant_of($u) { return (int)$u['tenant_id']; }
 function require_active($u) {
   $t = tenant_info(tenant_of($u));
-  if (!$t || !$t['active']) bad(402, $t && $t['status'] === 'suspended' ? 'Akun sekolah dinonaktifkan. Hubungi pengelola.' : 'Masa langganan sekolah berakhir. Perpanjang di menu Langganan.', array('subscription' => $t));
+  if (!$t || !$t['active']) bad(402, $t && $t['status'] === 'suspended' ? 'Langganan akun ini dihentikan. Data Anda tetap aman — hubungi pemilik aplikasi untuk mengaktifkan kembali.' : 'Masa langganan berakhir. Perpanjang di menu Langganan.', array('subscription' => $t));
   return $t;
 }
 
@@ -857,4 +872,38 @@ function token_sweep_expired($tid) {
   $done = 0;
   foreach (rows('SELECT DISTINCT assessment_id a FROM exam_drafts WHERE tenant_id = ? AND started_ms > 0', array($tid)) as $r) $done += count(token_collect_drafts($tid, $r['a'], 'time', false, true));
   return $done;
+}
+
+/* ================= akun guru individu (v5.31) ================= */
+/** Daftar id mapel yang boleh dilihat akun ini (kosong = tanpa batas: pemilik/akun sekolah lama). */
+function user_mapel($u) {
+  if (!empty($u['is_super']) || empty($u['mapel'])) return array();
+  $a = json_decode($u['mapel'], true); return is_array($a) ? array_values(array_filter(array_map('strval', $a))) : array();
+}
+/** Gambar/berkas: tenant ini + tenant asal sebelum dipisah (agar foto & gambar soal lama tetap tampil). */
+function media_tids($tid) {
+  $out = array((int)$tid); $seen = array((int)$tid => 1); $cur = (int)$tid;
+  for ($i = 0; $i < 5; $i++) {
+    $r = one('SELECT split_from FROM tenants WHERE id = ?', array($cur));
+    if (!$r || !$r['split_from'] || isset($seen[(int)$r['split_from']])) break;
+    $cur = (int)$r['split_from']; $seen[$cur] = 1; $out[] = $cur;
+  }
+  return $out;
+}
+function media_get($tid, $id) {
+  $ids = media_tids($tid); $ph = implode(',', array_fill(0, count($ids), '?'));
+  return one("SELECT data FROM media WHERE id = ? AND tenant_id IN ($ph) ORDER BY tenant_id = ? DESC LIMIT 1", array_merge(array($id), $ids, array((int)$tid)));
+}
+function new_uid($p) { return $p . base_convert((string)round(microtime(true) * 1000), 10, 36) . substr(bin2hex(random_bytes(4)), 0, 5); }
+
+/** Dokumen boleh dilihat/diubah akun dengan daftar mapel $allowed? (kelas, presensi, rapor: selalu boleh — milik ruang kerja guru) */
+function mapel_ok($allowed, $kind, $id, $data) {
+  if (!$allowed) return true;
+  if ($kind === 'subjects') return in_array((string)$id, $allowed, true);
+  if (in_array($kind, array('assessments', 'lmsItems', 'jurnal', 'questionSets'), true)) {
+    $sj = (string)prop($data, 'subjectId', '');
+    if ($sj === '') return $kind === 'questionSets' || $kind === 'jurnal';
+    return in_array($sj, $allowed, true);
+  }
+  return true;
 }

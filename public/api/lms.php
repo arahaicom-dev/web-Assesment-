@@ -192,7 +192,7 @@ function lms_route($route, $seg, $method, $body) {
       $id = preg_replace('/[^a-f0-9]/', '', $seg[2]); $ok = false;
       foreach (lms_items_for($tid, $me['cid'], $me['sid']) as $it) if (in_array('media:' . $id, (array)prop($it, 'images', array()), true)) $ok = true;
       if (!$ok) bad(404, 'Gambar tidak ditemukan.');
-      $m = one('SELECT data FROM media WHERE id = ? AND tenant_id = ?', array($id, $tid)); if (!$m) bad(404, 'Gambar tidak ditemukan.');
+      $m = media_get($tid, $id); if (!$m) bad(404, 'Gambar tidak ditemukan.');
       out(array('data' => $m['data']));
     }
     if ($act === 'item' && isset($seg[2])) {

@@ -136,6 +136,18 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Akun guru individu, pemisahan data sekolah & integrasi e-Rapor (v5.31)
+
+- **1 langganan = 1 guru = 1 mapel.** Pendaftaran baru ("Daftar Guru") meminta nama, asal sekolah, dan mapel yang diampu. Guru hanya melihat & menyimpan data mapelnya; server menolak data mapel lain. Tombol tambah akun guru lain hanya ada di ruang kerja pemilik. Pemilik dapat menambah mapel sebuah akun lewat panel pemilik (👥).
+- **Maksimal 2 perangkat per akun.** Masuk di perangkat ketiga otomatis mengeluarkan perangkat terlama.
+- **Pemisahan data sekolah lama (panel pemilik → 👥 → ✂ Pisahkan jadi akun guru).** Setiap guru mendapat ruang kerja & langganan sendiri (masa aktif sama) berisi salinan kelas & murid, asesmen + nilai + jawaban ujian, paket soal, tugas Kelas Online, jurnal, presensi, dan pengaturan. **Data asli tidak dihapus** — disimpan sebagai *Arsip*; foto & gambar lama tetap tampil. Bila ada data yang tidak cocok dengan mapel/guru mana pun, pemilik diminta memilih guru penerimanya sehingga tidak ada data yang tertinggal diam-diam. Paket soal tanpa pemilik & tanpa mapel ikut ke semua guru.
+- **Menghentikan langganan** (⏹ di panel pemilik) hanya mengunci akun; semua data tetap tersimpan dan kembali normal saat diaktifkan lagi.
+- **API e-Rapor (hanya-baca).** Guru membuat *Kunci API* di menu Akun → 🔗 Integrasi e-Rapor. Kirim lewat header `X-API-Key: er_…` (atau `?key=`):
+  - `GET api/erapor/kelas` — kelas & murid (id, nama, NIS, NISN)
+  - `GET api/erapor/nilai?kelas=ID` — nilai akhir, predikat & deskripsi capaian per murid per mapel (dikirim otomatis saat menu Cetak Rapor dibuka)
+  - `GET api/erapor/kehadiran?kelas=ID[&dari=YYYY-MM-DD&sampai=YYYY-MM-DD]` — hadir, sakit, izin, alpa
+- Kolom baru dibuat otomatis saat pertama dibuka: `users.mapel`, `tenants.kind/school/split_from/erapor_key`.
+
 ## Ruang tunggu ujian token bermusik (v5.30.3)
 
 - Pilihan baru di panel token: **⏳ Murid menunggu guru menekan Mulai** (otomatis aktif saat ujian dibuka; bisa dimatikan).
