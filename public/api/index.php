@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.31.2');
+define('APP_VERSION', '5.31.3');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -880,6 +880,50 @@ try {
       $done += (int)one('SELECT COUNT(*) AS n FROM submissions WHERE tenant_id = ? AND assessment_id = ?', array($tid, $aid))['n'];
     }
     out(array('waiting' => $wait, 'working' => $work, 'done' => $done));
+  }
+
+  /* ---------- Guru: papan peringkat langsung ujian token (siapa mengerjakan, kemajuan, poin sementara) ---------- */
+  if ($route === 'exam-live' && $method === 'POST') {
+    $u = auth(); $tid = tenant_of($u); $list = array(); $meta = null;
+    token_sweep_expired($tid);
+    $hasV = has_column(db(), 'exam_drafts', 'violations');
+    foreach (array_slice((array)prop($body, 'assessmentIds', array()), 0, 12) as $aid0) {
+      $aid = clean_id($aid0); if (!$aid) continue;
+      $row = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'assessments' AND id = ?", array($tid, $aid)); if (!$row) continue;
+      $a = json_decode($row['data']); if (!$a) continue;
+      $allowed = user_mapel($u); if ($allowed && !in_array((string)prop($a, 'subjectId'), $allowed, true)) continue;
+      $qrow = prop($a, 'qsetId') ? one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'questionSets' AND id = ?", array($tid, (string)$a->qsetId)) : null;
+      $questions = array(); if ($qrow) foreach ((array)prop(json_decode($qrow['data']), 'questions', array()) as $qq) if (in_array(prop($qq, 'type'), q_types(), true)) $questions[] = $qq;
+      $nq = count($questions);
+      $cls = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'classes' AND id = ?", array($tid, (string)prop($a, 'classId')));
+      $co = $cls ? json_decode($cls['data']) : null; $cname = $co ? prop($co, 'name', '') : '';
+      if (!$meta) $meta = array('title' => prop($a, 'title', ''), 'code' => prop($a, 'examOpen') ? prop($a, 'examCode', '') : '', 'open' => (bool)prop($a, 'examOpen'), 'duration' => (int)prop($a, 'duration', 0), 'questions' => $nq, 'goAt' => prop($a, 'goAt'), 'waitStart' => (bool)prop($a, 'waitStart'));
+      $rowsBy = array();
+      foreach (($co ? (array)prop($co, 'students', array()) : array()) as $s0) { $sid = (string)prop($s0, 'id'); $rowsBy[$sid] = array('id' => $sid, 'name' => prop($s0, 'name', ''), 'cls' => $cname, 'status' => 'belum', 'answered' => 0, 'correct' => 0, 'score' => null, 'violations' => 0, 'startedMs' => 0, 'lastAt' => null, 'doneMs' => null); }
+      foreach (rows('SELECT student_id, data, started_ms, UNIX_TIMESTAMP(updated_at) AS ts' . ($hasV ? ', violations' : '') . ' FROM exam_drafts WHERE tenant_id = ? AND assessment_id = ?', array($tid, $aid)) as $d) {
+        $sid = (string)$d['student_id']; if (!isset($rowsBy[$sid])) $rowsBy[$sid] = array('id' => $sid, 'name' => $sid, 'cls' => $cname, 'status' => 'belum', 'answered' => 0, 'correct' => 0, 'score' => null, 'violations' => 0, 'startedMs' => 0, 'lastAt' => null, 'doneMs' => null);
+        $r = &$rowsBy[$sid];
+        $ans = json_decode($d['data'], true) ?: array();
+        $r['status'] = (int)$d['started_ms'] > 0 ? 'mengerjakan' : 'menunggu';
+        $r['startedMs'] = (int)$d['started_ms']; $r['lastAt'] = (int)$d['ts'] * 1000; $r['violations'] = $hasV ? (int)$d['violations'] : 0;
+        if ($nq && $r['status'] === 'mengerjakan') {
+          $g = grade($questions, $ans); $n = 0; $c = 0;
+          foreach ($g['detail'] as $x) { if ($x['status'] !== 'kosong' && $x['status'] !== 'tidak dinilai') $n++; if ($x['status'] === 'benar') $c++; }
+          $r['answered'] = $n; $r['correct'] = $c; $r['score'] = $g['score'];
+        }
+        unset($r);
+      }
+      foreach (rows('SELECT student_id, data FROM submissions WHERE tenant_id = ? AND assessment_id = ?', array($tid, $aid)) as $sb) {
+        $sid = (string)$sb['student_id']; $d = json_decode($sb['data'], true) ?: array();
+        if (!isset($rowsBy[$sid])) $rowsBy[$sid] = array('id' => $sid, 'name' => $sid, 'cls' => $cname);
+        $n = 0; $c = 0; foreach ((isset($d['result']['detail']) ? $d['result']['detail'] : array()) as $x) { if ($x['status'] !== 'kosong' && $x['status'] !== 'tidak dinilai') $n++; if ($x['status'] === 'benar') $c++; }
+        $rowsBy[$sid] = array_merge($rowsBy[$sid], array('status' => 'selesai', 'answered' => $n, 'correct' => $c, 'score' => isset($d['result']['score']) ? $d['result']['score'] : null,
+          'needsReview' => !empty($d['result']['needsReview']), 'violations' => isset($d['violations']) ? (int)$d['violations'] : 0, 'doneMs' => isset($d['at']) ? (int)$d['at'] : null, 'duration' => isset($d['duration']) ? $d['duration'] : null, 'auto' => isset($d['auto']) ? $d['auto'] : false, 'startedMs' => 0, 'lastAt' => null));
+      }
+      foreach ($rowsBy as $r) $list[] = $r;
+    }
+    if (!$meta) bad(404, 'Ujian tidak ditemukan.');
+    out(array_merge($meta, array('students' => $list, 'now' => now_ms())));
   }
 
   /* ---------- Murid: status ujian setelah ditutup (tanpa token) ---------- */

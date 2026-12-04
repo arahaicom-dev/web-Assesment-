@@ -510,6 +510,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'akun' && S.mode === 'server') out = viewAccount();
       else if (r === 'langganan' && S.saas) out = viewBilling();
       else if (r === 'kuis') out = parts[1] ? viewGameHost(parts[1]) : viewGames();
+      else if (r === 'pantau' && parts[1] === 'live' && parts[2] && S.mode === 'server') out = viewLiveBoard(parts[2]);
       else if (r === 'pantau' && S.mode === 'server') out = viewMonitor();
       else if (r === 'kartu') out = viewCards();
       else if (r === 'lms') out = viewLms();
@@ -523,7 +524,8 @@ B. VII B</pre></div></div></div>
       console.error(e);
       out = { html: `<div class="card"><h2>Terjadi kesalahan</h2><pre class="small">${esc(e.stack || e)}</pre></div>` };
     }
-    if (monitorPoll && !/^pantau/.test(hash)) { clearInterval(monitorPoll); monitorPoll = null; }
+    if (monitorPoll && (!/^pantau/.test(hash) || /^pantau\/live/.test(hash))) { clearInterval(monitorPoll); monitorPoll = null; }
+    if (livePoll && !/^pantau\/live/.test(hash)) { clearInterval(livePoll); livePoll = null; document.body.classList.remove('lb-full'); }
     if (gamePoll && !/^kuis\/\d+/.test(hash)) { clearInterval(gamePoll); gamePoll = null; document.body.classList.remove('fs-mode'); if (window.Music) Music.stop(); }
     current = out;
     const onHosting = S.mode === 'local' && /^https?:$/.test(location.protocol) && !/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
@@ -1347,6 +1349,7 @@ B. VII B</pre></div></div></div>
           ${a.examOpen && a.waitStart ? (a.goAt ? `<div class="note ok" style="margin:6px 0">✅ Ujian dimulai pukul <b>${new Date(a.goAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</b>. Murid yang baru masuk langsung mengerjakan.</div>`
             : `<div class="lobby-box" id="lobby-box" data-ids="${linkedAsm(a).map(x => x.id).join(',')}"><div class="lobby-head"><span class="lobby-pulse"></span><b>Ruang tunggu</b> <span class="pill" id="lobby-n">${lobbyCount(lobbyLast && lobbyLast.ids === linkedAsm(a).map(x => x.id).join(',') ? lobbyLast : null)}</span></div><div class="lobby-names small" id="lobby-names" data-n="${lobbyLast ? lobbyLast.waiting.length : 0}">${lobbyNames(lobbyLast && lobbyLast.ids === linkedAsm(a).map(x => x.id).join(',') ? lobbyLast : null)}</div>
               <button class="btn ok lg" data-act="exam-go" style="width:100%;margin-top:8px">▶ Mulai Ujian Sekarang</button></div>`) : ''}
+          ${a.examOpen && S.mode === 'server' ? `<a class="btn sm lb-cta" href="#/pantau/live/${linkedAsm(a).map(x => x.id).join(',')}">🏆 Tonton Peringkat Langsung</a>` : ''}
           <div class="small muted">Sudah mengumpulkan: <b>${done}/${cls.students.length}</b>${review ? ` · <span style="color:var(--warn)">${review} perlu koreksi uraian</span>` : ''} · <a href="#" data-act="refresh">🔄 muat ulang hasil</a></div>
           <div class="bar" style="margin-top:6px"><i style="width:${cls.students.length ? done / cls.students.length * 100 : 0}%"></i></div>
         </div>
@@ -4491,6 +4494,91 @@ B. VII B</pre></div></div></div>
 
   /* ================= Ujian berjalan & riwayat ================= */
   let monitorPoll = null, monitorFilter = 'all';
+  /* ===== Papan peringkat langsung ujian token: urutan murid yang sedang mengerjakan, bisa ditonton / ditayangkan ===== */
+  let livePoll = null;
+  const lbPref = { show: localStorage.getItem('lb-show') !== '0', sound: localStorage.getItem('lb-sound') === '1' };
+  function viewLiveBoard(idStr) {
+    const ids = String(idStr).split(',').filter(Boolean);
+    setTitle('🏆 Peringkat Langsung', 'Urutan murid saat mengerjakan ujian — diperbarui otomatis tiap 3 detik, cocok ditayangkan di proyektor');
+    renderCtx(false);
+    let last = null, prevRank = {}, prevDone = {};
+    const out = {
+      html: `<div class="lb-wrap" id="lb">
+        <div class="lb-top">
+          <div class="lb-title"><div class="lb-live"><i></i>LANGSUNG</div><h2 id="lb-h">Memuat…</h2><div class="small muted" id="lb-sub"></div></div>
+          <div class="lb-tools no-print">
+            <label class="lb-sw" title="Matikan untuk ditayangkan ke murid tanpa memperlihatkan nilai"><input type="checkbox" id="lb-show" ${lbPref.show ? 'checked' : ''}><span></span> Tampilkan poin</label>
+            <label class="lb-sw" title="Bunyi singkat saat ada murid selesai"><input type="checkbox" id="lb-snd" ${lbPref.sound ? 'checked' : ''}><span></span> Bunyi</label>
+            <button class="btn soft sm" id="lb-fs">⛶ Layar penuh</button>
+            <a class="btn ghost sm" href="#/pantau">← Ujian Berjalan</a>
+          </div>
+        </div>
+        <div class="lb-stats" id="lb-stats"></div>
+        <div class="lb-list" id="lb-list"><div class="muted" style="padding:30px;text-align:center">Memuat peringkat…</div></div>
+        <p class="small muted lb-foot">Urutan: bila <b>Tampilkan poin</b> aktif, murid diurutkan menurut <b>poin sementara</b> (jawaban benar sejauh ini), lalu jumlah soal terjawab. Bila dimatikan (untuk ditayangkan ke murid), urutan menurut <b>siapa selesai lebih dulu</b> lalu <b>jumlah soal terjawab</b> — nilai tidak terlihat. Soal uraian dinilai setelah dikoreksi.</p>
+      </div>`,
+      async mount(v) {
+        const load = async () => {
+          if (!$('#lb-list')) return;
+          let d; try { d = await S.api('exam-live', { body: { assessmentIds: ids } }); } catch (e) { $('#lb-list').innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+          last = d; draw(d);
+        };
+        $('#lb-show', v).onchange = e => { lbPref.show = e.target.checked; localStorage.setItem('lb-show', lbPref.show ? '1' : '0'); if (last) draw(last); };
+        $('#lb-snd', v).onchange = e => { lbPref.sound = e.target.checked; localStorage.setItem('lb-sound', lbPref.sound ? '1' : '0'); };
+        $('#lb-fs', v).onclick = () => {
+          const on = !document.body.classList.contains('lb-full'); document.body.classList.toggle('lb-full', on);
+          try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* */ }
+          $('#lb-fs').textContent = on ? '✕ Keluar layar penuh' : '⛶ Layar penuh';
+        };
+        document.onfullscreenchange = () => { if (!document.fullscreenElement && document.body.classList.contains('lb-full')) { document.body.classList.remove('lb-full'); const b = $('#lb-fs'); if (b) b.textContent = '⛶ Layar penuh'; } };
+        await load();
+        clearInterval(livePoll); livePoll = setInterval(load, 3000);
+      }
+    };
+    const mmss = ms => { if (ms === null || ms === undefined || ms < 0) return '–'; const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    const beep = () => { try { const c = new (window.AudioContext || window.webkitAudioContext)(); [660, 880].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, c.currentTime + i * .12); g.gain.exponentialRampToValueAtTime(.18, c.currentTime + i * .12 + .02); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + i * .12 + .18); o.connect(g).connect(c.destination); o.start(c.currentTime + i * .12); o.stop(c.currentTime + i * .12 + .2); }); setTimeout(() => c.close(), 800); } catch (e) { /* */ } };
+    function draw(d) {
+      const show = lbPref.show, nq = d.questions || 0, now = d.now || Date.now();
+      const W = { selesai: 0, mengerjakan: 0, menunggu: 1, belum: 2 };
+      // poin disembunyikan (ditayangkan ke murid) → urut menurut kemajuan saja, agar nilai tidak tertebak dari urutan
+      const list = d.students.slice().sort((a, b) => (W[a.status] - W[b.status]) || (show ? 0 : ((b.status === 'selesai') - (a.status === 'selesai')) || (a.status === 'selesai' && b.status === 'selesai' ? (a.doneMs || 0) - (b.doneMs || 0) : 0)) || (show ? (b.score || 0) - (a.score || 0) : 0) || (b.answered - a.answered) || ((a.status === 'selesai' ? (a.duration || 1e9) : 1e9) - (b.status === 'selesai' ? (b.duration || 1e9) : 1e9)) || String(a.name).localeCompare(String(b.name)));
+      const active = list.filter(x => x.status === 'selesai' || x.status === 'mengerjakan');
+      const cnt = k => list.filter(x => x.status === k).length;
+      $('#lb-h').textContent = d.title || 'Ujian';
+      const classes = [...new Set(list.map(x => x.cls).filter(Boolean))];
+      $('#lb-sub').innerHTML = `${d.code ? `Token <b>${esc(d.code)}</b> · ` : '<span class="pill">ujian ditutup</span> · '}${nq} soal${d.duration ? ' · ' + d.duration + ' menit' : ''}${classes.length ? ' · 🏫 ' + esc(classes.join(', ')) : ''}`;
+      const avgArr = active.filter(x => x.score !== null && x.score !== undefined);
+      $('#lb-stats').innerHTML = [['🟢', cnt('mengerjakan'), 'sedang mengerjakan'], ['✅', cnt('selesai'), 'selesai'], ['⏳', cnt('menunggu'), 'menunggu'], ['💤', cnt('belum'), 'belum masuk']]
+        .concat(show && avgArr.length ? [['📈', fmt(avgArr.reduce((t, x) => t + x.score, 0) / avgArr.length, 1), 'rata-rata poin']] : [])
+        .map(([i, n, l]) => `<div class="lb-stat"><span>${i}</span><b>${n}</b><small>${l}</small></div>`).join('');
+      // FLIP: catat posisi lama
+      const box = $('#lb-list'); const old = {}; $$('.lb-row', box).forEach(el => { old[el.dataset.id] = el.getBoundingClientRect().top; });
+      let rank = 0; const medal = ['🥇', '🥈', '🥉'];
+      let newDone = false;
+      box.innerHTML = list.map(x => {
+        const ranked = x.status === 'selesai' || x.status === 'mengerjakan'; if (ranked) rank++;
+        const pct = nq ? Math.round(x.answered / nq * 100) : 0;
+        const up = ranked && prevRank[x.id] && prevRank[x.id] > rank;
+        if (x.status === 'selesai' && prevDone[x.id] === false) newDone = true;
+        const chip = x.status === 'mengerjakan' ? `<span class="lb-chip work"><i></i>Mengerjakan · ${mmss(now - x.startedMs)}</span>`
+          : x.status === 'selesai' ? `<span class="lb-chip done">✅ Selesai${x.duration ? ' · ' + mmss(x.duration * 1000) : ''}${x.auto ? ' · otomatis' : ''}</span>`
+          : x.status === 'menunggu' ? '<span class="lb-chip wait">⏳ Menunggu</span>' : '<span class="lb-chip off">Belum masuk</span>';
+        return `<div class="lb-row ${x.status} ${ranked && rank <= 3 ? 'top' + rank : ''} ${up ? 'up' : ''}" data-id="${esc(x.id)}">
+          <div class="lb-rank">${ranked ? (rank <= 3 ? `<span class="lb-medal">${medal[rank - 1]}</span>` : rank) : '–'}</div>
+          <div class="lb-av" style="--h2:${[...String(x.name)].reduce((t, c) => t + c.charCodeAt(0), 0) % 360}">${esc(String(x.name).trim().charAt(0).toUpperCase() || '?')}</div>
+          <div class="lb-who"><b>${esc(x.name)}</b>${up ? '<span class="lb-upi">▲</span>' : ''}<div class="lb-meta">${chip}${x.violations ? `<span class="lb-chip bad">⚠ ${x.violations}× keluar</span>` : ''}${x.needsReview ? '<span class="lb-chip wait">✍ uraian dikoreksi</span>' : ''}</div></div>
+          <div class="lb-prog"><div class="lb-bar"><i style="width:${pct}%"></i></div><small>${x.answered}/${nq} terjawab${show && ranked ? ` · ${x.correct} benar` : ''}</small></div>
+          <div class="lb-score">${show && ranked && x.score !== null && x.score !== undefined ? `<b>${fmt(x.score, x.score % 1 ? 1 : 0)}</b><small>poin</small>` : ranked ? `<b>${pct}%</b><small>terjawab</small>` : ''}</div>
+        </div>`;
+      }).join('') || '<div class="card empty">Belum ada murid di kelas ini.</div>';
+      // FLIP: animasikan perpindahan urutan
+      $$('.lb-row', box).forEach(el => { const o = old[el.dataset.id]; if (o === undefined) return; const dy = o - el.getBoundingClientRect().top; if (!dy) return; el.style.transform = `translateY(${dy}px)`; el.style.transition = 'none'; requestAnimationFrame(() => { el.style.transition = 'transform .6s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; }); });
+      rank = 0; prevRank = {}; list.forEach(x => { if (x.status === 'selesai' || x.status === 'mengerjakan') prevRank[x.id] = ++rank; });
+      list.forEach(x => { prevDone[x.id] = x.status === 'selesai'; });
+      if (newDone && lbPref.sound) beep();
+    }
+    return out;
+  }
   const sinceText = t => { if (!t) return ''; const d = (Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 60000; return d < 1 ? 'baru saja' : d < 60 ? Math.floor(d) + ' menit lalu' : d < 1440 ? Math.floor(d / 60) + ' jam lalu' : tgl(t); };
   function viewMonitor() {
     setTitle('📡 Ujian Berjalan & Riwayat', 'Pantau semua ujian & kuis yang sedang berlangsung di sekolah — diperbarui otomatis');
@@ -4546,7 +4634,7 @@ B. VII B</pre></div></div></div>
           <div class="mon-stats"><div><b>${x.kind === 'token' ? done : x.players}</b><small>${x.kind === 'token' ? 'mengumpulkan' : 'bergabung'}</small></div>${x.kind === 'token' ? '' : `<div><b>${x.working}</b><small>${x.mode === 'exam' ? 'sedang mengerjakan' : 'bermain'}</small></div><div><b>${done}</b><small>selesai</small></div>`}<div><b>${total || '–'}</b><small>${x.expected ? 'murid di kelas' : 'peserta'}</small></div>${x.violations ? `<div><b style="color:var(--bad)">${x.violations}</b><small>pelanggaran</small></div>` : ''}${x.avg !== null && x.avg !== undefined ? `<div><b>${fmt(x.avg, x.kind !== 'token' && x.mode === 'game' ? 0 : 1)}</b><small>${x.kind !== 'token' && x.mode === 'game' ? 'rata-rata poin' : 'rata-rata nilai'}</small></div>` : ''}</div>
           <div class="bar" style="margin:8px 0"><i style="width:${pct}%"></i></div>
           <div class="small muted">${x.kind === 'token' ? (x.firstAt ? 'Pengumpulan pertama ' + sinceText(x.firstAt) : 'Belum ada yang mengumpulkan') : x.startedAt ? 'Dimulai ' + sinceText(x.startedAt) : 'Dibuat ' + sinceText(x.createdAt)}${x.duration ? ' · durasi ' + x.duration + ' menit' : ''}</div>
-          <div class="btns" style="margin-top:10px">${x.kind === 'token' ? `<a class="btn sm" href="#/asesmen/${x.type}/${x.id}">👁 Buka Nilai & Token</a><button class="btn danger sm" data-act="mon-close" data-id="${esc(x.id)}">■ Tutup Ujian</button>` : `<a class="btn sm" href="#/kuis/${x.id}">👁 Buka Layar ${x.mode === 'exam' ? 'Pengawas' : 'Kuis'}</a>${+x.ownerId === +S.user.id || S.user.role === 'admin' ? `<button class="btn danger sm" data-act="mon-end" data-id="${x.id}">■ Akhiri</button>` : ''}`}</div></div>`;
+          <div class="btns" style="margin-top:10px">${x.kind === 'token' ? `<a class="btn sm lb-cta" href="#/pantau/live/${x.ids.join(',')}">🏆 Peringkat Langsung</a><a class="btn soft sm" href="#/asesmen/${x.type}/${x.id}">👁 Nilai & Token</a><button class="btn danger sm" data-act="mon-close" data-id="${esc(x.id)}">■ Tutup Ujian</button>` : `<a class="btn sm" href="#/kuis/${x.id}">👁 Buka Layar ${x.mode === 'exam' ? 'Pengawas' : 'Kuis'}</a>${+x.ownerId === +S.user.id || S.user.role === 'admin' ? `<button class="btn danger sm" data-act="mon-end" data-id="${x.id}">■ Akhiri</button>` : ''}`}</div></div>`;
       };
       const row = x => `<tr><td class="small">${x.kind === 'token' ? (x.lastAt ? tgl(x.lastAt) : '–') : tgl(x.endedAt || x.createdAt)}</td><td><b>${esc(x.title)}</b></td><td>${kindPill(x)}</td><td>${x.classes.map(esc).join(', ') || '<span class="muted">nama bebas</span>'}</td>
         <td class="num">${x.finished}${x.expected ? '/' + x.expected : ''}</td><td class="num">${x.avg !== null && x.avg !== undefined ? fmt(x.avg, x.kind !== 'token' && x.mode === 'game' ? 0 : 1) + (x.kind !== 'token' && x.mode === 'game' ? ' poin' : '') : '–'}</td><td class="small">${esc(x.owner || '')}</td>

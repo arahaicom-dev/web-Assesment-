@@ -136,6 +136,13 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Peringkat langsung ujian token (v5.31.3)
+
+- Tombol **🏆 Tonton Peringkat Langsung** di panel Token ujian (saat ujian dibuka) dan **🏆 Peringkat Langsung** di menu Ujian Berjalan.
+- Menampilkan urutan murid secara langsung (diperbarui tiap 3 detik, perpindahan urutan beranimasi): status *Mengerjakan* (dengan lama mengerjakan), *Selesai*, *Menunggu*, *Belum masuk*; batang kemajuan soal terjawab, jumlah benar, poin sementara, medali 🥇🥈🥉, tanda ▲ saat naik peringkat, dan jumlah keluar halaman (anti-nyontek).
+- **Tampilkan poin** bisa dimatikan untuk ditayangkan ke murid lewat proyektor: nilai disembunyikan dan urutan menurut siapa selesai lebih dulu lalu jumlah soal terjawab. **⛶ Layar penuh** menyembunyikan menu; opsi **Bunyi** saat ada murid selesai.
+- Endpoint baru: `exam-live` (guru). Poin sementara dihitung dari draf jawaban yang tersimpan otomatis dari HP murid.
+
 ## Menu baru yang lebih rapi (v5.31.2)
 
 - Ikon menu diganti ikon garis (SVG) yang seragam & tajam di semua HP/laptop, berwarna per kelompok: **Utama** (biru), **Asesmen** (ungu), **Ujian & Kuis** (merah muda), **Bank Soal** (hijau toska), **Nilai & Rapor** (oranye), **Akun & Pengaturan** (biru muda).
