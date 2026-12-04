@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.31.0');
+define('APP_VERSION', '5.31.1');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -603,6 +603,22 @@ try {
       if ($nm !== '') { $sj = new_uid('m'); q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'subjects', $sj, jenc(array('id' => $sj, 'name' => $nm, 'tps' => array())))); $ids[] = $sj; }
       q('UPDATE users SET mapel = ? WHERE id = ?', array($ids ? jenc(array_values(array_unique($ids))) : null, (int)$x['id']));
       out(array('ok' => true, 'mapel' => $ids));
+    }
+
+    // sekolah lama dengan satu guru → langsung jadi akun guru (data tidak disalin/diubah, hanya label & mapel akun)
+    if ($sub === 'tenants' && isset($seg[2]) && isset($seg[3]) && $seg[3] === 'to-guru' && $method === 'POST') {
+      $id = (int)$seg[2]; $t = one('SELECT * FROM tenants WHERE id = ?', array($id)); if (!$t) bad(404, 'Pelanggan tidak ditemukan.');
+      $us = rows('SELECT * FROM users WHERE tenant_id = ? AND is_super = 0', array($id));
+      if (count($us) !== 1) bad(400, 'Hanya untuk data sekolah yang berisi satu guru. Gunakan Pisahkan untuk beberapa guru.');
+      $x = $us[0];
+      $have = array(); foreach (rows("SELECT id FROM docs WHERE tenant_id = ? AND kind = 'subjects'", array($id)) as $r) $have[$r['id']] = 1;
+      $sids = array(); foreach ((array)prop($body, 'subjectIds', array()) as $sj) { $sj = clean_id($sj); if ($sj && isset($have[$sj])) $sids[] = $sj; }
+      $nm = str_cut(prop($body, 'newName', ''), 100);
+      if ($nm !== '') { $sj = new_uid('m'); q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($id, 'subjects', $sj, jenc(array('id' => $sj, 'name' => $nm, 'tps' => array())))); $sids[] = $sj; }
+      if (!$sids) bad(400, 'Pilih minimal satu mapel untuk guru ini.');
+      q("UPDATE tenants SET kind = 'guru', school = COALESCE(NULLIF(school, ''), name), name = ? WHERE id = ?", array($x['name'], $id));
+      q("UPDATE users SET role = 'admin', mapel = ? WHERE id = ?", array(jenc(array_values(array_unique($sids))), (int)$x['id']));
+      out(array('ok' => true));
     }
 
     if ($sub === 'tenants' && isset($seg[2]) && isset($seg[3]) && $seg[3] === 'split' && $method === 'POST') {

@@ -4590,13 +4590,14 @@ B. VII B</pre></div></div></div>
             <div class="btns" style="margin-bottom:10px"><button class="btn soft sm" data-days="7">+7 hari</button><button class="btn soft sm" data-days="30">+30 hari</button><button class="btn soft sm" data-days="182">+6 bulan</button><button class="btn soft sm" data-days="365">+1 tahun</button></div>
             <div class="row"><label class="field"><span>Atur tanggal berakhir</span><input type="date" id="mt-date"></label><button class="btn ghost" id="mt-set" style="margin-bottom:12px">Atur</button><button class="btn ghost" id="mt-unl" style="margin-bottom:12px">∞ Tanpa batas</button></div>
             <h3>Lainnya</h3>
-            <div class="btns"><button class="btn ${t.status === 'suspended' ? 'ok' : 'danger'} sm" id="mt-susp">${t.status === 'suspended' ? 'Aktifkan kembali' : '⏹ Hentikan langganan'}</button>${t.adminId ? '<button class="btn ghost sm" id="mt-pw">🔑 Atur ulang password admin</button>' : ''}</div>
+            <div class="btns"><button class="btn ${t.status === 'suspended' ? 'ok' : 'danger'} sm" id="mt-susp">${t.status === 'suspended' ? 'Aktifkan kembali' : '⏹ Hentikan langganan'}</button>${t.adminId ? '<button class="btn ghost sm" id="mt-pw">🔑 Atur ulang password admin</button>' : ''}<button class="btn soft sm" id="mt-ppl">👥 Guru & mapel${t.kind !== 'guru' && t.kind !== 'arsip' ? ' · ✂ Pisahkan / jadikan akun guru' : ''}</button></div>
             <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { noFocus: true });
           const upd = async body => { try { await S.api('owner/tenants/' + t.id, { method: 'PUT', body }); closeModal(); toast('Tersimpan.'); route(); } catch (e) { toast(e.message, 'bad'); } };
           $$('[data-days]', m).forEach(b => b.onclick = () => upd({ addDays: +b.dataset.days }));
           $('#mt-set', m).onclick = () => { const v = $('#mt-date', m).value; if (v) upd({ setUntil: v }); };
           $('#mt-unl', m).onclick = () => upd({ unlimited: true });
           $('#mt-susp', m).onclick = () => upd({ suspended: t.status !== 'suspended' });
+          $('#mt-ppl', m).onclick = () => { closeModal(); out.actions.people(el); };
           const pw = $('#mt-pw', m);
           if (pw) pw.onclick = async () => {
             const np = prompt('Password baru untuk ' + t.adminUser + ' (min. 6 karakter):'); if (!np) return;
@@ -4608,7 +4609,8 @@ B. VII B</pre></div></div></div>
           try { d = await S.api('owner/tenants/' + tid + '/detail'); } catch (e) { return toast(e.message, 'bad'); }
           const subOpts = sel => d.subjects.map(x => `<option value="${x.id}" ${sel.indexOf(x.id) >= 0 ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
           const teachers = d.users.filter(u => !u.super);
-          const multi = teachers.length > 1 && d.tenant.kind !== 'guru';
+          const multi = teachers.length > 1 && d.tenant.kind !== 'guru' && d.tenant.kind !== 'arsip';
+          const single = teachers.length === 1 && d.tenant.kind !== 'guru' && d.tenant.kind !== 'arsip';
           const m = modal(`<h2>👥 ${esc(d.tenant.name)}</h2><p class="small muted" style="margin-top:0">${d.tenant.kind === 'guru' ? 'Akun guru individu' : d.tenant.kind === 'arsip' ? 'Arsip data sekolah (sudah dipisah)' : 'Data sekolah lama'} · ${subLabel(d.tenant)}${d.tenant.school ? ' · ' + esc(d.tenant.school) : ''}</p>
             <div class="table-wrap"><table><thead><tr><th>Guru</th><th>Mapel akun</th><th class="num">Asesmen</th><th class="num">Soal</th><th class="num">Perangkat</th><th></th></tr></thead><tbody>
             ${d.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.super ? ' <span class="pill pri">Pemilik</span>' : ''}<div class="small muted">${esc(u.email || u.username)}</div></td>
@@ -4620,10 +4622,22 @@ B. VII B</pre></div></div></div>
             ${multi ? `<div class="note warn" style="margin-top:12px"><b>✂ Pisahkan jadi akun guru</b><br><span class="small">Setiap guru di bawah mendapat <b>ruang kerja & langganan sendiri</b> (masa aktif sama dengan sekolah ini) berisi salinan kelas & murid, asesmen + nilai + jawaban ujian, paket soal, tugas Kelas Online, dan jurnal untuk mapel yang dipilih. <b>Data asli sekolah tidak dihapus</b> — disimpan sebagai arsip. Gambar & foto lama tetap tampil. Kode Kelas Online perlu dibuat ulang oleh guru.</span>
               <div class="table-wrap" style="margin-top:8px"><table><tbody>${teachers.map(u => `<tr><td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-sp="${u.id}" checked> <b>${esc(u.name)}</b></label></td><td><select data-sps="${u.id}" multiple size="${Math.min(4, Math.max(2, d.subjects.length))}">${subOpts(u.mapel.length ? u.mapel : u.usedSubjects)}</select></td></tr>`).join('')}</tbody></table></div>
               <button class="btn danger" id="sp-go" style="margin-top:8px">✂ Pisahkan sekarang</button></div>` : ''}
+            ${single ? `<div class="note warn" style="margin-top:12px"><b>🔁 Jadikan akun guru individu</b><br><span class="small">Data sekolah ini hanya berisi <b>satu guru (${esc(teachers[0].name)})</b>, jadi tidak perlu dipisah. Pilih mapelnya lalu tekan tombol di bawah: akun berubah menjadi langganan guru, nama sekolah dicatat sebagai asal sekolah. <b>Semua data tetap di tempat — tidak ada yang disalin atau dihapus.</b></span>
+              <div style="margin-top:8px"><select id="tg-sj" multiple size="${Math.min(4, Math.max(2, d.subjects.length))}" style="min-width:220px">${subOpts(teachers[0].mapel.length ? teachers[0].mapel : teachers[0].usedSubjects.length ? teachers[0].usedSubjects : d.subjects.length === 1 ? [d.subjects[0].id] : [])}</select>
+              <input id="tg-new" placeholder="atau ketik mapel baru…" style="max-width:240px;margin-left:6px"></div>
+              <button class="btn danger" id="tg-go" style="margin-top:8px">🔁 Jadikan akun guru</button></div>` : ''}
+            ${!multi && !single && d.tenant.kind !== 'guru' && d.tenant.kind !== 'arsip' && !teachers.length ? '<p class="small muted">Belum ada akun guru di data sekolah ini.</p>' : ''}
             <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { wide: true, noFocus: true });
           const vals = sel => [...sel.selectedOptions].map(o => o.value);
           $$('[data-save-um]', m).forEach(b => b.onclick = async () => { try { await S.api('owner/users/' + b.dataset.saveUm + '/mapel', { method: 'PUT', body: { subjectIds: vals($(`[data-um="${b.dataset.saveUm}"]`, m)) } }); toast('Mapel akun disimpan. Berlaku saat guru memuat ulang aplikasi.'); } catch (e) { toast(e.message, 'bad'); } });
           $$('[data-new-um]', m).forEach(b => b.onclick = async () => { const nm = prompt('Nama mapel baru untuk akun ini:'); if (!nm) return; try { await S.api('owner/users/' + b.dataset.newUm + '/mapel', { method: 'PUT', body: { subjectIds: vals($(`[data-um="${b.dataset.newUm}"]`, m)), newName: nm } }); closeModal(); toast('Mapel ditambahkan.'); out.actions.people(el); } catch (e) { toast(e.message, 'bad'); } });
+          const tg = $('#tg-go', m);
+          if (tg) tg.onclick = async () => {
+            const sids = vals($('#tg-sj', m)), nn = $('#tg-new', m).value.trim();
+            if (!sids.length && !nn) return toast('Pilih atau ketik mapel guru ini.', 'bad');
+            if (!await confirmBox(`Jadikan <b>${esc(teachers[0].name)}</b> akun guru individu? Data tidak berubah.`, '🔁 Jadikan akun guru')) return;
+            try { await S.api('owner/tenants/' + tid + '/to-guru', { body: { subjectIds: sids, newName: nn } }); closeModal(); toast('Sudah menjadi akun guru. Data tetap utuh.'); route(); } catch (e) { toast(e.message, 'bad'); }
+          };
           const sp = $('#sp-go', m);
           if (sp) sp.onclick = async () => {
             const plan = teachers.filter(u => $(`[data-sp="${u.id}"]`, m).checked).map(u => ({ userId: u.id, subjectIds: vals($(`[data-sps="${u.id}"]`, m)) }));
