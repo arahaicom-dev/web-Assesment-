@@ -136,6 +136,13 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Menu baru yang lebih rapi (v5.31.2)
+
+- Ikon menu diganti ikon garis (SVG) yang seragam & tajam di semua HP/laptop, berwarna per kelompok: **Utama** (biru), **Asesmen** (ungu), **Ujian & Kuis** (merah muda), **Bank Soal** (hijau toska), **Nilai & Rapor** (oranye), **Akun & Pengaturan** (biru muda).
+- Susunan baru: Kartu Ujian, Absensi Ujian & Kartu Panitia pindah ke **Ujian & Kuis**; Akun/Langganan/Pengaturan dikumpulkan di **Akun & Pengaturan**; label "Baru" yang menumpuk dihapus. Bilah bawah HP: Beranda · Asesmen · Ujian · Soal · Menu.
+- Tautan ajakan bergaris bawah (mis. "Pilih paket langganan →") kini berupa tombol kapsul berwarna dengan panah beranimasi; tautan di dalam teks bergaris putus-putus yang rapi.
+- Akun guru individu tidak lagi melihat fitur bersama: filter "Milik saya / Guru lain" di Perpustakaan Soal, Dashboard Sekolah (Kepsek), dan teks "guru lain". Menu "Akun Guru" menjadi **Akun Saya**.
+
 ## Akun guru individu, pemisahan data sekolah & integrasi e-Rapor (v5.31)
 
 - **1 langganan = 1 guru = 1 mapel.** Pendaftaran baru ("Daftar Guru") meminta nama, asal sekolah, dan mapel yang diampu. Guru hanya melihat & menyimpan data mapelnya; server menolak data mapel lain. Tombol tambah akun guru lain hanya ada di ruang kerja pemilik. Pemilik dapat menambah mapel sebuah akun lewat panel pemilik (👥).

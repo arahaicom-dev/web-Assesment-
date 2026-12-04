@@ -270,41 +270,82 @@ B. VII B</pre></div></div></div>
   });
 
   /* ================= Navigasi ================= */
+  /* Ikon garis (SVG) seragam untuk menu — warna mengikuti tema */
+  const ICO = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6a5 5 0 0 1 5 5.4"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5l4 1.5-4 1.5z"/>',
+    idcard: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16a3 3 0 0 1 6 0M14 10h4M14 14h3"/>',
+    clipcheck: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 13l2 2 4-4"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
+    journal: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/>',
+    ticket: '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6.5v2M14 11v2M14 15.5v2"/>',
+    game: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><path d="M16 11.5h.01M18 14h.01"/>',
+    live: '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/>',
+    bars: '<path d="M3 20h18"/><rect x="5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="5" width="3" height="12" rx="1"/><rect x="16" y="8" width="3" height="9" rx="1"/>',
+    library: '<rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9" y="4" width="4" height="16" rx="1"/><path d="M15 5.5l3.4-1.3 3.6 14.4-3.4 1.3z"/>',
+    upload: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7"/><path d="M12 17h.01"/>',
+    calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 20h8M10 17h4"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
+    swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+    sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+    crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+    clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
+  };
+  const ico = (k, cls) => `<svg class="svi ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.file}</svg>`;
+  const TYPE_SVG = { diagnostik: 'search', formatif: 'pencil', slm: 'layers', sts: 'compass', sas: 'flag', sat: 'cap' };
+  /** Akun guru individu (bukan pemilik/sekolah bersama) → fitur "guru lain" disembunyikan */
+  const soloUser = () => S.mode === 'server' && !!S.user && !S.user.super && !!S.saas && (((S.subscription || {}).kind === 'guru') || (S.user.mapel || []).length > 0);
   const NAV = [
     { group: 'Utama' },
-    { href: 'beranda', ic: '🏠', label: 'Beranda' },
-    { href: 'sekolah', ic: '📈', label: 'Dashboard Sekolah', tag: 'Kepsek', admin: true },
-    { href: 'data', ic: '🗂️', label: 'Kelas, Murid & Mapel' },
-    { href: 'lms', ic: '🏫', label: 'Kelas Online (LMS)', tag: 'Baru', server: true },
-    { href: 'kartu', ic: '🪪', label: 'Kartu Ujian' },
-    { href: 'absen', ic: '📋', label: 'Absensi Ujian' },
-    { href: 'presensi', ic: '🗓️', label: 'Presensi Harian', tag: 'Baru' },
-    { href: 'jurnal', ic: '📓', label: 'Jurnal Mengajar', tag: 'Baru' },
-    { href: 'panitia', ic: '🎫', label: 'Kartu Panitia', tag: 'Baru' },
+    { href: 'beranda', ic: '🏠', sv: 'home', label: 'Beranda' },
+    { href: 'sekolah', ic: '📈', sv: 'chart', label: 'Dashboard Sekolah', tag: 'Kepsek', admin: true, team: true },
+    { href: 'data', ic: '🗂️', sv: 'users', label: 'Kelas, Murid & Mapel' },
+    { href: 'lms', ic: '🏫', sv: 'monitor', label: 'Kelas Online', server: true },
+    { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
+    { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
     { group: 'Asesmen' },
-    ...C.TYPE_ORDER.map(k => ({ href: 'asesmen/' + k, ic: T[k].icon, label: T[k].name, tag: T[k].short })),
-    { group: 'Kuis Interaktif' },
-    { href: 'kuis', ic: '🎮', label: 'Kuis Seru (Live)', tag: 'Baru' },
-    { href: 'pantau', ic: '📡', label: 'Ujian Berjalan', server: true },
-    { href: 'hasil', ic: '📊', label: 'Hasil Ujian', tag: 'Baru' },
-    { group: 'Soal' },
-    { href: 'perpustakaan', ic: '📚', label: 'Perpustakaan Soal', tag: 'Baru' },
-    { href: 'bank-soal', ic: '⬆️', label: 'Unggah & Buat Soal' },
-    { href: 'panduan-soal', ic: '📘', label: 'Panduan Jenis Soal', tag: '17' },
-    { group: 'Nilai Akhir' },
-    { href: 'rekap', ic: '🧮', label: 'Rekap Nilai Rapor', tag: 'Total' },
-    { href: 'leger', ic: '🏆', label: 'Leger Semua Mapel' },
-    { href: 'rapor', ic: '📘', label: 'Cetak Rapor', tag: 'Baru' },
-    { group: 'Lainnya' },
-    { href: 'istilah', ic: '📖', label: 'Istilah Lama → Baru' },
-    { href: 'pengaturan', ic: '🎨', label: 'Pengaturan & Tema' },
-    { href: 'akun', ic: '👤', label: 'Akun Guru', server: true },
-    { href: 'langganan', ic: '💳', label: 'Langganan', saas: true },
-    { href: 'pemilik', ic: '👑', label: 'Panel Pemilik', owner: true }
+    ...C.TYPE_ORDER.map(k => ({ href: 'asesmen/' + k, ic: T[k].icon, sv: TYPE_SVG[k], label: T[k].name, tag: T[k].short })),
+    { group: 'Ujian & Kuis' },
+    { href: 'kuis', ic: '🎮', sv: 'game', label: 'Kuis Seru (Live)' },
+    { href: 'pantau', ic: '📡', sv: 'live', label: 'Ujian Berjalan', server: true },
+    { href: 'hasil', ic: '📊', sv: 'bars', label: 'Hasil Ujian' },
+    { href: 'kartu', ic: '🪪', sv: 'idcard', label: 'Kartu Ujian' },
+    { href: 'absen', ic: '📋', sv: 'clipcheck', label: 'Absensi Ujian' },
+    { href: 'panitia', ic: '🎫', sv: 'ticket', label: 'Kartu Panitia' },
+    { group: 'Bank Soal' },
+    { href: 'perpustakaan', ic: '📚', sv: 'library', label: 'Perpustakaan Soal' },
+    { href: 'bank-soal', ic: '⬆️', sv: 'upload', label: 'Unggah & Buat Soal' },
+    { href: 'panduan-soal', ic: '📘', sv: 'help', label: 'Panduan Jenis Soal', tag: '17' },
+    { group: 'Nilai & Rapor' },
+    { href: 'rekap', ic: '🧮', sv: 'calc', label: 'Rekap Nilai Rapor' },
+    { href: 'leger', ic: '🏆', sv: 'trophy', label: 'Leger Nilai' },
+    { href: 'rapor', ic: '📘', sv: 'file', label: 'Cetak Rapor' },
+    { group: 'Akun & Pengaturan' },
+    { href: 'akun', ic: '👤', sv: 'user', label: 'Akun Saya', server: true },
+    { href: 'langganan', ic: '💳', sv: 'card', label: 'Langganan', saas: true },
+    { href: 'pengaturan', ic: '🎨', sv: 'sliders', label: 'Pengaturan & Tema' },
+    { href: 'istilah', ic: '📖', sv: 'swap', label: 'Istilah Lama → Baru' },
+    { href: 'pemilik', ic: '👑', sv: 'crown', label: 'Panel Pemilik', owner: true }
   ];
-  const RAIL = { 'Utama': ['🏠', 'Utama'], 'Asesmen': ['📚', 'Asesmen'], 'Kuis Interaktif': ['🎮', 'Kuis Seru'], 'Soal': ['📄', 'Bank Soal'], 'Nilai Akhir': ['🧮', 'Nilai Akhir'], 'Lainnya': ['⚙️', 'Lainnya'] };
+  // warna ikon per kelompok
+  const GHUE = { 'Utama': 215, 'Asesmen': 265, 'Ujian & Kuis': 330, 'Bank Soal': 168, 'Nilai & Rapor': 32, 'Akun & Pengaturan': 195 };
+  const RAIL = { 'Utama': ['home', 'Utama'], 'Asesmen': ['clip', 'Asesmen'], 'Ujian & Kuis': ['game', 'Ujian & Kuis'], 'Bank Soal': ['library', 'Bank Soal'], 'Nilai & Rapor': ['calc', 'Nilai & Rapor'], 'Akun & Pengaturan': ['gear', 'Akun & Pengaturan'] };
   function navGroups() {
-    const vis = NAV.filter(n => (!n.admin || isAdminUser()) && (!n.server || S.mode === 'server') && (!n.saas || S.saas) && (!n.owner || (S.saas && S.user && S.user.super)));
+    const vis = NAV.filter(n => (!n.admin || isAdminUser()) && (!n.team || !soloUser()) && (!n.server || S.mode === 'server') && (!n.saas || S.saas) && (!n.owner || (S.saas && S.user && S.user.super)));
     const groups = []; let g = null;
     vis.forEach(n => { if (n.group) { g = { name: n.group, items: [] }; groups.push(g); } else if (g) g.items.push(n); });
     return groups.filter(x => x.items.length);
@@ -316,10 +357,10 @@ B. VII B</pre></div></div></div>
     let cur = groups.find(g => g.items.some(isActive)) || groups[0];
     const school = st().settings.schoolName || 'Asesmen Merdeka';
     $('#rail').innerHTML = `<a class="rail-home ${cur === groups[0] ? 'on' : ''}" href="#/beranda" title="${esc(school)}"><span>${esc((school.match(/[A-Za-z0-9]/) || ['A'])[0].toUpperCase())}</span></a><i class="rail-sep"></i>` +
-      groups.slice(1).map(g => { const [ic, lbl] = RAIL[g.name] || ['•', g.name]; return `<a class="rail-btn ${g === cur ? 'on' : ''}" href="#/${g.items[0].href}" data-tip="${esc(lbl)}" aria-label="${esc(lbl)}"><span>${ic}</span></a>`; }).join('');
+      groups.slice(1).map(g => { const [ic, lbl] = RAIL[g.name] || ['file', g.name]; return `<a class="rail-btn ${g === cur ? 'on' : ''}" href="#/${g.items[0].href}" data-tip="${esc(lbl)}" aria-label="${esc(lbl)}" style="--ih:${GHUE[g.name] || 215}">${ico(ic)}</a>`; }).join('');
     $('#side-title').textContent = cur ? (RAIL[cur.name] || [0, cur.name])[1] : 'Menu';
     $('#nav').innerHTML = `<div class="nav-group">${esc(cur.name)}</div>` + cur.items.map(n =>
-      `<a href="#/${n.href}" class="${isActive(n) ? 'active' : ''}"><span class="ic">${n.ic}</span><span>${n.label}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ''}</a>`).join('');
+      `<a href="#/${n.href}" class="${isActive(n) ? 'active' : ''}" style="--ih:${GHUE[cur.name] || 215}"><span class="ic">${ico(n.sv)}</span><span>${n.label}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ''}</a>`).join('');
     $('#brand-sub').textContent = school;
     renderUserBox();
     renderTabbar(groups, cur, isActive);
@@ -331,25 +372,26 @@ B. VII B</pre></div></div></div>
     if (!bar) { bar = document.createElement('nav'); bar.id = 'tabbar'; bar.className = 'tabbar'; document.body.appendChild(bar); document.body.classList.add('has-tabbar'); }
     const G = n => groups.find(g => g.name === n);
     const tabs = [
-      { key: 'Utama', ic: '🏠', lbl: 'Beranda', href: 'beranda' },
-      { key: 'Asesmen', ic: '📚', lbl: 'Asesmen', sheet: 'Asesmen' },
-      { key: 'Kuis Interaktif', ic: '🎮', lbl: 'Kuis', sheet: 'Kuis Interaktif' },
-      { key: 'Soal', ic: '📚', lbl: 'Soal', sheet: 'Soal' },
-      { key: 'more', ic: '☰', lbl: 'Lainnya', sheet: 'more' }
+      { key: 'Utama', ic: 'home', lbl: 'Beranda', href: 'beranda' },
+      { key: 'Asesmen', ic: 'clip', lbl: 'Asesmen', sheet: 'Asesmen' },
+      { key: 'Ujian & Kuis', ic: 'game', lbl: 'Ujian', sheet: 'Ujian & Kuis' },
+      { key: 'Bank Soal', ic: 'library', lbl: 'Soal', sheet: 'Bank Soal' },
+      { key: 'more', ic: 'menu', lbl: 'Menu', sheet: 'more' }
     ].filter(t => t.key === 'more' || G(t.key));
     const hash = (location.hash || '#/beranda').replace(/^#\/?/, '');
     const activeKey = cur && (cur.name === 'Utama' && !/^beranda/.test(hash) ? 'more' : (tabs.some(t => t.key === cur.name) ? cur.name : 'more'));
-    bar.innerHTML = tabs.map(t => `<a href="${t.href ? '#/' + t.href : '#'}" class="${t.key === activeKey ? 'on' : ''}" ${t.sheet ? `data-sheet="${t.sheet}"` : ''}><span class="ti">${t.ic}</span><span class="tl">${t.lbl}</span></a>`).join('');
+    bar.innerHTML = tabs.map(t => `<a href="${t.href ? '#/' + t.href : '#'}" class="${t.key === activeKey ? 'on' : ''}" ${t.sheet ? `data-sheet="${t.sheet}"` : ''}><span class="ti">${ico(t.ic)}</span><span class="tl">${t.lbl}</span></a>`).join('');
     $$('[data-sheet]', bar).forEach(a => a.onclick = e => { e.preventDefault(); openMenuSheet(a.dataset.sheet, groups, isActive); });
   }
   function openMenuSheet(which, groups, isActive) {
     closeMenuSheet();
-    const list = which === 'more' ? groups.filter(g => !['Asesmen', 'Kuis Interaktif', 'Soal'].includes(g.name)) : groups.filter(g => g.name === which);
-    const row = n => `<a href="#/${n.href}" class="sheet-item ${isActive(n) ? 'on' : ''}"><span class="si">${n.ic}</span><span class="sl">${n.label}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ''}<span class="chev">›</span></a>`;
+    const list = which === 'more' ? groups.filter(g => !['Asesmen', 'Ujian & Kuis', 'Bank Soal'].includes(g.name)) : groups.filter(g => g.name === which);
+    const hueOf = n => { let h = 215; groups.forEach(g => { if (g.items.includes(n)) h = GHUE[g.name] || 215; }); return h; };
+    const row = n => `<a href="#/${n.href}" class="sheet-item ${isActive(n) ? 'on' : ''}" style="--ih:${hueOf(n)}"><span class="si">${ico(n.sv)}</span><span class="sl">${n.label}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ''}<span class="chev">›</span></a>`;
     const user = S.mode === 'server' && S.user ? `<div class="sheet-user"><div class="avatar">${esc((S.user.name || '?').charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><b class="ellipsis">${esc(S.user.name)}</b><small class="muted ellipsis">${esc(st().settings.schoolName || '')}</small>${S.saas && S.subscription ? `<a href="#/langganan" class="sub-badge ${S.subscription.active ? S.subscription.status : 'expired'}">${subLabel(S.subscription)}</a>` : ''}</div><button class="btn ghost sm" id="sheet-logout">Keluar</button></div>` : '';
     const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.id = 'menu-sheet';
     bg.innerHTML = `<div class="sheet" role="dialog"><div class="sheet-grip"></div>
-      ${which === 'more' ? user : `<h3 class="sheet-title">${esc(which === 'Asesmen' ? 'Jenis Asesmen' : which === 'Kuis Interaktif' ? 'Kuis & Hasil' : which === 'Soal' ? 'Soal' : which)}</h3>`}
+      ${which === 'more' ? user : `<h3 class="sheet-title">${esc(which === 'Asesmen' ? 'Jenis Asesmen' : which)}</h3>`}
       ${list.map(g => `${which === 'more' ? `<div class="sheet-group">${esc(g.name)}</div>` : ''}<div class="sheet-list">${g.items.map(row).join('')}</div>`).join('')}
       ${which === 'more' && window.PWA && PWA.canInstall() ? '<button class="btn soft" style="width:100%;margin-top:12px" id="sheet-install">📲 Pasang aplikasi di HP</button>' : ''}
       ${which === 'more' && window.PWA && !PWA.inApp && PWA.isAndroid ? `<a class="btn soft" style="width:100%;margin-top:8px" href="${PWA.apk}" download>🤖 Unduh Aplikasi Android (APK)</a>` : ''}
@@ -464,8 +506,8 @@ B. VII B</pre></div></div></div>
     let banner = onHosting ? `<div class="note warn no-print" style="margin-bottom:16px"><b>⚠️ Aplikasi berjalan dalam MODE LOKAL (server tidak terdeteksi).</b> Data hanya tersimpan di browser ini, tidak ada login, dan murid tidak bisa ujian dari HP masing-masing (tidak ada token).
       <br>Pastikan folder <b>api</b> ikut terunggah dan PHP aktif. Cek: buka <a href="api/health" target="_blank">${esc(location.host + location.pathname.replace(/[^/]*$/, ''))}api/health</a> — kalau benar, isinya memuat <span class="kbd">"mode":"server"</span>.</div>` : '';
     const sub = S.subscription;
-    if (S.saas && sub && sub.active && sub.status === 'trial' && r !== 'langganan') banner += `<div class="note no-print" style="margin-bottom:16px">🎁 Masa coba gratis tersisa <b>${sub.daysLeft} hari</b>. <a href="#/langganan">Pilih paket langganan →</a></div>`;
-    else if (S.saas && sub && sub.active && sub.status === 'active' && sub.daysLeft !== null && sub.daysLeft <= 7 && r !== 'langganan') banner += `<div class="note warn no-print" style="margin-bottom:16px">⏳ Langganan berakhir dalam <b>${sub.daysLeft} hari</b>. <a href="#/langganan">Perpanjang sekarang →</a></div>`;
+    if (S.saas && sub && sub.active && sub.status === 'trial' && r !== 'langganan') banner += `<div class="note cta no-print" style="margin-bottom:16px"><span>🎁 Masa coba gratis tersisa <b>${sub.daysLeft} hari</b>.</span> <a class="go-link" href="#/langganan">Pilih paket langganan</a></div>`;
+    else if (S.saas && sub && sub.active && sub.status === 'active' && sub.daysLeft !== null && sub.daysLeft <= 7 && r !== 'langganan') banner += `<div class="note warn cta no-print" style="margin-bottom:16px"><span>⏳ Langganan berakhir dalam <b>${sub.daysLeft} hari</b>.</span> <a class="go-link" href="#/langganan">Perpanjang sekarang</a></div>`;
     view.innerHTML = `<div class="page${hashChanged ? " page-enter" : ""}">${banner}${out.html}</div>`;
     bindTilt(view);
     if (out.mount) out.mount(view);
@@ -1367,7 +1409,7 @@ B. VII B</pre></div></div></div>
     // Pilih murid
     if (!sid) {
       return {
-        html: `${S.mode === 'server' ? `<div class="note" style="margin-bottom:14px">💻 Ini mode <b>mengerjakan di perangkat ini</b> (murid bergantian memakai laptop/komputer guru). Supaya murid mengerjakan dari <b>HP masing-masing</b>, pakai <b>token ujian</b>: <a href="#/asesmen/${a.type}/${a.id}">buka halaman Token & Link Ujian →</a></div>` : ''}<div class="card"><h2>Siapa yang mengerjakan?</h2><p class="muted">Pilih nama murid untuk mulai. ${q.questions.length} soal${a.duration ? ` · waktu ${a.duration} menit` : ''}.</p>
+        html: `${S.mode === 'server' ? `<div class="note" style="margin-bottom:14px">💻 Ini mode <b>mengerjakan di perangkat ini</b> (murid bergantian memakai laptop/komputer guru). Supaya murid mengerjakan dari <b>HP masing-masing</b>, pakai <b>token ujian</b>: <a class="go-link" href="#/asesmen/${a.type}/${a.id}">Buka halaman Token & Link Ujian</a></div>` : ''}<div class="card"><h2>Siapa yang mengerjakan?</h2><p class="muted">Pilih nama murid untuk mulai. ${q.questions.length} soal${a.duration ? ` · waktu ${a.duration} menit` : ''}.</p>
           <div class="grid auto" style="gap:10px">${cls.students.map(m => `<a class="btn ${subs[m.id] ? 'ghost' : 'soft'}" style="justify-content:space-between" href="#/ujian/${a.id}/${m.id}"><span>${esc(m.name)}</span>${subs[m.id] ? `<span class="pill ok">${fmt(subs[m.id].result.score, 0)}</span>` : ''}</a>`).join('')}</div></div>
           <div class="btns"><a class="btn ghost" href="#/asesmen/${a.type}/${a.id}">← Kembali ke daftar nilai</a></div>`
       };
@@ -1475,7 +1517,7 @@ B. VII B</pre></div></div></div>
     setTitle('⬆️ Unggah & Buat Soal', 'Unggah PDF/teks soal atau buat langsung — hasilnya tersimpan di Perpustakaan Soal');
     renderCtx(false);
     const s = st();
-    const multiUser = S.mode === 'server' && !!S.user;
+    const multiUser = S.mode === 'server' && !!S.user && !soloUser();
     const sets = s.questionSets.filter(q => bankFilter !== 'mine' || !multiUser || q.ownerId === S.user.id);
     return {
       html: `
@@ -1493,7 +1535,7 @@ B. VII B</pre></div></div></div>
             • Benar/Salah: <span class="kbd">4. Benar</span> / <span class="kbd">4. B</span> · Menjodohkan: <span class="kbd">6. B  7. A</span><br>
             • Isian & uraian: <span class="kbd">8. Merkurius</span>, <span class="kbd">9. Air menguap lalu …</span> (boleh beberapa baris)</div></details>
           <div id="import-status" class="small" style="margin-top:10px"></div>
-          <div class="note small" style="margin-top:10px">📖 <b>Ada teks bacaan untuk beberapa soal?</b> Tulis baris seperti <span class="kbd">Bacalah teks berikut untuk menjawab soal nomor 6–10!</span> sebelum teksnya. <a href="#/panduan-soal/teks">Lihat aturannya →</a></div>
+          <div class="note small" style="margin-top:10px">📖 <b>Ada teks bacaan untuk beberapa soal?</b> Tulis baris seperti <span class="kbd">Bacalah teks berikut untuk menjawab soal nomor 6–10!</span> sebelum teksnya. <a class="go-link" href="#/panduan-soal/teks">Lihat aturannya</a></div>
         </div>
         <div class="card"><h3>…atau Tempel Teks Soal</h3>
           <textarea id="paste-src" style="min-height:170px" placeholder="1. Ibu kota Indonesia adalah ...&#10;A. Bandung&#10;B. Jakarta&#10;C. Surabaya&#10;Kunci: B&#10;&#10;2. Jelaskan pengertian fotosintesis!"></textarea>
@@ -1938,7 +1980,7 @@ B. VII B</pre></div></div></div>
         },
         'pass-rmimg': el => { const pid = w.questions[+el.dataset.i].passage.id; w.questions.forEach(x => { if (x.passage && x.passage.id === pid) delete x.passage.image; }); keepScroll(); },
         addpick: () => {
-          const m = modal(`<h2>Pilih Jenis Soal</h2><p class="small muted" style="margin-top:0">Semua jenis bisa dipakai di Ujian. Yang bertanda 🎮 juga bisa dipakai di Kuis Seru mode Permainan. Bingung memilih? <a href="#/panduan-soal" data-close>📘 Lihat panduan & coba contohnya</a>.</p>
+          const m = modal(`<h2>Pilih Jenis Soal</h2><p class="small muted" style="margin-top:0">Semua jenis bisa dipakai di Ujian. Yang bertanda 🎮 juga bisa dipakai di Kuis Seru mode Permainan. Bingung memilih? <a class="go-link" href="#/panduan-soal" data-close>📘 Lihat panduan & coba contohnya</a>.</p>
             <div class="qt-picker">${QT.ORDER.map(t => `<button class="qt-pick" data-t="${t}"><span class="qt-pi">${QT.TYPES[t].icon}</span><b>${TYPE_LABEL[t]}</b><small>${QT.TYPES[t].desc}</small>${QT.TYPES[t].game ? '<i>🎮</i>' : ''}</button>`).join('')}</div>
             <div class="foot"><button class="btn ghost" data-close>Batal</button></div>`, { wide: true, noFocus: true });
           $$('.qt-pick', m).forEach(b => b.onclick = () => { closeModal(); const q = QT.blank(b.dataset.t, S.uid('q')); q.num = w.questions.length + 1; w.questions.push(q); route(); setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30); });
@@ -2273,7 +2315,7 @@ B. VII B</pre></div></div></div>
     return n;
   }
   function viewAccount() {
-    setTitle('👤 Akun Guru', 'Login, password, dan pengelolaan akun');
+    setTitle('👤 Akun Saya', 'Login, password, dan pengelolaan akun');
     renderCtx(false);
     const me = S.user;
     const out = {
@@ -2625,7 +2667,7 @@ B. VII B</pre></div></div></div>
         <p style="margin:0 0 14px">Pilih paket soal, tampilkan kode di proyektor, lalu murid bergabung dari HP. Ada dua mode: <b>🎮 Permainan</b> (poin kecepatan, papan peringkat, podium) dan <b>📝 Ujian</b> (timer total, ragu-ragu, pengawasan keluar halaman, soal uraian).</p>
         <div class="btns"><button class="btn ghost lg" data-act="new">🎮 Buat Permainan</button><button class="btn ghost lg" data-act="new-exam">📝 Buat Ujian</button></div></div></div>
         <details class="card" style="margin-top:18px"><summary style="cursor:pointer;font-weight:800">🧩 17 jenis soal yang bisa dipakai — klik untuk membuat soal baru</summary>
-          <p class="small muted">Buat soalnya di sini (atau unggah PDF di Bank Soal), simpan, lalu pilih paketnya saat <b>Buat Permainan</b> / <b>Buat Ujian</b>. Jenis bertanda 🎮 bisa dipakai di mode Permainan; semua jenis bisa dipakai di mode Ujian. <a href="#/panduan-soal">📘 Baca panduan setiap jenis soal →</a></p>
+          <p class="small muted">Buat soalnya di sini (atau unggah PDF di Bank Soal), simpan, lalu pilih paketnya saat <b>Buat Permainan</b> / <b>Buat Ujian</b>. Jenis bertanda 🎮 bisa dipakai di mode Permainan; semua jenis bisa dipakai di mode Ujian. <a class="go-link" href="#/panduan-soal">📘 Baca panduan setiap jenis soal</a></p>
           ${typeGallery('mk')}</details>
         <div id="games" class="muted" style="margin-top:18px">Memuat…</div>`,
       async mount(v) {
@@ -3047,7 +3089,7 @@ B. VII B</pre></div></div></div>
   }
   function viewLibrary(id) {
     if (id) return viewLibraryItem(id);
-    setTitle('📚 Perpustakaan Soal', 'Semua paket soal sekolah — cari, pratinjau, mulai kuis/ujian, atau atur dalam folder');
+    setTitle('📚 Perpustakaan Soal', (soloUser() ? 'Semua paket soal Anda' : 'Semua paket soal sekolah') + ' — cari, pratinjau, mulai kuis/ujian, atau atur dalam folder');
     renderCtx(false);
     const s = st(), me = S.mode === 'server' && S.user ? S.user.id : null;
     const all = s.questionSets;
@@ -3058,13 +3100,13 @@ B. VII B</pre></div></div></div>
         <a class="btn soft" style="width:100%;margin-top:8px" href="#/bank-soal">⬆ Unggah PDF / Teks</a>
         <div class="lib-nav">
           <button class="${lib.owner === 'all' && !lib.folder ? 'on' : ''}" data-act="lib-f" data-o="all" data-f="">📚 Semua <span>${all.length}</span></button>
-          ${me ? `<button class="${lib.owner === 'mine' && !lib.folder ? 'on' : ''}" data-act="lib-f" data-o="mine" data-f="">👤 Milik saya <span>${cnt(q => q.ownerId === me)}</span></button>
+          ${me && !soloUser() ? `<button class="${lib.owner === 'mine' && !lib.folder ? 'on' : ''}" data-act="lib-f" data-o="mine" data-f="">👤 Milik saya <span>${cnt(q => q.ownerId === me)}</span></button>
           <button class="${lib.owner === 'others' && !lib.folder ? 'on' : ''}" data-act="lib-f" data-o="others" data-f="">👥 Guru lain <span>${cnt(q => q.ownerId !== me)}</span></button>` : ''}
           <div class="lib-nav-h">📁 Folder</div>
           ${folders.map(f => `<button class="${lib.folder === f ? 'on' : ''}" data-act="lib-f" data-o="all" data-f="${esc(f)}">📁 ${esc(f)} <span>${cnt(q => q.folder === f)}</span></button>`).join('') || '<div class="small muted" style="padding:4px 10px">Belum ada folder. Pakai menu ⋯ → Pindahkan ke folder.</div>'}
         </div></div>`;
     const html = `<div class="lib-wrap">${side}<div class="lib-main">
-        <div class="lib-tools"><input id="lb-q" type="search" placeholder="🔎 Cari judul, isi soal, guru…" value="${esc(lib.q)}">
+        <div class="lib-tools"><input id="lb-q" type="search" placeholder="🔎 Cari judul atau isi soal…" value="${esc(lib.q)}">
           <select id="lb-sort">${[['new', 'Terbaru'], ['az', 'Judul A–Z'], ['used', 'Paling sering dipakai'], ['many', 'Soal terbanyak']].map(([v, l]) => `<option value="${v}" ${lib.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <div class="tabs" style="margin:0"><button class="${lib.view === 'grid' ? 'on' : ''}" data-act="lib-v" data-v="grid" title="Kartu">▦</button><button class="${lib.view === 'list' ? 'on' : ''}" data-act="lib-v" data-v="list" title="Daftar">☰</button></div></div>
         <div id="lb-list"></div></div></div>`;
