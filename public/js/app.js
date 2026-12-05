@@ -303,6 +303,7 @@ B. VII B</pre></div></div></div>
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    medal: '<circle cx="12" cy="15" r="6"/><path d="M8.5 10L6 3h4l2 4 2-4h4l-2.5 7"/><path d="M12 12.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>',
     megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>',
     family: '<circle cx="8" cy="6.5" r="3"/><circle cx="17" cy="8.5" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 20a4 4 0 0 1 8 0"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
@@ -317,7 +318,8 @@ B. VII B</pre></div></div></div>
     { href: 'sekolah', ic: '📈', sv: 'chart', label: 'Dashboard Sekolah', tag: 'Kepsek', admin: true, team: true },
     { href: 'data', ic: '🗂️', sv: 'users', label: 'Kelas, Murid & Mapel' },
     { href: 'lms', ic: '🏫', sv: 'monitor', label: 'Kelas Online', server: true },
-    { href: 'kabar', ic: '📢', sv: 'megaphone', label: 'Pengumuman & Diskusi', server: true, get tag() { return kabarNew ? kabarNew + ' baru' : 'Baru'; } },
+    { href: 'kabar', ic: '📢', sv: 'megaphone', label: 'Pengumuman & Diskusi', server: true, get tag() { return kabarNew ? kabarNew + ' baru' : ''; } },
+    { href: 'juara', ic: '🏆', sv: 'medal', label: 'Poin & Papan Juara', server: true, tag: 'Baru' },
     { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
     { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
     { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true },
@@ -501,6 +503,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'jurnal') out = viewJurnal();
       else if (r === 'ortu' && S.mode === 'server') out = viewOrtu();
       else if (r === 'kabar' && S.mode === 'server') out = viewKabar();
+      else if (r === 'juara' && S.mode === 'server') out = viewJuara();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
@@ -3620,6 +3623,76 @@ B. VII B</pre></div></div></div>
             $('#kb-body').value = ''; $('#kb-pin').checked = false; load();
           } catch (e) { toast(e.message, 'bad'); }
           el.disabled = false;
+        }
+      }
+    };
+  }
+
+  /* ---------- Poin, lencana & papan juara ---------- */
+  const ptState = { cls: '' };
+  function viewJuara() {
+    setTitle('🏆 Poin & Papan Juara', 'Poin & lencana otomatis dari tugas, materi, nilai, kehadiran & diskusi — memotivasi siswa belajar setiap hari');
+    renderCtx(false);
+    const s = st();
+    if (!s.classes.length) return { html: needSetup() };
+    if (!S.cls(ptState.cls)) ptState.cls = S.cls(s.ui.lmsClass) ? s.ui.lmsClass : s.classes[0].id;
+    const cls = S.cls(ptState.cls);
+    let d = { rows: [], badges: {}, history: [], levels: [] };
+    const html = `
+      <div class="card"><div class="field" style="margin:0"><span>Kelas</span><div class="pz-nums">${s.classes.map(c => `<button class="btn ${c.id === cls.id ? '' : 'soft'} sm" data-act="pt-cls" data-id="${c.id}">${esc(c.name)} <small>(${c.students.length})</small></button>`).join('')}</div></div></div>
+      <div class="card"><div class="card-head"><h3>🏆 Papan Juara ${esc(cls.name)}</h3><div class="btns no-print"><button class="btn" data-act="pt-bonus">💖 Beri poin bonus</button><button class="btn soft" data-act="pt-xls">⬇ Excel</button><button class="btn soft" data-act="pt-print">🖨 Cetak</button></div></div>
+        <div id="pt-pod"></div>
+        <label class="switch-row no-print" style="margin:12px 0"><input type="checkbox" id="pt-show" ${cls.papanOff ? '' : 'checked'}><span class="sw"></span><span><b>Tampilkan papan juara (10 besar) ke siswa</b><small>Jika dimatikan, siswa hanya melihat poin & lencananya sendiri.</small></span></label>
+        <div class="table-wrap"><table class="pt-tbl" id="pt-t"><thead><tr><th class="num">#</th><th>Nama</th><th>Level</th><th class="num">Poin</th><th class="num" title="Tugas dikumpulkan">📝 Tugas</th><th class="num" title="Materi dipelajari">📘 Materi</th><th class="num" title="Nilai penilaian">📊 Nilai</th><th class="num" title="Hari hadir">🗓️ Hadir</th><th class="num" title="Diskusi">💬</th><th class="num" title="Bonus guru">💖</th><th>Lencana</th></tr></thead><tbody id="pt-body"><tr><td colspan="11" class="muted">Memuat…</td></tr></tbody></table></div></div>
+      <div class="pt-grid">
+        <div class="card"><h3 style="margin-top:0">✨ Cara siswa mendapat poin</h3><ul class="small" style="line-height:1.8;margin:0;padding-left:18px">
+          <li>📝 Kumpulkan tugas Kelas Online: <b>+10</b>, ditambah nilai÷10 (maks +10), <b>+3</b> bila sebelum batas waktu</li>
+          <li>📘 Pelajari materi: <b>+5</b> bila ditandai selesai, +2 bila baru dibuka</li>
+          <li>📊 Setiap nilai penilaian: nilai÷10 (maks +10)</li>
+          <li>🗓️ Setiap hari hadir (presensi harian semester ini): <b>+1</b></li>
+          <li>💬 Bertanya/membalas di diskusi: <b>+2</b> (maks 30)</li>
+          <li>💖 Poin bonus dari guru (boleh minus untuk pelanggaran)</li></ul>
+          <h4 style="margin:12px 0 6px">Level</h4><div class="pt-legend" id="pt-lv"></div>
+          <h4 style="margin:12px 0 6px">Lencana</h4><div class="pt-legend" id="pt-bd"></div></div>
+        <div class="card"><h3 style="margin-top:0">💖 Riwayat poin bonus</h3><div id="pt-hist" class="small muted">Memuat…</div></div>
+      </div>`;
+    const nameOf = id => ((cls.students || []).find(m => m.id === id) || {}).name || '(murid dihapus)';
+    const draw = () => {
+      const R = d.rows, B = d.badges;
+      const top = R.filter(x => x.total > 0).slice(0, 3);
+      $('#pt-pod').innerHTML = top.length ? `<div class="pt-pod">${[1, 0, 2].map(i => top[i] ? `<div class="p${i + 1}"><span style="font-size:1.6rem">${top[i].level.icon}</span><b title="${esc(top[i].name)}">${esc(top[i].name)}</b><small>${top[i].total} poin</small><div class="blk">${['🥇', '🥈', '🥉'][i]}</div></div>` : '').join('')}</div>` : '<p class="muted small">Belum ada poin. Poin muncul setelah siswa mengerjakan tugas, membuka materi, dinilai, atau diabsen.</p>';
+      $('#pt-body').innerHTML = R.map(x => `<tr><td class="num"><b>${x.rank <= 3 && x.total > 0 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</b></td><td>${esc(x.name)}</td><td>${x.level.icon} ${esc(x.level.name)}</td><td class="num"><b>${x.total}</b></td><td class="num">${x.tugas} <small class="muted">(+${x.tugasPts})</small></td><td class="num">${x.materi} <small class="muted">(+${x.materiPts})</small></td><td class="num">+${x.nilaiPts}</td><td class="num">${x.hadir}</td><td class="num">${x.post}</td><td class="num">${x.bonus ? (x.bonus > 0 ? '+' : '') + x.bonus : ''}</td><td><span class="pt-bdg">${x.badges.map(k => `<span title="${esc(B[k] ? B[k].name + ' — ' + B[k].how : k)}">${B[k] ? B[k].icon : ''}</span>`).join('')}</span></td></tr>`).join('') || '<tr><td colspan="11" class="muted">Belum ada murid di kelas ini.</td></tr>';
+      $('#pt-lv').innerHTML = d.levels.map(l => `<span>${l[2]} ${esc(l[1])} · ${l[0]}+</span>`).join('');
+      $('#pt-bd').innerHTML = Object.values(B).map(b => `<span title="${esc(b.how)}">${b.icon} ${esc(b.name)}</span>`).join('');
+      $('#pt-hist').innerHTML = d.history.length ? `<div class="table-wrap"><table><tbody>${d.history.map(h => `<tr><td class="small">${esc(kbAgo(h.at))}</td><td>${esc(nameOf(h.sid))}</td><td class="num"><b style="color:${h.pts > 0 ? 'var(--ok)' : 'var(--bad)'}">${h.pts > 0 ? '+' : ''}${h.pts}</b></td><td class="small">${esc(h.reason)}</td><td><button class="btn ghost sm" data-pth="${h.id}" title="Batalkan">🗑</button></td></tr>`).join('')}</tbody></table></div>` : 'Belum ada. Klik <b>💖 Beri poin bonus</b> untuk mengapresiasi siswa yang aktif, membantu teman, dan sebagainya.';
+      $$('[data-pth]').forEach(b => b.onclick = async () => { if (!await confirmBox('Batalkan poin bonus ini?', 'Batalkan')) return; try { await S.api('lms/poin/hapus', { body: { id: +b.dataset.pth } }); load(); } catch (e) { toast(e.message, 'bad'); } });
+    };
+    async function load() { try { d = await S.api('lms/poin?classId=' + encodeURIComponent(cls.id)); draw(); } catch (e) { $('#pt-body').innerHTML = `<tr><td colspan="11">${esc(e.message)}</td></tr>`; } }
+    return {
+      html,
+      async mount(v) {
+        $('#pt-show', v).onchange = e => { cls.papanOff = !e.target.checked; S.save(); toast(e.target.checked ? 'Papan juara tampil di Kelas Online siswa.' : 'Papan juara disembunyikan dari siswa.'); };
+        await load();
+      },
+      actions: {
+        'pt-cls': el => { ptState.cls = el.dataset.id; route(); },
+        'pt-xls': () => exportTable($('#pt-t'), 'Papan_Juara_' + cls.name),
+        'pt-print': () => window.print(),
+        'pt-bonus': () => {
+          const studs = (cls.students || []);
+          const m = modal(`<h2>💖 Beri poin bonus — ${esc(cls.name)}</h2>
+            <div class="field"><span>Murid <button class="btn ghost sm" id="pb-all" type="button">Pilih semua</button></span><div class="pz-nums" style="max-height:220px;overflow:auto">${studs.map(x => `<label class="pz-num"><input type="checkbox" value="${x.id}" data-pbs><span style="padding:0 10px">${esc(x.name)}</span></label>`).join('')}</div></div>
+            <div class="field"><span>Poin</span><div class="btns">${[5, 10, 20, -5, -10].map(n => `<button class="btn ${n > 0 ? 'soft' : 'ghost'} sm" data-pbn="${n}" type="button">${n > 0 ? '+' : ''}${n}</button>`).join('')}<input type="number" id="pb-n" value="10" min="-100" max="100" style="max-width:100px"></div></div>
+            <label class="field"><span>Alasan <small class="muted">(terlihat oleh siswa di rincian poin)</small></span><input id="pb-r" maxlength="160" placeholder="mis. Aktif menjawab di kelas"></label>
+            <div class="kb-tpl">${['🙋 Aktif di kelas', '🤝 Membantu teman', '🧹 Piket rapi', '🎨 Karya terbaik', '⏰ Datang tepat waktu', '📵 Tidak mengerjakan PR'].map(t => `<button class="kb-chip" type="button" data-pbr="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+            <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="pb-ok">💾 Simpan</button></div>`, { noFocus: true });
+          $('#pb-all', m).onclick = () => { const all = $$('[data-pbs]', m), on = all.every(x => x.checked); all.forEach(x => { x.checked = !on; }); };
+          $$('[data-pbn]', m).forEach(b => b.onclick = () => { $('#pb-n', m).value = b.dataset.pbn; });
+          $$('[data-pbr]', m).forEach(b => b.onclick = () => { $('#pb-r', m).value = b.dataset.pbr; if (/PR/.test(b.dataset.pbr) && +$('#pb-n', m).value > 0) $('#pb-n', m).value = -5; });
+          $('#pb-ok', m).onclick = async () => {
+            const studentIds = $$('[data-pbs]:checked', m).map(x => x.value); if (!studentIds.length) return toast('Pilih minimal satu murid.', 'bad');
+            try { const r = await S.api('lms/poin', { body: { classId: cls.id, studentIds, pts: +$('#pb-n', m).value, reason: $('#pb-r', m).value } }); closeModal(); toast(`Poin diberikan ke ${r.n} murid.`); load(); } catch (e) { toast(e.message, 'bad'); }
+          };
         }
       }
     };

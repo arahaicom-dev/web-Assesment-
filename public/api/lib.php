@@ -227,6 +227,17 @@ function schema() {
       INDEX tc (tenant_id, class_id, at_ms),
       INDEX par (parent_id)
     )$e",
+    "CREATE TABLE IF NOT EXISTS student_points (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      class_id VARCHAR(64) NOT NULL,
+      student_id VARCHAR(64) NOT NULL,
+      pts INT NOT NULL DEFAULT 0,
+      reason VARCHAR(160) NOT NULL DEFAULT '',
+      by_name VARCHAR(120) NOT NULL DEFAULT '',
+      at_ms BIGINT NOT NULL DEFAULT 0,
+      INDEX tcs (tenant_id, class_id, student_id)
+    )$e",
     "CREATE TABLE IF NOT EXISTS login_fails (
       k VARCHAR(190) NOT NULL PRIMARY KEY,
       n INT NOT NULL DEFAULT 0,

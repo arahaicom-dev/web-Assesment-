@@ -104,13 +104,30 @@
     view.innerHTML = `<div class="bl-hello pop"><div><h2>Halo, ${esc(h.student.name.split(' ')[0])}! 👋</h2><p>${allTodo ? `Ada <b>${allTodo} tugas</b> yang menunggu.` : 'Semua tugas sudah beres. Mantap! 🎉'}</p></div><div class="bl-hello-ic">${allTodo ? '📝' : '🏆'}</div></div>
       ${h.subjects.length ? `<div class="bl-chips"><button class="bl-chip ${!S.subj ? 'on' : ''}" data-s="">Semua</button>${h.subjects.map((x, i) => `<button class="bl-chip ${S.subj === x.id ? 'on' : ''}" data-s="${esc(x.id)}" style="--c:${COLORS[i % COLORS.length]}">${SUBJ_IC[i % SUBJ_IC.length]} ${esc(x.name)}</button>`).join('')}</div>` : ''}
       ${kb.pengumuman.length ? `<div class="kb-ann-list">${kb.pengumuman.map(p => `<button class="kb-ann ${p.pinned ? 'pin' : ''}" data-t="kelas"><span class="kb-ann-ic">${p.pinned ? '📌' : '📢'}</span><span class="kb-ann-t"><small>${esc(p.name)} · ${ago(p.at)}</small><span>${esc(p.body.length > 160 ? p.body.slice(0, 160) + '…' : p.body)}</span></span></button>`).join('')}</div>` : ''}
-      <div class="bl-tabs"><button class="${S.tab === 'tugas' ? 'on' : ''}" data-t="tugas">📝 Tugas <span>${todo.length}</span></button><button class="${S.tab === 'materi' ? 'on' : ''}" data-t="materi">📘 Materi <span>${materi.length}</span></button><button class="${S.tab === 'kelas' ? 'on' : ''}" data-t="kelas">💬 Kelas ${unread ? '<i class="kb-dot"></i>' : ''}</button></div>
-      ${S.tab === 'kelas' ? '<div id="kb-box" class="kb-box"><p class="muted small">Memuat…</p></div>' : S.tab === 'tugas' ? `${todo.length ? `<h3 class="bl-h">Belum dikerjakan</h3><div class="bl-list">${todo.map(card).join('')}</div>` : ''}${done.length ? `<h3 class="bl-h">Sudah dikerjakan</h3><div class="bl-list">${done.map(card).join('')}</div>` : ''}${!tugas.length ? '<div class="bl-empty">🎈<p>Belum ada tugas.</p></div>' : ''}`
+      ${h.poin ? `<button class="pt-strip" data-t="juara"><span class="pt-lv">${h.poin.level.icon}</span><span class="pt-st"><b>${esc(h.poin.level.name)} · ${h.poin.total} poin</b><span class="pt-bar"><i style="width:${h.poin.level.next ? Math.round((h.poin.total - h.poin.level.min) / (h.poin.level.next - h.poin.level.min) * 100) : 100}%"></i></span><small>${h.poin.level.next ? (h.poin.level.next - h.poin.total) + ' poin lagi menuju ' + esc(h.poin.level.nextName) : 'Level tertinggi!'} · 🏅 ${h.poin.badges} lencana</small></span><span class="pt-go">›</span></button>` : ''}
+      <div class="bl-tabs"><button class="${S.tab === 'tugas' ? 'on' : ''}" data-t="tugas">📝 Tugas <span>${todo.length}</span></button><button class="${S.tab === 'materi' ? 'on' : ''}" data-t="materi">📘 Materi <span>${materi.length}</span></button><button class="${S.tab === 'kelas' ? 'on' : ''}" data-t="kelas">💬 Kelas ${unread ? '<i class="kb-dot"></i>' : ''}</button><button class="${S.tab === 'juara' ? 'on' : ''}" data-t="juara">🏆 Prestasi</button></div>
+      ${S.tab === 'juara' ? '<div id="pt-box"><p class="muted small">Memuat…</p></div>' : S.tab === 'kelas' ? '<div id="kb-box" class="kb-box"><p class="muted small">Memuat…</p></div>' : S.tab === 'tugas' ? `${todo.length ? `<h3 class="bl-h">Belum dikerjakan</h3><div class="bl-list">${todo.map(card).join('')}</div>` : ''}${done.length ? `<h3 class="bl-h">Sudah dikerjakan</h3><div class="bl-list">${done.map(card).join('')}</div>` : ''}${!tugas.length ? '<div class="bl-empty">🎈<p>Belum ada tugas.</p></div>' : ''}`
         : (materi.length ? `<div class="bl-list">${materi.map(card).join('')}</div>` : '<div class="bl-empty">📚<p>Belum ada materi.</p></div>')}`;
     $$('[data-s]').forEach(b => b.onclick = () => { S.subj = b.dataset.s; drawHome(); });
     $$('[data-t]').forEach(b => b.onclick = () => { S.tab = b.dataset.t; drawHome(); });
     $$('[data-it]').forEach(b => b.onclick = () => openItem(b.dataset.it));
     if (S.tab === 'kelas') thread($('#kb-box'), '');
+    if (S.tab === 'juara') prestasi($('#pt-box'));
+    // lencana baru sejak terakhir dibuka → rayakan
+    if (h.poin) { const k = 'lms-badges', prev = localStorage.getItem(k); if (prev !== null && h.poin.badges > +prev) { toast('🎉 Kamu mendapat lencana baru! Lihat di Prestasi.'); confetti(); } localStorage.setItem(k, String(h.poin.badges)); }
+  }
+  async function prestasi(box) {
+    if (!box) return;
+    let d; try { d = await api('prestasi'); } catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
+    const m = d.me, L = m.level, pct = L.next ? Math.round((m.total - L.min) / (L.next - L.min) * 100) : 100, got = m.badges.filter(b => b.got).length;
+    const medal = r => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r;
+    box.innerHTML = `<div class="bl-card pt-hero pop"><div class="pt-big">${L.icon}</div><div class="pt-hero-t"><small>Level ${L.no}</small><h2>${esc(L.name)}</h2><div class="pt-pts"><b>${m.total}</b> poin${d.board ? ` · peringkat <b>${m.rank}</b> dari ${d.size}` : ''}</div>
+        <div class="pt-bar lg"><i style="width:${pct}%"></i></div><small>${L.next ? `${L.next - m.total} poin lagi menuju <b>${esc(L.nextName)}</b>` : 'Kamu sudah di level tertinggi! 👑'}</small></div></div>
+      <h3 class="bl-h">🏅 Lencana <small class="muted">${got}/${m.badges.length}</small></h3>
+      <div class="pt-badges">${m.badges.map(b => `<div class="pt-badge ${b.got ? 'got' : ''}" title="${esc(b.how)}"><span>${b.got ? b.icon : '🔒'}</span><b>${esc(b.name)}</b><small>${esc(b.how)}</small></div>`).join('')}</div>
+      <h3 class="bl-h">✨ Asal poinmu</h3>
+      <div class="bl-card pt-rin">${m.rincian.map(r => `<div><span>${r[0]} ${esc(r[1])}</span><b>${r[2] > 0 ? '+' : ''}${r[2]}</b></div>`).join('')}<p class="small muted" style="margin:8px 0 0">Kumpulkan tugas (lebih awal = bonus), pelajari materi, hadir setiap hari, dan aktif bertanya untuk menambah poin.</p></div>
+      ${d.board ? `<h3 class="bl-h">🏆 Papan Juara Kelas</h3><div class="bl-card pt-board">${d.board.map(x => `<div class="pt-row ${x.me ? 'me' : ''} ${x.rank <= 3 ? 'top' : ''}"><span class="pt-rk">${medal(x.rank)}</span><span class="pt-nm">${x.icon} ${esc(x.name)}${x.me ? ' <em>(kamu)</em>' : ''}</span><small>🏅 ${x.badges}</small><b>${x.total}</b></div>`).join('')}</div>` : '<p class="small muted">Papan juara kelas sedang disembunyikan guru.</p>'}`;
   }
 
   /* ---------- Pengumuman & diskusi kelas ---------- */

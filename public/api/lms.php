@@ -228,6 +228,7 @@ function lms_route($route, $seg, $method, $body) {
       $subjects = array(); foreach ($used as $id => $_) if (isset($subs[$id])) $subjects[] = array('id' => $id, 'name' => $subs[$id]);
       out(array('student' => array('name' => prop($me['st'], 'name', ''), 'nis' => prop($me['st'], 'nis', '')), 'className' => prop($me['cls'], 'name', ''),
         'schoolName' => $set ? prop($set, 'schoolName', '') : '', 'subjects' => $subjects, 'items' => $items,
+        'poin' => (function () use ($tid, $me) { $a = poin_kelas($tid, $me['cid']); $x = isset($a[$me['sid']]) ? $a[$me['sid']] : null; return $x ? array('total' => $x['total'], 'level' => $x['level'], 'badges' => count($x['badges']), 'rank' => $x['rank']) : null; })(),
         'kabar' => array('pengumuman' => kabar_announcements($tid, $me['cid'], 3), 'open' => !prop($me['cls'], 'diskusiOff'),
           'terakhir' => has_table(db(), 'class_posts') ? (int)(one("SELECT MAX(at_ms) t FROM class_posts WHERE tenant_id = ? AND class_id = ? AND item_id = '' AND hidden = 0 AND NOT (author_type = 'siswa' AND author_id = ?)", array($tid, $me['cid'], $me['sid']))['t']) : 0)));
     }
@@ -238,6 +239,13 @@ function lms_route($route, $seg, $method, $body) {
       if (!$ok) bad(404, 'Gambar tidak ditemukan.');
       $m = media_get($tid, $id); if (!$m) bad(404, 'Gambar tidak ditemukan.');
       out(array('data' => $m['data']));
+    }
+    // poin, lencana & papan juara
+    if ($act === 'prestasi' && $method === 'GET') {
+      $all = poin_kelas($tid, $me['cid']); if (!isset($all[$me['sid']])) bad(404, 'Data tidak ditemukan.');
+      $board = null;
+      if (!prop($me['cls'], 'papanOff')) { $board = array(); foreach ($all as $x) { if (count($board) >= 10 && $x['id'] !== $me['sid']) continue; $board[] = array('name' => $x['name'], 'total' => $x['total'], 'rank' => $x['rank'], 'icon' => $x['level']['icon'], 'badges' => count($x['badges']), 'me' => $x['id'] === $me['sid']); } }
+      out(array('me' => poin_public($all[$me['sid']]), 'board' => $board, 'size' => count($all), 'levels' => poin_levels()));
     }
     // Pengumuman & diskusi kelas
     if ($act === 'kabar') {
@@ -356,6 +364,34 @@ function lms_route($route, $seg, $method, $body) {
   $u = auth(); $tid = tenant_of($u);
   $act = isset($seg[1]) ? $seg[1] : '';
   $canItem = function ($it) use ($u) { return $u['role'] === 'admin' || !prop($it, 'ownerId') || (int)prop($it, 'ownerId') === (int)$u['id']; };
+  // poin & lencana (guru)
+  if ($act === 'poin') {
+    poin_ready();
+    $sub = isset($seg[2]) ? $seg[2] : '';
+    if ($sub === '' && $method === 'GET') {
+      $cid = (string)clean_id(isset($_GET['classId']) ? $_GET['classId'] : ''); if (!lms_doc($tid, 'classes', $cid)) bad(404, 'Kelas tidak ditemukan.');
+      $hist = array(); foreach (rows('SELECT * FROM student_points WHERE tenant_id = ? AND class_id = ? ORDER BY at_ms DESC LIMIT 80', array($tid, $cid)) as $r) $hist[] = array('id' => (int)$r['id'], 'sid' => $r['student_id'], 'pts' => (int)$r['pts'], 'reason' => $r['reason'], 'by' => $r['by_name'], 'at' => (int)$r['at_ms']);
+      $b = array(); foreach (poin_badges() as $k => $x) $b[$k] = array('icon' => $x[0], 'name' => $x[1], 'how' => $x[2]);
+      out(array('rows' => array_values(poin_kelas($tid, $cid)), 'badges' => $b, 'levels' => poin_levels(), 'history' => $hist));
+    }
+    if ($sub === '' && $method === 'POST') {
+      require_active($u);
+      $cid = (string)clean_id(prop($body, 'classId', '')); $c = lms_doc($tid, 'classes', $cid); if (!$c) bad(404, 'Kelas tidak ditemukan.');
+      $pts = (int)prop($body, 'pts', 0); if (!$pts || abs($pts) > 100) bad(400, 'Poin harus antara -100 dan 100 (bukan 0).');
+      $reason = str_cut(kabar_clean(prop($body, 'reason', ''), 160), 160);
+      $valid = array(); foreach ((array)prop($c, 'students', array()) as $m) $valid[(string)$m->id] = true;
+      $n = 0; foreach ((array)prop($body, 'studentIds', array()) as $sid) { $sid = (string)$sid; if (!isset($valid[$sid])) continue;
+        q('INSERT INTO student_points (tenant_id, class_id, student_id, pts, reason, by_name, at_ms) VALUES (?,?,?,?,?,?,?)', array($tid, $cid, $sid, $pts, $reason, str_cut($u['name'], 120), now_ms())); $n++; }
+      if (!$n) bad(400, 'Pilih minimal satu murid.');
+      out(array('ok' => true, 'n' => $n));
+    }
+    if ($sub === 'hapus' && $method === 'POST') {
+      require_active($u);
+      q('DELETE FROM student_points WHERE tenant_id = ? AND id = ?', array($tid, (int)prop($body, 'id', 0)));
+      out(array('ok' => true));
+    }
+    bad(404, 'Tidak ditemukan.');
+  }
   // Pengumuman & diskusi (guru)
   if ($act === 'kabar') {
     kabar_ready();

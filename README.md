@@ -136,6 +136,21 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Poin, Lencana & Papan Juara (v5.34)
+
+- Menu baru **Utama → Poin & Papan Juara**. Poin dihitung **otomatis** dari data yang sudah ada, jadi tidak ada data lama yang diubah:
+  - tugas Kelas Online: +10, ditambah nilai÷10, dan +3 bila dikumpulkan sebelum batas waktu;
+  - materi: +5 bila selesai, +2 bila dibuka;
+  - setiap nilai penilaian: nilai÷10;
+  - setiap hari hadir: +1;
+  - diskusi: +2, maksimal 30;
+  - poin bonus dari guru.
+- 6 level: 🌱 Pemula → 🧭 Penjelajah → ⚔️ Pejuang Ilmu → ⭐ Bintang → 🏆 Juara → 👑 Legenda.
+- 11 lencana: Langkah Pertama, Rajin Banget, Tepat Waktu, Nilai Sempurna, Bintang Kelas, Pantang Menyerah, Kutu Buku, Aktif Bertanya, Selalu Hadir, Juara Kelas, Apresiasi Guru.
+- Guru melihat podium 3 besar dan tabel rincian poin per murid. Guru juga bisa memberi **💖 poin bonus** (termasuk minus, dengan alasan) ke beberapa murid sekaligus, membatalkannya lewat riwayat, mengekspor ke Excel, mencetak, dan menyembunyikan papan juara dari siswa.
+- Siswa melihat level dan poinnya di beranda Kelas Online, serta tab **🏆 Prestasi** berisi lencana (yang belum didapat tampil terkunci beserta caranya), asal poin, dan papan juara 10 besar. Konfeti muncul saat mendapat lencana baru.
+- Orang tua melihat level, poin, dan lencana anak di Portal Orang Tua.
+
 ## Pengumuman & Diskusi kelas (v5.33)
 
 - Menu baru **Utama → Pengumuman & Diskusi**. Guru menulis **📢 pengumuman** (bisa ke beberapa kelas sekaligus, bisa **📌 disematkan**) atau **💬 mengajak diskusi**, lengkap dengan templat cepat dan opsi langsung **membagikan ke grup WhatsApp**.
