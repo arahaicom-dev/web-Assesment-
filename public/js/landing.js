@@ -43,13 +43,13 @@
           <div class="price">${rupiah(pl.price)}</div>
           <div class="per">untuk ${pl.months} bulan${pl.months > 1 ? ` · ±${rupiah(pl.price / pl.months)}/bulan` : ''}</div>
           <p>${esc(pl.desc || '')}</p>
-          <ul class="checks"><li>Semua jenis asesmen</li><li>Kuis Seru & Mode Ujian</li><li>Unggah soal PDF bergambar</li><li>Rekap rapor & leger otomatis</li><li>Guru & murid tanpa batas</li></ul>
+          <ul class="checks"><li>Semua jenis asesmen</li><li>Kuis Seru & Mode Ujian</li><li>Unggah soal PDF bergambar</li><li>Rekap rapor & leger otomatis</li><li>Murid & kelas tanpa batas</li></ul>
           <a class="pill-btn ${i === 1 ? 'white' : 'dark'}" href="app.html#daftar">${p.trialDays ? 'Mulai Coba Gratis' : 'Daftar'}</a>
         </div>`).join('');
       const c = [];
-      if (p.whatsapp) c.push(`<a target="_blank" href="https://wa.me/${esc(p.whatsapp)}">💬 WhatsApp</a>`);
-      if (p.email) c.push(`<a href="mailto:${esc(p.email)}">✉️ ${esc(p.email)}</a>`);
-      $('#contact').innerHTML = c.join(' · ');
+      if (p.whatsapp) c.push(`<a class="alt-btn" style="--th:142" target="_blank" href="https://wa.me/${esc(p.whatsapp)}"><span class="alt-ic">💬</span>WhatsApp</a>`);
+      if (p.email) c.push(`<a class="alt-btn" style="--th:215" href="mailto:${esc(p.email)}"><span class="alt-ic">✉️</span>${esc(p.email)}</a>`);
+      $('#contact').innerHTML = c.join(''); $('#contact').classList.add('foot-links');
     })
     .catch(hideSaas);
 })();

@@ -54,7 +54,7 @@
     view.innerHTML = `<div class="bl-card bl-login pop"><div class="bl-hero">🎒</div><h1>Masuk Kelas Online</h1><p class="muted">Masukkan <b>kode kelas</b> dari gurumu.</p>
       ${err ? `<div class="note warn">${esc(err)}</div>` : ''}
       <form id="f"><input id="code" class="bl-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="KODE KELAS" value="${esc(pre)}"><button class="btn lg bl-go" type="submit">Lanjut →</button></form>
-      <p class="small muted" style="margin-top:14px">Mau ikut ujian atau kuis? <a href="gabung.html">Gabung dengan kode ujian/kuis</a></p></div>`;
+      <div class="alt-way"><span>Mau ikut ujian atau kuis?</span><a class="alt-btn" href="gabung.html" style="--th:330"><span class="alt-ic">🎮</span>Gabung dengan kode ujian/kuis</a></div></div>`;
     const inp = $('#code'); inp.focus();
     $('#f').onsubmit = async e => {
       e.preventDefault(); const code = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 4) return toast('Kode kelas belum lengkap.', 'bad');
@@ -119,7 +119,7 @@
     if (d.kind === 'materi') {
       const yt = ytId(d.youtube);
       view.innerHTML = `${back}<article class="bl-card bl-materi pop" style="--c:${c}"><div class="bl-sub">${esc(subjName(d.subjectId))}</div><h1>${esc(d.title)}</h1>
-        ${yt ? `<div class="bl-video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(yt)}" title="Video materi" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : d.youtube ? `<p><a href="${esc(d.youtube)}" target="_blank" rel="noopener">▶ Tonton video</a></p>` : ''}
+        ${yt ? `<div class="bl-video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(yt)}" title="Video materi" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : d.youtube ? `<p><a class="alt-btn" style="--th:0" href="${esc(d.youtube)}" target="_blank" rel="noopener"><span class="alt-ic">▶</span>Tonton video</a></p>` : ''}
         <div class="bl-text">${String(d.body || '').split(/\n{2,}/).map(p => `<div class="bl-p">${QT.rich(p)}</div>`).join('')}</div>
         ${(d.images || []).map(r => `<figure class="bl-fig" data-media="${esc(r)}">🖼 memuat gambar…</figure>`).join('')}
         ${(d.links || []).length ? `<div class="bl-links">${d.links.map(l => `<a class="btn soft" target="_blank" rel="noopener" href="${esc(l.u)}">🔗 ${esc(l.t || l.u)}</a>`).join('')}</div>` : ''}
