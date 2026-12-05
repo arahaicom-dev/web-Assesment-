@@ -2488,7 +2488,7 @@ B. VII B</pre></div></div></div>
         <button class="btn lg" style="width:100%" type="submit">📧 Kirim Tautan ke Email</button>
       </form>
       <div id="fg-res"></div>
-      <div class="small" style="margin-top:14px;text-align:center"><a href="#masuk" id="fg-back">← Kembali ke halaman masuk</a></div>`);
+      <div class="au-foot"><a href="#masuk" id="fg-back" class="au-chip ghost">← Kembali ke halaman masuk</a></div>`);
     $('#fg-login', el).focus();
     $('#fg-back', el).onclick = e => { e.preventDefault(); history.replaceState(null, '', '#masuk'); authScreen('login'); };
     $('#fg-form', el).onsubmit = async e => {
@@ -2510,7 +2510,7 @@ B. VII B</pre></div></div></div>
     let info;
     try { info = await S.api('password/check', { body: { token }, noAuthEvent: true }); }
     catch (err) {
-      authShell('Buat password baru', `<div class="note warn">${esc(err.message)}</div><button class="btn lg" style="width:100%;margin-top:12px" id="rs-new">🔑 Minta Tautan Baru</button><div class="small" style="margin-top:14px;text-align:center"><a href="#masuk" id="rs-login">← Kembali ke halaman masuk</a></div>`);
+      authShell('Buat password baru', `<div class="note warn">${esc(err.message)}</div><button class="btn lg" style="width:100%;margin-top:12px" id="rs-new">🔑 Minta Tautan Baru</button><div class="au-foot"><a href="#masuk" id="rs-login" class="au-chip ghost">← Kembali ke halaman masuk</a></div>`);
       $('#rs-new').onclick = () => forgotScreen();
       $('#rs-login').onclick = e => { e.preventDefault(); history.replaceState(null, '', '#masuk'); authScreen('login'); };
       return;
@@ -2554,7 +2554,7 @@ B. VII B</pre></div></div></div>
     let el = $('#auth');
     setTimeout(() => window.ThemeMode && ThemeMode.paint(), 0);
     if (!el) { el = document.createElement('div'); el.id = 'auth'; el.className = 'auth'; document.body.appendChild(el); }
-    const sub = { setup: S.saas ? 'Pemasangan pertama — buat akun pemilik platform' : 'Pemasangan pertama — buat akun admin', register: 'Daftar guru baru — coba gratis', login: 'Masuk ke akun sekolah' }[mode];
+    const sub = { setup: S.saas ? 'Pemasangan pertama — buat akun pemilik platform' : 'Pemasangan pertama — buat akun admin', register: 'Daftar guru baru — coba gratis', login: 'Masuk ke akun guru' }[mode];
     const userLabel = S.saas ? 'Email' : 'Username';
     el.innerHTML = `<button class="mode-toggle auth-mode-btn" type="button" aria-label="Ganti mode">☀️</button><div class="card auth-card tilt"><div class="z1">
       ${window.Art ? `<div class="auth-mascot">${Art.kubi({ pose: mode === 'register' ? 'cheer' : 'wave', eyes: 'happy' })}</div>` : ''}
@@ -2572,9 +2572,13 @@ B. VII B</pre></div></div></div>
         <label class="field"><span>Password${mode !== 'login' ? ' (min. 6 karakter)' : ''}</span><input id="au-pw" type="password" required autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></label>
         <button class="btn lg" style="width:100%" type="submit">${mode === 'setup' ? 'Buat Akun & Mulai' : mode === 'register' ? 'Daftar & Mulai Coba Gratis' : 'Masuk'}</button>
       </form>
-      ${mode === 'login' && S.mode === 'server' ? '<div style="margin-top:12px;text-align:center"><a href="#lupa" id="forgot-link" class="small" style="font-weight:700">🔑 Lupa password?</a></div><div class="note" style="margin-top:12px;text-align:center">🎒 Kamu siswa? <a href="belajar.html" style="font-weight:800">Masuk Kelas Online di sini</a> · <a href="gabung.html">Gabung ujian/kuis</a></div>' : ''}
-      <div class="small muted" style="margin-top:14px;text-align:center">${S.saas ? '<a href="index.html">← Halaman utama</a> · ' : ''}Murid? <a href="ujian.html">Masuk ke halaman ujian →</a></div>
-      <div class="small muted" style="margin-top:8px;text-align:center;opacity:.6">versi ${esc(S.version || '?')}</div>
+      ${mode === 'login' && S.mode === 'server' ? '<div class="au-forgot"><a href="#lupa" id="forgot-link" class="au-chip">🔑 Lupa password?</a></div>' : ''}
+      <div class="au-or"><span>Kamu siswa?</span></div>
+      <div class="au-tiles">
+        ${S.mode === 'server' ? '<a class="au-tile" href="belajar.html" style="--th:205"><span class="au-ti">🏫</span><b>Kelas Online</b><small>Materi & tugas dari guru</small></a>' : ''}
+        <a class="au-tile" href="${S.mode === 'server' ? 'gabung.html' : 'ujian.html'}" style="--th:330"><span class="au-ti">📝</span><b>Ujian & Kuis</b><small>Masuk dengan token / kode</small></a>
+      </div>
+      <div class="au-foot">${S.saas ? '<a href="index.html" class="au-chip ghost">← Halaman utama</a>' : ''}<span class="au-ver">v${esc(S.version || '?')}</span></div>
     </div></div>`;
     bindTilt(el);
     $$('[data-m]', el).forEach(b => b.onclick = () => { history.replaceState(null, '', b.dataset.m === 'register' ? '#daftar' : '#masuk'); authScreen(b.dataset.m); });

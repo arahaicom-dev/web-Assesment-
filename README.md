@@ -141,6 +141,7 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Tombol **🏆 Tonton Peringkat Langsung** di panel Token ujian (saat ujian dibuka) dan **🏆 Peringkat Langsung** di menu Ujian Berjalan.
 - Menampilkan urutan murid secara langsung (diperbarui tiap 3 detik, perpindahan urutan beranimasi): status *Mengerjakan* (dengan lama mengerjakan), *Selesai*, *Menunggu*, *Belum masuk*; batang kemajuan soal terjawab, jumlah benar, poin sementara, medali 🥇🥈🥉, tanda ▲ saat naik peringkat, dan jumlah keluar halaman (anti-nyontek).
 - **Tampilkan poin** bisa dimatikan untuk ditayangkan ke murid lewat proyektor: nilai disembunyikan dan urutan menurut siapa selesai lebih dulu lalu jumlah soal terjawab. **⛶ Layar penuh** menyembunyikan menu; opsi **Bunyi** saat ada murid selesai.
+- Halaman masuk dirapikan: *Lupa password* jadi tombol kapsul; bagian **Kamu siswa?** berisi dua kartu tombol (🏫 Kelas Online · 📝 Ujian & Kuis); *Halaman utama* & nomor versi jadi tombol kecil di bawah.
 - Endpoint baru: `exam-live` (guru). Poin sementara dihitung dari draf jawaban yang tersimpan otomatis dari HP murid.
 
 ## Menu baru yang lebih rapi (v5.31.2)
