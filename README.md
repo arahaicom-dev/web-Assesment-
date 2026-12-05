@@ -136,6 +136,16 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Portal Orang Tua + kirim lewat WhatsApp (v5.32)
+
+- Menu baru **Utama → Portal Orang Tua**. Setiap murid otomatis punya **tautan rahasia** (`ortu.html#…`) — orang tua tidak perlu login dan hanya bisa melihat data anaknya (hanya-baca).
+- Halaman orang tua: rata-rata nilai vs KKTP, jumlah penilaian tuntas, persentase kehadiran, tugas Kelas Online yang belum dikerjakan; daftar nilai tiap penilaian (Tuntas / Perlu perbaikan), rekap Hadir-Sakit-Izin-Alpa + tanggal tidak hadir, status tugas, capaian kompetensi rapor (bila guru sudah membuka Cetak Rapor), tombol **Hubungi guru lewat WhatsApp** dan **Simpan PDF**.
+- Guru mengisi **nomor WA orang tua** langsung di tabel atau **📋 Tempel nomor WA** sekaligus dari Excel/Dapodik (dicocokkan dengan nama, atau sesuai urutan).
+- Pilihan isi pesan: **Rekap nilai & kehadiran**, **Hasil satu penilaian**, **Hanya yang di bawah KKTP**, atau **Pesan bebas/pengumuman** (`{nama}`, `{kelas}`). Tautan portal disisipkan otomatis.
+- **💬 WA** per murid, atau **📤 Kirim berurutan** untuk satu kelas (pratinjau pesan, Kirim/Lewati, bilah kemajuan). Kolom **Dibuka ortu** menunjukkan berapa kali & kapan orang tua membuka portal. **↻** mengganti tautan bila tersebar.
+- Server: tabel baru `parent_links` (dibuat otomatis), endpoint `parent-links` (guru) dan `ortu/{token}` (publik, dibatasi percobaan).
+- Perbaikan: predikat rapor dikirim sebagai huruf (mis. `A`) + `predikatNama` di API e-Rapor.
+
 ## Peringkat langsung ujian token (v5.31.3)
 
 - Tombol **🏆 Tonton Peringkat Langsung** di panel Token ujian (saat ujian dibuka) dan **🏆 Peringkat Langsung** di menu Ujian Berjalan.

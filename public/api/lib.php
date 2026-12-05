@@ -199,6 +199,16 @@ function schema() {
       updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (tenant_id, assessment_id, student_id)
     )$e",
+    "CREATE TABLE IF NOT EXISTS parent_links (
+      token CHAR(24) NOT NULL PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      class_id VARCHAR(64) NOT NULL,
+      student_id VARCHAR(64) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_view DATETIME NULL,
+      views INT NOT NULL DEFAULT 0,
+      UNIQUE KEY tcs (tenant_id, class_id, student_id)
+    )$e",
     "CREATE TABLE IF NOT EXISTS login_fails (
       k VARCHAR(190) NOT NULL PRIMARY KEY,
       n INT NOT NULL DEFAULT 0,

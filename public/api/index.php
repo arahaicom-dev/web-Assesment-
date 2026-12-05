@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.31.3');
+define('APP_VERSION', '5.32.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -39,7 +39,7 @@ try {
     $base = array('ok' => true, 'mode' => 'server', 'backend' => 'php', 'saas' => true, 'version' => APP_VERSION);
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
-      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts')) migrate();
+      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links')) migrate();
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -494,7 +494,9 @@ try {
     }
     if ($what === 'nilai') {
       $list = array();
-      foreach (rows("SELECT id, data FROM docs WHERE tenant_id = ? AND kind = 'raporsnap'", array($tid)) as $r) { $o = json_decode($r['data']); if (!$kelas || prop($o, 'classId') === $kelas) $list[] = $o; }
+      foreach (rows("SELECT id, data FROM docs WHERE tenant_id = ? AND kind = 'raporsnap'", array($tid)) as $r) { $o = json_decode($r['data']); if (!$o || ($kelas && prop($o, 'classId') !== $kelas)) continue;
+        foreach ((array)prop($o, 'murid', array()) as $mm) foreach ((array)prop($mm, 'mapel', array()) as $mp) if (is_object(prop($mp, 'predikat'))) { $pk = $mp->predikat; $mp->predikat = prop($pk, 'label'); $mp->predikatNama = prop($pk, 'name'); }
+        $list[] = $o; }
       if ($kelas && !$list) bad(404, 'Belum ada data nilai untuk kelas ini. Guru perlu membuka menu Cetak Rapor sekali agar data dikirim.');
       out(array_merge($info, array('nilai' => $list)));
     }
@@ -924,6 +926,84 @@ try {
     }
     if (!$meta) bad(404, 'Ujian tidak ditemukan.');
     out(array_merge($meta, array('students' => $list, 'now' => now_ms())));
+  }
+
+  /* ---------- Portal Orang Tua (v5.32) ---------- */
+  // guru: buat / ambil tautan orang tua untuk satu kelas
+  if ($route === 'parent-links') {
+    $u = auth(); $tid = tenant_of($u);
+    $cid = clean_id($method === 'GET' ? (isset($_GET['classId']) ? $_GET['classId'] : '') : prop($body, 'classId'));
+    $cls = $cid ? one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'classes' AND id = ?", array($tid, $cid)) : null;
+    if (!$cls) bad(404, 'Kelas tidak ditemukan.');
+    if ($method === 'POST') {
+      require_active($u);
+      $redo = clean_id(prop($body, 'renew'));
+      if ($redo) q('DELETE FROM parent_links WHERE tenant_id = ? AND class_id = ? AND student_id = ?', array($tid, $cid, $redo));
+      foreach ((array)prop(json_decode($cls['data']), 'students', array()) as $m) {
+        $sid = (string)prop($m, 'id'); if ($sid === '') continue;
+        if (!one('SELECT 1 AS x FROM parent_links WHERE tenant_id = ? AND class_id = ? AND student_id = ?', array($tid, $cid, $sid)))
+          q('INSERT INTO parent_links (token, tenant_id, class_id, student_id) VALUES (?,?,?,?)', array(bin2hex(random_bytes(12)), $tid, $cid, $sid));
+      }
+    }
+    $out = array(); foreach (rows('SELECT student_id, token, last_view, views FROM parent_links WHERE tenant_id = ? AND class_id = ?', array($tid, $cid)) as $r) $out[$r['student_id']] = array('token' => $r['token'], 'lastView' => $r['last_view'], 'views' => (int)$r['views']);
+    out(array('links' => (object)$out));
+  }
+  // orang tua: lihat perkembangan anak (tanpa login, cukup tautan rahasia)
+  if ($seg && $seg[0] === 'ortu' && isset($seg[1]) && $method === 'GET') {
+    $tok = preg_match('/^[a-f0-9]{24}$/', $seg[1]) ? $seg[1] : '';
+    $k = lock_key('ortu'); if (is_locked($k, 30)) bad(429, 'Terlalu banyak percobaan. Coba lagi nanti.');
+    $pl = $tok ? one('SELECT * FROM parent_links WHERE token = ?', array($tok)) : null;
+    if (!$pl) { add_fail($k); bad(404, 'Tautan tidak berlaku. Mintalah tautan baru kepada guru.'); }
+    $tid = (int)$pl['tenant_id']; $cid = $pl['class_id']; $sid = $pl['student_id'];
+    $t = one('SELECT * FROM tenants WHERE id = ?', array($tid)); $ti = $t ? tenant_info($t) : null;
+    if (!$ti || !$ti['active']) bad(402, 'Portal sedang tidak tersedia. Silakan hubungi guru.');
+    $doc = function ($kind, $id) use ($tid) { $r = one('SELECT data FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id)); return $r ? json_decode($r['data']) : null; };
+    $c = $doc('classes', $cid); $st = null;
+    if ($c) foreach ((array)prop($c, 'students', array()) as $m) if ((string)prop($m, 'id') === $sid) $st = $m;
+    if (!$st) bad(404, 'Data murid tidak ditemukan. Mintalah tautan baru kepada guru.');
+    q('UPDATE parent_links SET last_view = NOW(), views = views + 1 WHERE token = ?', array($tok));
+    $set = $doc('settings', 'main'); $kktp = $set && is_numeric(prop($set, 'kktp')) ? (float)$set->kktp : 75;
+    $subj = array(); foreach (rows("SELECT id, data FROM docs WHERE tenant_id = ? AND kind = 'subjects'", array($tid)) as $r) { $o = json_decode($r['data']); $subj[$r['id']] = $o ? prop($o, 'name', '') : ''; }
+    $num = function ($v) { if (is_object($v) || is_array($v)) { $v = (object)$v; $v = is_numeric(prop($v, 'final')) ? $v->final : prop($v, 'score'); } return is_numeric($v) ? round((float)$v, 1) : null; };
+    $sc = array(); foreach (rows('SELECT assessment_id, value FROM scores WHERE tenant_id = ? AND student_id = ?', array($tid, $sid)) as $r) $sc[$r['assessment_id']] = $num(json_decode($r['value']));
+    $nilai = array();
+    foreach (rows("SELECT id, data FROM docs WHERE tenant_id = ? AND kind = 'assessments'", array($tid)) as $r) {
+      $a = json_decode($r['data']); if (!$a || (string)prop($a, 'classId') !== $cid) continue;
+      $v = isset($sc[$r['id']]) ? $sc[$r['id']] : null; if ($v === null) continue;
+      $nilai[] = array('judul' => prop($a, 'title', ''), 'jenis' => prop($a, 'type', ''), 'mapel' => isset($subj[(string)prop($a, 'subjectId')]) ? $subj[(string)prop($a, 'subjectId')] : '', 'tanggal' => prop($a, 'date', ''), 'nilai' => $v, 'tuntas' => $v >= $kktp);
+    }
+    usort($nilai, function ($x, $y) { return strcmp((string)$y['tanggal'], (string)$x['tanggal']); });
+    // kehadiran semester berjalan
+    $y = (int)substr((string)prop($set, 'tahunAjaran', date('Y')), 0, 4) ?: (int)date('Y'); $gen = prop($set, 'semester') === 'genap';
+    $from = $gen ? ($y + 1) . '-01-01' : $y . '-07-01'; $to = $gen ? ($y + 1) . '-06-30' : $y . '-12-31';
+    $hadir = array('H' => 0, 'S' => 0, 'I' => 0, 'A' => 0); $absen = array();
+    foreach (rows("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'presensi'", array($tid)) as $r) {
+      $d = json_decode($r['data']); if (!$d || (string)prop($d, 'classId') !== $cid) continue; $dt = (string)prop($d, 'date');
+      if ($dt < $from || $dt > $to) continue; $mk = prop(prop($d, 'marks', new stdClass()), $sid);
+      if ($mk && isset($hadir[$mk])) { $hadir[$mk]++; if ($mk !== 'H') $absen[] = array('tanggal' => $dt, 'ket' => $mk); }
+    }
+    usort($absen, function ($x, $y) { return strcmp($y['tanggal'], $x['tanggal']); });
+    // tugas Kelas Online
+    $tugas = array(); $work = array();
+    if (has_table(db(), 'lms_work')) foreach (rows('SELECT item_id, MAX(score) s, MAX(submitted_at) t FROM lms_work WHERE tenant_id = ? AND student_id = ? AND submitted_at IS NOT NULL GROUP BY item_id', array($tid, $sid)) as $r) $work[$r['item_id']] = $r;
+    foreach (rows("SELECT id, data FROM docs WHERE tenant_id = ? AND kind = 'lmsItems'", array($tid)) as $r) {
+      $it = json_decode($r['data']); if (!$it || prop($it, 'kind') !== 'tugas' || !prop($it, 'published')) continue;
+      if (!in_array($cid, (array)prop($it, 'classIds', array()), true)) continue;
+      $only = (array)prop($it, 'studentIds', array()); if ($only && !in_array($sid, $only, true)) continue;
+      $w = isset($work[$r['id']]) ? $work[$r['id']] : null;
+      $tugas[] = array('judul' => prop($it, 'title', ''), 'batas' => prop($it, 'due', ''), 'selesai' => (bool)$w, 'nilai' => $w && $w['s'] !== null ? round((float)$w['s'], 1) : null, 'dikumpulkan' => $w ? $w['t'] : null);
+    }
+    usort($tugas, function ($x, $y) { return ($x['selesai'] - $y['selesai']) ?: strcmp((string)$y['batas'], (string)$x['batas']); });
+    // capaian rapor (bila guru sudah membuka Cetak Rapor)
+    $rapor = array(); $snap = $doc('raporsnap', 'rs_' . $cid);
+    if ($snap) foreach ((array)prop($snap, 'murid', array()) as $m) if ((string)prop($m, 'studentId') === $sid) foreach ((array)prop($m, 'mapel', array()) as $mp) if (prop($mp, 'nilai') !== null) $rapor[] = array('mapel' => prop($mp, 'nama', ''), 'nilai' => prop($mp, 'nilai'), 'predikat' => is_object(prop($mp, 'predikat')) ? trim(prop($mp->predikat, 'label', '') . ' ' . (prop($mp->predikat, 'name') ? '(' . $mp->predikat->name . ')' : '')) : (prop($mp, 'predikat') ? trim($mp->predikat . (prop($mp, 'predikatNama') ? ' (' . $mp->predikatNama . ')' : '')) : null), 'deskripsi' => prop($mp, 'deskripsi', ''));
+    $vals = array_filter(array_map(function ($x) { return $x['nilai']; }, $nilai), 'is_numeric');
+    out(array('murid' => array('nama' => prop($st, 'name', ''), 'nis' => prop($st, 'nis', ''), 'kelas' => prop($c, 'name', '')),
+      'guru' => $t['contact_name'] ?: $t['name'], 'sekolah' => $t['school'] ?: prop($set, 'schoolName', ''), 'mapel' => array_values(array_filter($subj)), 'waGuru' => $t['contact_phone'] ?: '',
+      'tahunAjaran' => prop($set, 'tahunAjaran', ''), 'semester' => prop($set, 'semester', ''), 'kktp' => $kktp,
+      'ringkas' => array('rata' => $vals ? round(array_sum($vals) / count($vals), 1) : null, 'jumlahNilai' => count($vals), 'tuntas' => count(array_filter($nilai, function ($x) { return $x['tuntas']; })),
+        'hadir' => $hadir, 'tugasBelum' => count(array_filter($tugas, function ($x) { return !$x['selesai']; }))),
+      'nilai' => array_slice($nilai, 0, 60), 'absen' => array_slice($absen, 0, 20), 'tugas' => array_slice($tugas, 0, 40), 'rapor' => $rapor, 'diperbarui' => date('c')));
   }
 
   /* ---------- Murid: status ujian setelah ditutup (tanpa token) ---------- */

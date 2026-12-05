@@ -1313,7 +1313,7 @@ body.awas-on .pwa-bar, body.awas-on .pwa-install { display: none !important; }
 .wr-go-n { font-size: 7rem; font-weight: 900; color: var(--primary); animation: wrPop .9s ease; }
 @keyframes wrPop { from { transform: scale(2); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); } }
 
-/* ===== v5.31.3: ikon menu garis berwarna, tombol tautan rapi ===== */
+/* ===== v5.32.0: ikon menu garis berwarna, tombol tautan rapi ===== */
 .svi { width: 18px; height: 18px; display: block; flex: none; }
 .nav a .ic, .nav a.active .ic { width: 32px; height: 32px; border-radius: 10px; background: hsl(var(--ih, 215) 85% 62% / .15); color: hsl(var(--ih, 215) 80% 68%); box-shadow: inset 0 0 0 1px hsl(var(--ih, 215) 80% 65% / .18); transition: transform .18s, background .18s; }
 [data-mode="light"] .nav a .ic { background: hsl(var(--ih, 215) 85% 55% / .12); color: hsl(var(--ih, 215) 70% 42%); }
@@ -1483,3 +1483,15 @@ a.alt-btn:hover::after { transform: translateX(3px); opacity: 1; }
 .foot-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .foot-links a.alt-btn { font-size: .82rem; padding: 5px 12px 5px 5px; }
 .foot-links .alt-ic { width: 24px; height: 24px; font-size: 13px; }
+
+/* ===== Portal Orang Tua (halaman guru) ===== */
+.ot-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ot-steps > div { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.ot-steps span { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--primary), var(--accent)); }
+.ot-steps b { font-size: .92rem; } .ot-steps small { color: var(--muted); font-size: .78rem; }
+.ot-table input.ot-wa { width: 150px; padding: 6px 10px; font-size: .88rem; }
+.ot-table input.ot-wa.bad { box-shadow: inset 0 0 0 2px var(--bad); }
+.ot-seq { border-radius: 14px; background: var(--surface-2); padding: 12px 14px; }
+.ot-seq-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ot-seq pre { white-space: pre-wrap; font-family: inherit; font-size: .88rem; margin: 0; max-height: 260px; overflow: auto; background: hsl(140 40% 50% / .1); padding: 10px 12px; border-radius: 10px 10px 10px 2px; }
+@media (max-width: 760px) { .ot-steps { grid-template-columns: 1fr; } }

@@ -303,6 +303,7 @@ B. VII B</pre></div></div></div>
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    family: '<circle cx="8" cy="6.5" r="3"/><circle cx="17" cy="8.5" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 20a4 4 0 0 1 8 0"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
   };
   const ico = (k, cls) => `<svg class="svi ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.file}</svg>`;
@@ -317,6 +318,7 @@ B. VII B</pre></div></div></div>
     { href: 'lms', ic: '🏫', sv: 'monitor', label: 'Kelas Online', server: true },
     { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
     { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
+    { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true, tag: 'Baru' },
     { group: 'Asesmen' },
     ...C.TYPE_ORDER.map(k => ({ href: 'asesmen/' + k, ic: T[k].icon, sv: TYPE_SVG[k], label: T[k].name, tag: T[k].short })),
     { group: 'Ujian & Kuis' },
@@ -495,6 +497,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'sekolah') out = viewSchool();
       else if (r === 'presensi') out = viewPresensi();
       else if (r === 'jurnal') out = viewJurnal();
+      else if (r === 'ortu' && S.mode === 'server') out = viewOrtu();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
@@ -2336,7 +2339,7 @@ B. VII B</pre></div></div></div>
     for (const c of s.classes) {
       if (onlyCls && c.id !== onlyCls) continue;
       const rows = c.students.map(m => ({ studentId: m.id, nama: m.name, nis: m.nis || '', nisn: m.nisn || '',
-        mapel: s.subjects.map(sj => { const r = C.studentReport(S.ctx(c.id, sj.id), m.id, m.name); return { subjectId: sj.id, nama: sj.name, nilai: C.isNum(r.nilaiAkhir) ? r.nilaiAkhir : null, predikat: r.predikat || null, deskripsi: r.deskripsi || '' }; }) }));
+        mapel: s.subjects.map(sj => { const r = C.studentReport(S.ctx(c.id, sj.id), m.id, m.name); return { subjectId: sj.id, nama: sj.name, nilai: C.isNum(r.nilaiAkhir) ? r.nilaiAkhir : null, predikat: r.predikat ? r.predikat.label : null, predikatNama: r.predikat ? r.predikat.name : null, deskripsi: r.deskripsi || '' }; }) }));
       await S.api('erapor-snap', { body: { classId: c.id, kelas: c.name, periode: S.periode(), rows } }); n++;
     }
     return n;
@@ -3510,6 +3513,108 @@ B. VII B</pre></div></div></div>
 
   /* ---- Jurnal mengajar ---- */
   let jrState = { month: ymd(new Date()).slice(0, 7), mine: true };
+  /* ================= Portal Orang Tua + kirim WhatsApp (v5.32) ================= */
+  const otState = { cls: '', tpl: 'rekap', asm: '', free: 'Yth. Bapak/Ibu orang tua/wali {nama},\n\n', links: {}, linksCls: '' };
+  const waNum = v => { let d = String(v || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return d.length >= 10 ? d : ''; };
+  const portalUrl = tok => location.origin + location.pathname.replace(/[^/]*$/, '') + 'ortu.html#' + tok;
+  function viewOrtu() {
+    setTitle('👨‍👩‍👧 Portal Orang Tua', 'Orang tua melihat nilai, kehadiran & tugas anaknya lewat tautan khusus — kirim lewat WhatsApp sekali klik');
+    renderCtx(false);
+    const s = st();
+    if (!s.classes.length) return { html: needSetup() };
+    if (!S.cls(otState.cls)) otState.cls = S.cls(s.ui.classId) ? s.ui.classId : s.classes[0].id;
+    const cls = S.cls(otState.cls), kktp = +s.settings.kktp || 75;
+    const asms = s.assessments.filter(a => a.classId === cls.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    if (otState.asm && !asms.some(a => a.id === otState.asm)) otState.asm = '';
+    if (!otState.asm && asms.length) otState.asm = (asms.find(a => (s.scores[a.id] && Object.keys(s.scores[a.id]).length)) || asms[0]).id;
+    const avgOf = m => { const vals = asms.map(a => C.toNum((s.scores[a.id] || {})[m.id])).filter(C.isNum); return vals.length ? C.round(C.mean(vals), 1) : null; };
+    const pres = (() => { const o = {}; s.presensi.filter(p => p.classId === cls.id).forEach(p => Object.entries(p.marks || {}).forEach(([sid, k]) => { o[sid] = o[sid] || { H: 0, S: 0, I: 0, A: 0 }; if (o[sid][k] !== undefined) o[sid][k]++; })); return o; })();
+    const presTxt = m => { const p = pres[m.id]; if (!p) return ''; const n = p.H + p.S + p.I + p.A; return n ? `${Math.round(p.H / n * 100)}% (S ${p.S}, I ${p.I}, A ${p.A})` : ''; };
+    const guru = (S.user || {}).name || s.settings.teacherName || 'Guru';
+    const mapel = s.subjects.map(x => x.name).join(', ');
+    const a0 = S.asm(otState.asm);
+    const msgFor = m => {
+      const link = otState.links[m.id] ? portalUrl(otState.links[m.id].token) : '';
+      const head = `Yth. Bapak/Ibu orang tua/wali *${m.name}* (kelas ${cls.name}),\n\n`;
+      const tail = `${link ? `\n\n📲 Lihat perkembangan lengkap (nilai, kehadiran, tugas):\n${link}` : ''}\n\nTerima kasih atas perhatian dan dukungannya 🙏\n— ${guru}${mapel ? ', guru ' + mapel : ''}`;
+      if (otState.tpl === 'bebas') return otState.free.replace(/\{nama\}/g, m.name).replace(/\{kelas\}/g, cls.name) + (link ? `\n\n📲 Perkembangan anak: ${link}` : '');
+      if ((otState.tpl === 'ujian' || otState.tpl === 'kktp') && a0) {
+        const v = C.toNum((s.scores[a0.id] || {})[m.id]);
+        const st2 = v === null ? 'belum mengikuti / belum dinilai' : `*${fmt(v, v % 1 ? 1 : 0)}* — ${v >= kktp ? '✅ tuntas' : `⚠️ belum mencapai KKTP ${kktp}`}`;
+        return head + `Kami sampaikan hasil *${a0.title}* (${T[a0.type].name}${a0.date ? ', ' + tglPanjang(a0.date) : ''}):\nNilai ananda: ${st2}.` + (v !== null && v < kktp ? `\n\nMohon ananda dibimbing belajar kembali di rumah. Akan ada kesempatan remedial/perbaikan.` : v !== null && v >= 90 ? `\n\nPrestasi yang sangat baik, terus semangat! 🌟` : '') + tail;
+      }
+      const av = avgOf(m), p = presTxt(m);
+      return head + `Berikut ringkasan perkembangan belajar ananda${mapel ? ' pada mapel ' + mapel : ''} semester ini:\n• Rata-rata nilai: ${av === null ? 'belum ada nilai' : `*${fmt(av, 1)}* (KKTP ${kktp})`}${p ? `\n• Kehadiran: ${p}` : ''}` + tail;
+    };
+    const targets = () => cls.students.filter(m => waNum(m.waOrtu) && (otState.tpl !== 'kktp' || (a0 && C.isNum(C.toNum((s.scores[a0.id] || {})[m.id])) && C.toNum((s.scores[a0.id] || {})[m.id]) < kktp)));
+    const lk = id => otState.linksCls === cls.id ? otState.links[id] : null;
+    const html = `
+      <div class="card ot-intro no-print"><div class="ot-steps">
+        <div><span>1</span><b>Isi nomor WA orang tua</b><small>ketik langsung di tabel, atau tempel sekaligus</small></div>
+        <div><span>2</span><b>Pilih isi pesan</b><small>rekap, hasil ujian, atau di bawah KKTP</small></div>
+        <div><span>3</span><b>Kirim lewat WhatsApp</b><small>satu per satu atau berurutan untuk semua</small></div></div></div>
+      <div class="card pr-bar no-print">
+        <label class="field"><span>Kelas</span><select id="ot-cls">${s.classes.map(c => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)} (${c.students.length})</option>`).join('')}</select></label>
+        <label class="field"><span>Isi pesan</span><select id="ot-tpl">${[['rekap', '📊 Rekap nilai & kehadiran'], ['ujian', '📝 Hasil satu penilaian'], ['kktp', '⚠️ Hanya yang di bawah KKTP'], ['bebas', '✍️ Pesan bebas / pengumuman']].map(([v, t]) => `<option value="${v}" ${otState.tpl === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${otState.tpl === 'ujian' || otState.tpl === 'kktp' ? `<label class="field" style="min-width:240px"><span>Penilaian</span><select id="ot-asm">${asms.map(a => `<option value="${a.id}" ${a.id === otState.asm ? 'selected' : ''}>${esc(a.title)}${a.date ? ' · ' + esc(a.date) : ''}</option>`).join('') || '<option value="">Belum ada penilaian</option>'}</select></label>` : ''}
+        <div class="btns" style="margin-left:auto"><button class="btn soft" data-act="ot-paste">📋 Tempel nomor WA</button><button class="btn ok" data-act="ot-bulk">📤 Kirim berurutan (${targets().length})</button></div>
+      </div>
+      ${otState.tpl === 'bebas' ? `<div class="card no-print"><label class="field"><span>Pesan (pakai <code>{nama}</code> dan <code>{kelas}</code>; tautan portal ditambahkan otomatis)</span><textarea id="ot-free" rows="5">${esc(otState.free)}</textarea></label></div>` : ''}
+      <div class="card"><div class="card-head"><h3>🏫 ${esc(cls.name)} · ${cls.students.length} murid</h3><span class="small muted" id="ot-st">Menyiapkan tautan…</span></div>
+        <div class="table-wrap"><table class="ot-table"><thead><tr><th>No</th><th>Nama murid</th><th>No. WA orang tua</th><th class="num">Rata-rata</th><th>Kehadiran</th><th>Dibuka ortu</th><th></th></tr></thead><tbody>
+        ${cls.students.map((m, i) => { const av = avgOf(m), L = lk(m.id); return `<tr data-sid="${m.id}"><td>${i + 1}</td><td><b>${esc(m.name)}</b></td>
+          <td><input class="ot-wa ${m.waOrtu && !waNum(m.waOrtu) ? 'bad' : ''}" data-wa="${m.id}" inputmode="tel" placeholder="08xx…" value="${esc(m.waOrtu || '')}"></td>
+          <td class="num">${av === null ? '<span class="muted">–</span>' : `<span class="pill ${av >= kktp ? 'ok' : 'warn'}">${fmt(av, 1)}</span>`}</td><td class="small">${esc(presTxt(m)) || '<span class="muted">–</span>'}</td>
+          <td class="small" data-seen="${m.id}">${L ? (L.views ? `👁 ${L.views}× · ${sinceText(L.lastView)}` : '<span class="muted">belum</span>') : '…'}</td>
+          <td class="btns" style="flex-wrap:nowrap"><button class="btn ok sm" data-act="ot-wa" data-id="${m.id}" title="Kirim lewat WhatsApp">💬 WA</button><button class="btn ghost sm" data-act="ot-copy" data-id="${m.id}" title="Salin tautan portal">🔗</button><button class="btn ghost sm" data-act="ot-open" data-id="${m.id}" title="Lihat seperti orang tua">👁</button><button class="btn ghost sm" data-act="ot-renew" data-id="${m.id}" title="Ganti tautan (tautan lama tidak berlaku)">↻</button></td></tr>`; }).join('')}
+        </tbody></table></div>
+        <p class="small muted" style="margin-bottom:0">🔐 Setiap murid punya tautan rahasia sendiri — orang tua tidak perlu login dan hanya bisa melihat data anaknya (tidak bisa mengubah). Tekan ↻ bila tautan tersebar ke orang lain.</p></div>`;
+    const out = {
+      html,
+      async mount(v) {
+        $('#ot-cls', v).onchange = e => { otState.cls = e.target.value; otState.asm = ''; route(); };
+        $('#ot-tpl', v).onchange = e => { otState.tpl = e.target.value; route(); };
+        const sa = $('#ot-asm', v); if (sa) sa.onchange = e => { otState.asm = e.target.value; route(); };
+        const fr = $('#ot-free', v); if (fr) fr.oninput = e => { otState.free = e.target.value; };
+        $$('[data-wa]', v).forEach(inp => inp.onchange = () => { const m = cls.students.find(x => x.id === inp.dataset.wa); if (!m) return; m.waOrtu = inp.value.trim(); inp.classList.toggle('bad', !!m.waOrtu && !waNum(m.waOrtu)); S.save(); const b = $('[data-act="ot-bulk"]'); if (b) b.textContent = `📤 Kirim berurutan (${targets().length})`; });
+        try { const r = await S.api('parent-links', { body: { classId: cls.id } }); otState.links = r.links || {}; otState.linksCls = cls.id; const stl = $('#ot-st'); if (stl) stl.textContent = '✅ Tautan portal siap untuk ' + Object.keys(otState.links).length + ' murid';
+          $$('[data-seen]', v).forEach(td => { const L = otState.links[td.dataset.seen]; td.innerHTML = L && L.views ? `👁 ${L.views}× · ${sinceText(L.lastView)}` : '<span class="muted">belum</span>'; });
+        } catch (e) { const stl = $('#ot-st'); if (stl) stl.textContent = '⚠ ' + e.message; }
+      },
+      actions: {
+        'ot-wa': el => { const m = cls.students.find(x => x.id === el.dataset.id); const n = waNum(m.waOrtu); if (!n) { toast('Isi dulu nomor WA orang tua ' + m.name + '.', 'bad'); const i = $(`[data-wa="${m.id}"]`); if (i) i.focus(); return; } window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(msgFor(m)), '_blank'); },
+        'ot-copy': el => { const L = otState.links[el.dataset.id]; if (!L) return toast('Tautan belum siap.', 'bad'); navigator.clipboard && navigator.clipboard.writeText(portalUrl(L.token)); toast('Tautan portal disalin.'); },
+        'ot-open': el => { const L = otState.links[el.dataset.id]; if (!L) return toast('Tautan belum siap.', 'bad'); window.open(portalUrl(L.token), '_blank'); },
+        'ot-renew': async el => { if (!await confirmBox('Ganti tautan portal murid ini? Tautan lama langsung tidak berlaku — kirim ulang tautan baru ke orang tua.', '↻ Ganti tautan')) return; try { const r = await S.api('parent-links', { body: { classId: cls.id, renew: el.dataset.id } }); otState.links = r.links; toast('Tautan baru dibuat.'); route(); } catch (e) { toast(e.message, 'bad'); } },
+        'ot-paste': () => {
+          const m = modal(`<h2>📋 Tempel nomor WA orang tua</h2><p class="small muted" style="margin-top:0">Salin dari Excel/Dapodik. Satu baris satu murid: <b>Nama ⇥ Nomor</b> (dicocokkan dengan nama), atau <b>nomor saja</b> sesuai urutan murid di kelas.</p>
+            <textarea id="op-t" rows="10" placeholder="Andi Pratama	081234567890&#10;Budi Santoso	0852xxxxxxx"></textarea><div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="op-ok">Simpan</button></div>`, { wide: true });
+          $('#op-ok', m).onclick = () => {
+            const lines = $('#op-t', m).value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); let n = 0;
+            const norm = x => x.toLowerCase().replace(/[^a-z]/g, '');
+            lines.forEach((ln, i) => { const num = (ln.match(/(\+?\d[\d\s-]{8,})/) || [])[1]; if (!num) return; const name = ln.replace(num, '').replace(/[\t;,|]+/g, ' ').trim();
+              const st3 = name && /[a-z]/i.test(name) ? cls.students.find(x => norm(x.name) === norm(name)) || cls.students.find(x => norm(x.name).includes(norm(name)) || norm(name).includes(norm(x.name))) : cls.students[i];
+              if (st3) { st3.waOrtu = num.replace(/[\s-]/g, ''); n++; } });
+            S.save(); closeModal(); toast(n + ' nomor WA tersimpan.'); route();
+          };
+        },
+        'ot-bulk': () => {
+          const list = targets(); if (!list.length) return toast(otState.tpl === 'kktp' ? 'Tidak ada murid di bawah KKTP yang punya nomor WA.' : 'Belum ada nomor WA orang tua. Isi dulu di tabel.', 'bad');
+          let i = 0;
+          const m = modal(`<h2>📤 Kirim berurutan</h2><p class="small muted" style="margin-top:0">WhatsApp hanya mengizinkan satu pesan per klik. Tekan tombol hijau, kirim di WhatsApp, lalu kembali ke sini untuk murid berikutnya.</p>
+            <div class="ot-seq"><div class="ot-seq-h"><b id="sq-n"></b><span class="pill" id="sq-c"></span></div><pre id="sq-msg"></pre></div>
+            <div class="bar" style="margin:10px 0"><i id="sq-bar" style="width:0"></i></div>
+            <div class="foot"><button class="btn ghost" data-close>Selesai</button><button class="btn ghost" id="sq-skip">Lewati</button><button class="btn ok lg" id="sq-go">💬 Kirim ke WhatsApp</button></div>`, { wide: true, sticky: true });
+          const show = () => { if (i >= list.length) { closeModal(); toast('Semua pesan sudah dibuka di WhatsApp (' + list.length + ').'); return; } const st3 = list[i]; $('#sq-n', m).textContent = st3.name; $('#sq-c', m).textContent = (i + 1) + ' / ' + list.length; $('#sq-msg', m).textContent = msgFor(st3); $('#sq-bar', m).style.width = (i / list.length * 100) + '%'; };
+          $('#sq-go', m).onclick = () => { const st3 = list[i]; window.open('https://wa.me/' + waNum(st3.waOrtu) + '?text=' + encodeURIComponent(msgFor(st3)), '_blank'); i++; show(); };
+          $('#sq-skip', m).onclick = () => { i++; show(); };
+          show();
+        }
+      }
+    };
+    return out;
+  }
+
   function viewJurnal() {
     setTitle('📓 Jurnal Mengajar', 'Catatan setiap pertemuan: materi, kegiatan, dan murid yang tidak hadir (otomatis dari presensi). Bisa dicetak per bulan untuk supervisi.');
     renderCtx(false);
