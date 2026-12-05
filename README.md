@@ -136,6 +136,12 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Paket Sekolah & Projek P5/Kokurikuler (v5.38)
+
+- **Paket Sekolah**: satu pembayaran untuk banyak guru. Pemilik membuat paket di *Panel Pemilik → Harga & Rekening* dengan kolom **Jumlah guru** > 0 (0 = paket perorangan). Koordinator (kepala sekolah/operator) membeli paket di menu **Langganan**, lalu membagikan **kode gabung** (bisa via WhatsApp) ke rekan guru. Guru memasukkan kode di menu Langganan → langganannya langsung aktif mengikuti paket. Koordinator melihat kuota terpakai, ringkasan aktivitas tiap guru (kelas, murid, asesmen, materi — tanpa membuka data pribadi guru), bisa mengganti kode, dan mengeluarkan guru. Pemilik dapat membuat/mengatur paket sekolah secara manual (kuota, masa aktif, hentikan).
+- **Projek P5 & Kokurikuler** (menu Nilai & Rapor): pilih kerangka *Projek P5* (6 dimensi + elemen + sub-elemen) atau *Kokurikuler* (8 dimensi profil lulusan), atur tema, kelas, dan kalimat target capaian. Nilai tiap murid dengan sekali ketuk (BB → MB → BSH → SB), isi satu kolom sekaligus, dan buat **catatan proses otomatis** dari capaian. Cetak **Rapor Projek** A4 per murid (beberapa projek sekaligus) lengkap dengan kop, keterangan tingkat pencapaian, dan tanda tangan orang tua, wali kelas, serta kepala sekolah.
+- Tabel baru `school_groups` serta kolom `tenants.group_id` & `payments.seats` dibuat otomatis; data lama tidak diubah.
+
 ## Jadwal Ujian, Sertifikat QR & Simulasi ANBK (v5.37)
 
 - **Jadwal & Kalender Ujian** (menu Ujian & Kuis): kalender bulanan + agenda, jenis ujian berwarna (Harian, STS, SAS, SAT, ANBK, Praktik), filter per kelas, ekspor `.ics` (Google Calendar/HP), dan cetak jadwal resmi berkop sekolah + tanda tangan kepala sekolah. Jadwal 2 minggu ke depan tampil di beranda guru, dan jadwal kelas otomatis muncul di portal murid & orang tua.

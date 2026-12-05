@@ -278,6 +278,19 @@ function schema() {
       INDEX tb (tenant_id, batch),
       INDEX ts (tenant_id, student_id)
     )$e",
+    "CREATE TABLE IF NOT EXISTS school_groups (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      owner_tid INT UNSIGNED NOT NULL,
+      name VARCHAR(200) NOT NULL DEFAULT '',
+      code VARCHAR(16) NOT NULL,
+      seats INT NOT NULL DEFAULT 1,
+      paid_until DATETIME NULL,
+      plan_id VARCHAR(32) NOT NULL DEFAULT '',
+      suspended TINYINT NOT NULL DEFAULT 0,
+      created_ms BIGINT NOT NULL DEFAULT 0,
+      UNIQUE KEY code (code),
+      UNIQUE KEY owner_tid (owner_tid)
+    )$e",
     "CREATE TABLE IF NOT EXISTS login_fails (
       k VARCHAR(190) NOT NULL PRIMARY KEY,
       n INT NOT NULL DEFAULT 0,
@@ -312,6 +325,9 @@ function migrate($pdo = null) {
   // v5.35: pembayaran otomatis & referal — kolom baru saja, data lama tetap
   if (has_table($pdo, 'payments') && !has_column($pdo, 'payments', 'method')) $pdo->exec("ALTER TABLE payments ADD method VARCHAR(16) NOT NULL DEFAULT 'manual', ADD order_id VARCHAR(64) NULL, ADD pay_url TEXT NULL, ADD gateway_ref VARCHAR(100) NULL, ADD discount INT NOT NULL DEFAULT 0, ADD ref_code VARCHAR(16) NULL, ADD INDEX (order_id)");
   if (has_table($pdo, 'tenants') && !has_column($pdo, 'tenants', 'ref_code')) $pdo->exec('ALTER TABLE tenants ADD ref_code VARCHAR(16) NULL, ADD referred_by INT UNSIGNED NULL, ADD ref_rewarded TINYINT NOT NULL DEFAULT 0, ADD ref_days INT NOT NULL DEFAULT 0, ADD UNIQUE KEY ref_code (ref_code), ADD INDEX (referred_by)');
+  // v5.38: paket sekolah — kolom baru saja
+  if (has_table($pdo, 'tenants') && !has_column($pdo, 'tenants', 'group_id')) $pdo->exec('ALTER TABLE tenants ADD group_id INT UNSIGNED NULL, ADD INDEX (group_id)');
+  if (has_table($pdo, 'payments') && !has_column($pdo, 'payments', 'seats')) $pdo->exec('ALTER TABLE payments ADD seats INT NOT NULL DEFAULT 0');
   if ($hadUsers && !has_column($pdo, 'users', 'tenant_id')) {
     $pdo->exec('ALTER TABLE users ADD tenant_id INT UNSIGNED NULL AFTER id, ADD is_super TINYINT NOT NULL DEFAULT 0 AFTER role, MODIFY username VARCHAR(150) NOT NULL');
     foreach (array('docs' => 'kind, id', 'scores' => 'assessment_id, student_id', 'submissions' => 'assessment_id, student_id') as $t => $pk) {
@@ -363,6 +379,7 @@ function public_platform() {
   $p = platform();
   return array('brand' => $p['brand'], 'tagline' => $p['tagline'], 'trialDays' => (int)$p['trialDays'], 'plans' => $p['plans'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email'], 'refDiscount' => (int)$p['refDiscount'], 'refTrialBonus' => (int)$p['refTrialBonus']);
 }
+function plan_seats($p) { return isset($p['seats']) ? max(0, (int)$p['seats']) : 0; }
 function find_plan($id) { foreach (platform()['plans'] as $p) if ($p['id'] === $id) return $p; return null; }
 
 /* ================= sekolah (tenant) & langganan ================= */
@@ -371,6 +388,12 @@ function tenant_info($t) {
   if (!$t) return null;
   $unlimited = $t['paid_until'] === null;
   $until = $unlimited ? null : strtotime($t['paid_until']);
+  // v5.38: anggota paket sekolah memakai masa aktif paket bila lebih panjang
+  $grp = (function_exists('grup_of') && !empty($t['group_id'])) ? grup_of($t) : null; $viaGroup = false;
+  if ($grp && !$unlimited && !(int)$grp['suspended']) {
+    if ($grp['paid_until'] === null) { $unlimited = true; $until = null; $viaGroup = true; }
+    elseif (strtotime($grp['paid_until']) > $until) { $until = strtotime($grp['paid_until']); $viaGroup = true; $t['plan'] = 'sekolah'; }
+  }
   $active = !$t['suspended'] && ($unlimited || $until >= time());
   $status = $t['suspended'] ? 'suspended' : ($unlimited ? 'unlimited' : (!$active ? 'expired' : ($t['plan'] === 'trial' ? 'trial' : 'active')));
   return array(
@@ -378,7 +401,8 @@ function tenant_info($t) {
     'kind' => isset($t['kind']) ? $t['kind'] : 'sekolah', 'school' => isset($t['school']) ? $t['school'] : null,
     'paidUntil' => $unlimited ? null : date('c', $until),
     'daysLeft' => $unlimited ? null : max(0, (int)ceil(($until - time()) / 86400)),
-    'uniqueCode' => 100 + ((int)$t['id'] * 37) % 900
+    'uniqueCode' => 100 + ((int)$t['id'] * 37) % 900,
+    'group' => $grp ? array('name' => $grp['name'], 'owner' => (int)$grp['owner_tid'] === (int)$t['id'], 'via' => $viaGroup) : null
   );
 }
 

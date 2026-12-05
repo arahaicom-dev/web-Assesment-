@@ -274,6 +274,7 @@ B. VII B</pre></div></div></div>
   const ICO = {
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+    sprout: '<path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 14c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6a5 5 0 0 1 5 5.4"/>',
     monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5l4 1.5-4 1.5z"/>',
     idcard: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16a3 3 0 0 1 6 0M14 10h4M14 14h3"/>',
@@ -343,6 +344,7 @@ B. VII B</pre></div></div></div>
     { group: 'Nilai & Rapor' },
     { href: 'rekap', ic: '🧮', sv: 'calc', label: 'Rekap Nilai Rapor' },
     { href: 'leger', ic: '🏆', sv: 'trophy', label: 'Leger Nilai' },
+    { href: 'projek', ic: '🌱', sv: 'sprout', label: 'Projek P5 & Kokurikuler', tag: 'Baru' },
     { href: 'rapor', ic: '📘', sv: 'file', label: 'Cetak Rapor' },
     { group: 'Akun & Pengaturan' },
     { href: 'akun', ic: '👤', sv: 'user', label: 'Akun Saya', server: true },
@@ -510,6 +512,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'juara' && S.mode === 'server') out = viewJuara();
       else if (r === 'ai' && S.mode === 'server') out = viewAI();
       else if (r === 'jadwal') out = viewJadwal();
+      else if (r === 'projek') out = viewProjek(parts[1] || '');
       else if (r === 'sertifikat' && S.mode === 'server') out = viewSertifikat();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
@@ -2692,13 +2695,16 @@ B. VII B</pre></div></div></div>
             <div class="card stat stat-txt tilt"><div class="blob"><span>📅</span></div><div class="z1"><div class="lbl">Aktif sampai</div><div class="num">${sb.status === 'unlimited' ? '∞ Selamanya' : tgl(sb.paidUntil)}</div>${sb.status !== 'unlimited' && sb.daysLeft !== null && sb.daysLeft !== undefined ? `<div class="sub">sisa ${sb.daysLeft} hari</div>` : ''}</div></div>
           </div>
           ${sb.status === 'unlimited' ? '<div class="card"><p style="margin:0">Sekolah ini tidak memiliki batas waktu langganan.</p></div>' : `
-          <h2 style="margin:24px 0 12px">Pilih Paket</h2>
-          <div class="grid g3">${d.plans.map((p, i) => `<div class="card tilt plan-card ${i === 1 ? 'featured' : ''}"><div class="z1">
+          ${sb.group && sb.group.via ? `<div class="note ok" style="margin-top:18px">🏫 Langganan Anda ditanggung <b>Paket Sekolah ${esc(sb.group.name)}</b>. Anda tidak perlu membayar sendiri selama paket sekolah aktif.</div><div id="grup-card" class="grup-wrap"></div>
+          <details class="ind-plans"><summary>Lihat paket perorangan</summary>` : ''}
+          <h2 style="margin:24px 0 12px">Pilih Paket${d.plans.some(x => x.seats > 0) ? ' Perorangan' : ''}</h2>
+          <div class="grid g3">${d.plans.filter(x => !(x.seats > 0)).map((p, i) => `<div class="card tilt plan-card ${i === 1 ? 'featured' : ''}"><div class="z1">
             ${i === 1 ? '<span class="pill ok" style="position:absolute;top:14px;right:14px">Populer</span>' : ''}
             <h3>${esc(p.name)}</h3>${d.refDiscount ? `<div class="small"><s class="muted">${rupiah(p.price)}</s> <span class="pill ok">-${d.refDiscount}% referal</span></div><div class="price">${rupiah(p.price - Math.round(p.price * d.refDiscount / 100))}</div>` : `<div class="price">${rupiah(p.price)}</div>`}<div class="small muted">untuk ${p.months} bulan${p.months > 1 ? ` · ±${rupiah(p.price / p.months)}/bulan` : ''}</div>
             <p class="small" style="min-height:2.6em">${esc(p.desc || '')}</p>
             ${d.isAdmin ? `<button class="btn ${i === 1 ? '' : 'soft'}" style="width:100%" data-act="pay" data-id="${esc(p.id)}">${d.gateway !== 'off' ? '⚡ Bayar & Aktif Otomatis' : 'Pilih Paket Ini'}</button>` : '<div class="small muted">Hanya admin sekolah yang dapat membayar.</div>'}
           </div></div>`).join('')}</div>
+          ${sb.group && sb.group.via ? '</details>' : '<div id="grup-card" class="grup-wrap"></div>'}
           ${d.gateway !== 'off' ? '<p class="small muted" style="margin:10px 2px 0">⚡ Bayar dengan QRIS, Virtual Account (BCA, BRI, BNI, Mandiri, dll.), e-wallet, atau kartu — langganan <b>langsung aktif</b> tanpa perlu kirim bukti.</p>' : ''}`}
           <div class="card ref-card" id="ref-card" style="margin-top:18px"><p class="muted small" style="margin:0">Memuat program ajak teman…</p></div>
           <div class="card" style="margin-top:18px"><div class="card-head"><h3>Riwayat Pembayaran</h3>${waLink ? `<a class="btn ok sm" target="_blank" href="${waLink}">💬 Hubungi Admin</a>` : ''}</div>
@@ -2707,7 +2713,7 @@ B. VII B</pre></div></div></div>
             </tbody></table></div>` : '<p class="muted small" style="margin:0">Belum ada pembayaran.</p>'}</div>`;
         bindTilt(v);
         out.data = d;
-        drawRef(); 
+        drawRef(); drawGrup(d);
         const bm = location.hash.match(/bayar=(\d+)/); if (bm) { history.replaceState(null, '', '#/langganan'); payWatch(+bm[1]); }
       },
       actions: {
@@ -2716,7 +2722,7 @@ B. VII B</pre></div></div></div>
           if (d.gateway !== 'off') {
             const disc = Math.round(p.price * (d.refDiscount || 0) / 100);
             const m = modal(`<h2>Bayar Paket ${esc(p.name)}</h2>
-              <div class="pay-box"><div class="small muted">Total</div><div class="score-big" style="font-size:2.4rem">${rupiah(p.price - disc)}</div>${disc ? `<div class="small muted"><s>${rupiah(p.price)}</s> · potongan referal ${d.refDiscount}%</div>` : ''}<div class="small muted">Masa aktif +${p.months} bulan</div></div>
+              <div class="pay-box"><div class="small muted">Total</div><div class="score-big" style="font-size:2.4rem">${rupiah(p.price - disc)}</div>${disc ? `<div class="small muted"><s>${rupiah(p.price)}</s> · potongan referal ${d.refDiscount}%</div>` : ''}<div class="small muted">${p.seats > 0 ? `🏫 Paket sekolah untuk ${p.seats} guru · ${p.months} bulan` : `Masa aktif +${p.months} bulan`}</div></div>
               <button class="pay-opt main" id="po-auto"><span class="pay-ic">⚡</span><span><b>Bayar otomatis</b><small>QRIS, Virtual Account bank, e-wallet (GoPay, OVO, DANA, ShopeePay), kartu. <b>Langsung aktif</b>, tanpa kirim bukti.</small></span><span class="chev">›</span></button>
               <button class="pay-opt" id="po-man"><span class="pay-ic">🧾</span><span><b>Bayar manual</b><small>QRIS statis / transfer bank, lalu unggah bukti. Aktif setelah diperiksa admin.</small></span><span class="chev">›</span></button>
               ${refInputHTML(d)}
@@ -2756,6 +2762,68 @@ B. VII B</pre></div></div></div>
       };
       tick();
     };
+    /* ---- Paket Sekolah (v5.38) ---- */
+    const drawGrup = async d => {
+      const box = $('#grup-card'); if (!box) return;
+      const sp = d.plans.filter(x => x.seats > 0);
+      let r; try { r = await S.api('grup'); } catch (e) { box.innerHTML = ''; return; }
+      const g = r.group;
+      const planCards = sp.length ? `<div class="grid g3 gp-plans">${sp.map(p => `<div class="card plan-card gp-plan"><div class="z1"><span class="pill pri" style="position:absolute;top:14px;right:14px">${p.seats} guru</span>
+          <h3>${esc(p.name)}</h3><div class="price">${rupiah(p.price)}</div><div class="small muted">untuk ${p.months} bulan · ±${rupiah(p.price / p.seats / Math.max(1, p.months))}/guru/bulan</div>
+          <p class="small" style="min-height:2.6em">${esc(p.desc || '')}</p>
+          ${d.isAdmin && (!g || r.isOwner) ? `<button class="btn ${g ? 'soft' : ''}" style="width:100%" data-act="pay" data-id="${esc(p.id)}">${g ? '🔁 Perpanjang / ubah kuota' : '🏫 Beli Paket Sekolah'}</button>` : ''}</div></div>`).join('')}</div>` : '';
+      if (!g) {
+        box.innerHTML = `<h2 style="margin:28px 0 6px">🏫 Paket Sekolah</h2><p class="muted" style="margin:0 0 14px">Satu pembayaran untuk banyak guru. Koordinator (kepala sekolah/operator) membeli paket, lalu membagikan <b>kode gabung</b> ke rekan guru. Data tiap guru tetap terpisah & privat.</p>
+          ${planCards}
+          <div class="card gp-join"><div class="gp-join-ic">🔑</div><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">Punya kode Paket Sekolah?</h3><p class="small muted" style="margin:0">Masukkan kode dari koordinator sekolah Anda — langganan Anda langsung ikut aktif.</p></div>
+            <div class="btns"><input id="gp-code" maxlength="12" placeholder="SKXXXXXX" style="max-width:170px;text-transform:uppercase;font-weight:700;letter-spacing:.08em"><button class="btn" id="gp-join">Gabung</button></div></div>`;
+        const b = $('#gp-join', box); if (b) b.onclick = async () => {
+          const code = $('#gp-code', box).value.trim(); if (!code) return toast('Masukkan kode paket sekolah.', 'bad');
+          b.disabled = true;
+          try { const x = await S.api('grup/gabung', { body: { code } }); S.subscription = x.subscription; renderUserBox(); toast('Berhasil bergabung ke Paket Sekolah ' + x.group.name + ' 🎉'); route(); }
+          catch (e) { b.disabled = false; toast(e.message, 'bad'); }
+        };
+        return;
+      }
+      const until = g.paidUntil ? tgl(g.paidUntil) : 'Tanpa batas';
+      const head = `<div class="gp-hero ${g.active ? '' : 'off'}"><div class="gp-hero-ic">🏫</div><div style="flex:1;min-width:200px"><div class="small" style="opacity:.85">Paket Sekolah${r.isOwner ? ' · Anda koordinator' : ''}</div><h2 style="margin:2px 0 4px">${esc(g.name)}</h2>
+          <div class="small" style="opacity:.9">${g.active ? `Aktif sampai <b>${until}</b>${g.daysLeft !== null ? ` · sisa ${g.daysLeft} hari` : ''}` : '⛔ Paket sudah berakhir — minta koordinator memperpanjang'}${r.isOwner ? '' : ` · Koordinator: ${esc(g.owner)}`}</div></div>
+          <div class="gp-seat"><b>${g.used}</b><span>/ ${g.seats} guru</span><i style="--p:${Math.min(100, Math.round(g.used / Math.max(1, g.seats) * 100))}%"></i></div></div>`;
+      if (!r.isOwner) {
+        box.innerHTML = `<h2 style="margin:28px 0 12px">🏫 Paket Sekolah</h2>${head}<div class="btns" style="margin-top:10px"><button class="btn ghost sm" id="gp-leave">Keluar dari paket sekolah</button></div>`;
+        $('#gp-leave', box).onclick = async () => { if (!await confirmBox('Keluar dari paket sekolah? Data Anda tetap aman, tetapi langganan kembali memakai masa aktif pribadi Anda.', 'Keluar')) return; try { await S.api('grup/keluar', { body: {} }); toast('Anda sudah keluar dari paket sekolah.'); route(); } catch (e) { toast(e.message, 'bad'); } };
+        return;
+      }
+      const link = location.origin + location.pathname.replace(/app\.html.*$/, '') + 'app.html#/langganan';
+      const msg = `Assalamu'alaikum Bapak/Ibu guru 🙏\nSekolah kita sudah berlangganan *${(S.platform || {}).brand || 'Asesmen Merdeka'}* (Paket Sekolah ${g.name}).\n\n1. Daftar/masuk akun guru: ${location.origin + location.pathname.replace(/app\.html.*$/, '')}\n2. Buka menu *Langganan* → *Punya kode Paket Sekolah?*\n3. Masukkan kode: *${g.code}*\n\nLangganan Bapak/Ibu langsung aktif. Terima kasih.`;
+      const ago = t => { if (!t) return '<span class="muted">belum ada</span>'; const dd = Math.floor((Date.now() - new Date(t)) / 864e5); return dd <= 0 ? 'hari ini' : dd === 1 ? 'kemarin' : dd + ' hari lalu'; };
+      const M = r.members || [];
+      const tot = k => M.reduce((a, x) => a + (x[k] || 0), 0);
+      box.innerHTML = `<h2 style="margin:28px 0 12px">🏫 Paket Sekolah</h2>${head}
+        <div class="grid g2 gp-grid" style="margin-top:14px">
+          <div class="card gp-codebox"><div class="small muted">Kode gabung untuk rekan guru</div><div class="gp-code" id="gp-c">${esc(g.code)}</div>
+            <div class="btns"><button class="btn ok sm" id="gp-wa">💬 Bagikan via WhatsApp</button><button class="btn soft sm" id="gp-copy">📋 Salin kode</button><button class="btn ghost sm" id="gp-new" title="Kode lama tidak berlaku lagi">🔄 Ganti kode</button></div>
+            <p class="small muted" style="margin:10px 0 0">Guru yang sudah bergabung tidak terpengaruh bila kode diganti. Sisa kuota: <b>${Math.max(0, g.seats - g.used)} guru</b>.</p></div>
+          <div class="card"><div class="small muted" style="margin-bottom:8px">Ringkasan seluruh guru</div>
+            <div class="gp-sum"><div><b>${M.length}</b><small>guru</small></div><div><b>${tot('classes')}</b><small>kelas</small></div><div><b>${tot('students')}</b><small>murid</small></div><div><b>${tot('assessments')}</b><small>asesmen</small></div><div><b>${tot('materi')}</b><small>materi</small></div><div><b>${tot('jurnal')}</b><small>jurnal</small></div></div>
+            <div class="btns" style="margin-top:12px"><button class="btn ghost sm" id="gp-name">✏️ Ubah nama sekolah</button></div></div>
+        </div>
+        <div class="card" style="margin-top:14px"><div class="card-head"><h3>Guru dalam paket</h3><span class="small muted">Data tiap guru tetap privat — di sini hanya ringkasan</span></div>
+          <div class="table-wrap"><table class="gp-table"><thead><tr><th>Guru</th><th>Mapel</th><th class="num">Kelas</th><th class="num">Murid</th><th class="num">Asesmen</th><th class="num">Bank soal</th><th class="num">Materi</th><th>Terakhir aktif</th><th></th></tr></thead><tbody>
+          ${M.map(x => `<tr><td><b>${esc(x.name)}</b>${x.owner ? ' <span class="pill pri">Koordinator</span>' : ''}<div class="small muted">${esc(x.email || '')}</div></td><td class="small">${esc(x.mapel.join(', ') || '-')}</td>
+            <td class="num">${x.classes}</td><td class="num">${x.students}</td><td class="num">${x.assessments}</td><td class="num">${x.questionSets}</td><td class="num">${x.materi}</td><td class="small">${ago(x.lastActive)}</td>
+            <td>${x.owner ? '' : `<button class="btn ghost sm" data-gp-rm="${x.id}" data-n="${esc(x.name)}" title="Keluarkan dari paket">✕</button>`}</td></tr>`).join('')}
+          </tbody></table></div></div>
+        ${sp.length ? `<h3 style="margin:22px 0 10px">Perpanjang atau tambah kuota</h3>${planCards}` : ''}`;
+      $('#gp-wa', box).onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+      $('#gp-copy', box).onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(g.code) : Promise.reject()).then(() => toast('Kode disalin.'), () => prompt('Salin kode ini:', g.code));
+      $('#gp-new', box).onclick = async () => { if (!await confirmBox('Buat kode gabung baru? Kode lama langsung tidak berlaku.', 'Ganti kode')) return; try { await S.api('grup/kode', { body: {} }); toast('Kode baru dibuat.'); drawGrup(d); } catch (e) { toast(e.message, 'bad'); } };
+      $('#gp-name', box).onclick = () => {
+        const m = modal(`<h2>Nama Sekolah</h2><label class="field"><span>Nama yang tampil untuk guru anggota</span><input id="gn" value="${esc(g.name)}"></label><div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="gn-ok">Simpan</button></div>`);
+        $('#gn-ok', m).onclick = async () => { try { await S.api('grup/nama', { body: { name: $('#gn', m).value } }); closeModal(); drawGrup(d); } catch (e) { toast(e.message, 'bad'); } };
+      };
+      $$('[data-gp-rm]', box).forEach(b => b.onclick = async () => { if (!await confirmBox(`Keluarkan ${esc(b.dataset.n)} dari paket sekolah? Data guru tersebut tetap aman, hanya langganannya tidak lagi ditanggung paket.`, 'Keluarkan')) return; try { await S.api('grup/keluarkan', { body: { tenantId: +b.dataset.gpRm } }); toast('Guru dikeluarkan dari paket.'); drawGrup(d); } catch (e) { toast(e.message, 'bad'); } });
+    };
     /* ---- program ajak teman ---- */
     const drawRef = async () => {
       const box = $('#ref-card'); if (!box) return;
@@ -2790,7 +2858,7 @@ B. VII B</pre></div></div></div>
             <label class="field"><span>Foto / screenshot bukti pembayaran</span><input type="file" id="pf" accept="image/*"></label>
             <img id="pf-prev" class="hidden" style="max-height:200px;border-radius:12px;margin-bottom:10px">
             <label class="field"><span>Catatan (opsional)</span><input id="pn" placeholder="mis. transfer dari rekening a.n. …"></label>
-            <p class="small muted">Setelah diverifikasi admin, masa aktif bertambah ${p.months} bulan secara otomatis.</p>
+            <p class="small muted">${p.seats > 0 ? `Setelah diverifikasi admin, Paket Sekolah untuk ${p.seats} guru aktif ${p.months} bulan dan Anda mendapat kode gabung untuk dibagikan ke rekan guru.` : `Setelah diverifikasi admin, masa aktif bertambah ${p.months} bulan secara otomatis.`}</p>
             <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn ok" id="p-ok">Kirim Bukti Pembayaran</button></div>`, { noFocus: true });
           bindRefInput(m, () => { closeModal(); manualPay(out.data, p); });
           const cp = $('[data-copy]', m); if (cp) cp.onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(() => toast('Nominal ' + cp.dataset.copy + ' disalin.')).catch(() => prompt('Nominal:', cp.dataset.copy));
@@ -3752,6 +3820,257 @@ B. VII B</pre></div></div></div>
   const jdMapel = j => (S.subj(j.subjectId) || {}).name || '';
   const jdTime = j => (j.start || '') + (j.end ? '–' + j.end : '');
   /** Kartu "ujian terdekat" untuk Beranda. */
+  /* ---------- Projek P5 & Kokurikuler (v5.38) ---------- */
+  const PJ_LV = [
+    ['BB', 'Belum Berkembang', '#ef4444', 'Murid masih membutuhkan bimbingan dalam mengembangkan perilaku/kemampuan ini.'],
+    ['MB', 'Mulai Berkembang', '#f59e0b', 'Murid mulai mengembangkan kemampuan ini, tetapi belum konsisten.'],
+    ['BSH', 'Berkembang Sesuai Harapan', '#10b981', 'Murid sudah mengembangkan kemampuan ini dan menunjukkannya secara konsisten.'],
+    ['SB', 'Sangat Berkembang', '#3b82f6', 'Murid mengembangkan kemampuan ini melampaui harapan.']
+  ];
+  const PJ_LVK = Object.fromEntries(PJ_LV.map((x, i) => [x[0], i]));
+  const PJ_P5 = [
+    { k: 'iman', n: 'Beriman, Bertakwa kepada Tuhan YME, dan Berakhlak Mulia', c: '#0ea5e9', el: [
+      ['Akhlak beragama', ['Mengenal dan mencintai Tuhan Yang Maha Esa', 'Pemahaman agama/kepercayaan', 'Pelaksanaan ritual ibadah']],
+      ['Akhlak pribadi', ['Integritas', 'Merawat diri secara fisik, mental, dan spiritual']],
+      ['Akhlak kepada manusia', ['Mengutamakan persamaan dengan orang lain dan menghargai perbedaan', 'Berempati kepada orang lain']],
+      ['Akhlak kepada alam', ['Memahami keterhubungan ekosistem bumi', 'Menjaga lingkungan alam sekitar']],
+      ['Akhlak bernegara', ['Melaksanakan hak dan kewajiban sebagai warga negara Indonesia']]] },
+    { k: 'bineka', n: 'Berkebinekaan Global', c: '#8b5cf6', el: [
+      ['Mengenal dan menghargai budaya', ['Mendalami budaya dan identitas budaya', 'Mengeksplorasi dan membandingkan pengetahuan budaya, kepercayaan, serta praktiknya', 'Menumbuhkan rasa menghormati terhadap keanekaragaman budaya']],
+      ['Komunikasi dan interaksi antarbudaya', ['Berkomunikasi antarbudaya', 'Mempertimbangkan dan menumbuhkan berbagai perspektif']],
+      ['Refleksi dan tanggung jawab terhadap pengalaman kebinekaan', ['Refleksi terhadap pengalaman kebinekaan', 'Menghilangkan stereotip dan prasangka', 'Menyelaraskan perbedaan budaya']],
+      ['Berkeadilan sosial', ['Aktif membangun masyarakat yang inklusif, adil, dan berkelanjutan', 'Berpartisipasi dalam proses pengambilan keputusan bersama', 'Memahami peran individu dalam demokrasi']]] },
+    { k: 'gotong', n: 'Bergotong Royong', c: '#f97316', el: [
+      ['Kolaborasi', ['Kerja sama', 'Komunikasi untuk mencapai tujuan bersama', 'Saling-ketergantungan positif', 'Koordinasi sosial']],
+      ['Kepedulian', ['Tanggap terhadap lingkungan sosial', 'Persepsi sosial']],
+      ['Berbagi', ['Berbagi']]] },
+    { k: 'mandiri', n: 'Mandiri', c: '#10b981', el: [
+      ['Pemahaman diri dan situasi yang dihadapi', ['Mengenali kualitas dan minat diri serta tantangan yang dihadapi', 'Mengembangkan refleksi diri']],
+      ['Regulasi diri', ['Regulasi emosi', 'Penetapan tujuan belajar, prestasi, dan pengembangan diri serta rencana strategis untuk mencapainya', 'Menunjukkan inisiatif dan bekerja secara mandiri', 'Mengembangkan pengendalian dan disiplin diri', 'Percaya diri, tangguh (resilient), dan adaptif']]] },
+    { k: 'nalar', n: 'Bernalar Kritis', c: '#ef4444', el: [
+      ['Memperoleh dan memproses informasi dan gagasan', ['Mengajukan pertanyaan', 'Mengidentifikasi, mengklarifikasi, dan mengolah informasi dan gagasan']],
+      ['Menganalisis dan mengevaluasi penalaran dan prosedurnya', ['Menganalisis dan mengevaluasi penalaran dan prosedurnya']],
+      ['Refleksi pemikiran dan proses berpikir', ['Merefleksi dan mengevaluasi pemikirannya sendiri']]] },
+    { k: 'kreatif', n: 'Kreatif', c: '#eab308', el: [
+      ['Menghasilkan gagasan yang orisinal', ['Menghasilkan gagasan yang orisinal']],
+      ['Menghasilkan karya dan tindakan yang orisinal', ['Menghasilkan karya dan tindakan yang orisinal']],
+      ['Memiliki keluwesan berpikir dalam mencari alternatif solusi permasalahan', ['Memiliki keluwesan berpikir dalam mencari alternatif solusi permasalahan']]] }
+  ];
+  /* 8 dimensi profil lulusan; indikator hanya usulan — guru bebas mengubah kalimat target */
+  const PJ_KK = [
+    { k: 'iman', n: 'Keimanan dan Ketakwaan terhadap Tuhan YME', c: '#0ea5e9', el: [['', ['Menjalankan nilai-nilai agama dalam kegiatan', 'Bersikap jujur dan bertanggung jawab', 'Menyayangi sesama dan merawat alam ciptaan Tuhan']]] },
+    { k: 'warga', n: 'Kewargaan', c: '#8b5cf6', el: [['', ['Peduli dan berkontribusi pada lingkungan sekitar', 'Menghargai keberagaman dan menaati aturan bersama', 'Menunjukkan rasa cinta tanah air']]] },
+    { k: 'nalar', n: 'Penalaran Kritis', c: '#ef4444', el: [['', ['Mengajukan pertanyaan dan mengolah informasi', 'Menganalisis masalah dan menarik kesimpulan', 'Merefleksikan proses berpikirnya']]] },
+    { k: 'kreatif', n: 'Kreativitas', c: '#eab308', el: [['', ['Menghasilkan gagasan baru', 'Menghasilkan karya yang orisinal', 'Mencari alternatif solusi masalah']]] },
+    { k: 'kolab', n: 'Kolaborasi', c: '#f97316', el: [['', ['Bekerja sama dalam kelompok', 'Berbagi peran dan tanggung jawab', 'Menghargai pendapat teman']]] },
+    { k: 'mandiri', n: 'Kemandirian', c: '#10b981', el: [['', ['Mengenali kekuatan dan tantangan diri', 'Menyelesaikan tugas tanpa harus diingatkan', 'Mengelola waktu dan emosi']]] },
+    { k: 'sehat', n: 'Kesehatan', c: '#14b8a6', el: [['', ['Menjaga kebersihan dan kesehatan diri', 'Menerapkan pola makan dan hidup sehat', 'Menjaga kesehatan mental dan keselamatan diri']]] },
+    { k: 'komunikasi', n: 'Komunikasi', c: '#ec4899', el: [['', ['Menyampaikan gagasan dengan jelas secara lisan dan tulisan', 'Mendengarkan secara aktif', 'Mempresentasikan hasil kegiatan']]] }
+  ];
+  const PJ_TEMA = {
+    p5: ['Gaya Hidup Berkelanjutan', 'Kearifan Lokal', 'Bhinneka Tunggal Ika', 'Bangunlah Jiwa dan Raganya', 'Suara Demokrasi', 'Berekayasa dan Berteknologi untuk Membangun NKRI', 'Kewirausahaan', 'Kebekerjaan'],
+    kk: ['Gerakan 7 Kebiasaan Anak Indonesia Hebat', 'Pembelajaran kolaboratif lintas mata pelajaran', 'Lingkungan bersih dan sehat', 'Kewirausahaan', 'Budaya dan kearifan lokal', 'Literasi dan numerasi dalam kehidupan']
+  };
+  const PJ_KR = { p5: ['Projek P5', 'Projek Penguatan Profil Pelajar Pancasila (Kurikulum Merdeka)'], kk: ['Kokurikuler', 'Kokurikuler — 8 Dimensi Profil Lulusan (Pembelajaran Mendalam)'] };
+  const pjCat = kr => kr === 'kk' ? PJ_KK : PJ_P5;
+  const pjDim = (kr, k) => pjCat(kr).find(d => d.k === k) || { k, n: k, c: '#64748b', el: [] };
+  const pjList = () => st().projek || (st().projek = []);
+  const pjStudents = p => (p.classIds || []).flatMap(cid => { const c = S.cls(cid); return c ? c.students.map(m => ({ ...m, cls: c })) : []; });
+  const pjProgress = p => { const ms = pjStudents(p), n = ms.length * (p.targets || []).length; if (!n) return 0; let k = 0; ms.forEach(m => (p.targets || []).forEach(t => { if (((p.nilai || {})[m.id] || {})[t.id]) k++; })); return Math.round(k / n * 100); };
+  /** kelompokkan target per dimensi (urutan katalog) */
+  const pjGroups = p => { const out = []; (p.targets || []).forEach(t => { let g = out.find(x => x.d === t.d); if (!g) out.push(g = { d: t.d, dim: pjDim(p.kerangka, t.d), ts: [] }); g.ts.push(t); }); const ord = pjCat(p.kerangka).map(d => d.k); return out.sort((a, b) => ord.indexOf(a.d) - ord.indexOf(b.d)); };
+  /** catatan proses otomatis dari tingkat pencapaian */
+  function pjAutoNote(p, m) {
+    const nv = (p.nilai || {})[m.id] || {}, first = String(m.name || '').split(' ')[0];
+    const per = pjGroups(p).map(g => { const v = g.ts.map(t => PJ_LVK[nv[t.id]]).filter(x => x !== undefined); return { n: g.dim.n.split(',')[0].replace(/ terhadap Tuhan YME| kepada Tuhan YME/, ''), avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; }).filter(x => x.avg !== null);
+    if (!per.length) return '';
+    const hi = per.filter(x => x.avg >= 2.5).map(x => x.n.toLowerCase()), ok = per.filter(x => x.avg >= 1.5 && x.avg < 2.5).map(x => x.n.toLowerCase()), lo = per.filter(x => x.avg < 1.5).map(x => x.n.toLowerCase());
+    const join = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' dan ' + a[a.length - 1] : a[0];
+    let t = `Selama projek "${p.title}", ${first} `;
+    const parts = [];
+    if (hi.length) parts.push(`menunjukkan perkembangan sangat baik pada dimensi ${join(hi)}`);
+    if (ok.length) parts.push(`${hi.length ? 'serta ' : ''}berkembang sesuai harapan pada dimensi ${join(ok)}`);
+    t += parts.length ? parts.join(' ') + '.' : 'telah mengikuti seluruh rangkaian kegiatan.';
+    if (lo.length) t += ` ${first} masih perlu didampingi untuk mengembangkan ${join(lo)}; dukungan dan latihan di rumah akan sangat membantu.`;
+    else t += ` Pertahankan semangat dan terus kembangkan kemampuan ini di kegiatan berikutnya.`;
+    return t;
+  }
+
+  let pjState = { cls: '' };
+  function viewProjek(id) {
+    const s = st(), list = pjList();
+    if (id) { const p = list.find(x => x.id === id); if (p) return viewProjekNilai(p); }
+    setTitle('🌱 Projek P5 & Kokurikuler', 'Rancang projek, nilai perkembangan setiap murid (BB · MB · BSH · SB), dan cetak rapor projek');
+    renderCtx(false);
+    const cards = list.slice().reverse().map(p => {
+      const pr = pjProgress(p), cl = (p.classIds || []).map(c => (S.cls(c) || {}).name).filter(Boolean).join(', ');
+      return `<div class="card pj-card tilt"><div class="z1">
+        <div class="pj-top"><span class="pill ${p.kerangka === 'kk' ? 'pri' : 'ok'}">${PJ_KR[p.kerangka || 'p5'][0]}</span>${p.tema ? `<span class="small muted">${esc(p.tema)}</span>` : ''}</div>
+        <h3 style="margin:8px 0 4px">${esc(p.title)}</h3>
+        <div class="small muted">👥 ${esc(cl || 'belum ada kelas')}${p.start ? ` · 📅 ${tgl(p.start)}${p.end ? ' – ' + tgl(p.end) : ''}` : ''}</div>
+        <div class="pj-dims">${pjGroups(p).map(g => `<span style="--dc:${g.dim.c}">${esc(g.dim.n.split(',')[0])}</span>`).join('')}</div>
+        <div class="pj-prog"><i style="width:${pr}%"></i></div><div class="small muted">${pr}% penilaian terisi · ${(p.targets || []).length} target</div>
+        <div class="btns" style="margin-top:12px"><a class="btn sm" href="#/projek/${p.id}">📝 Nilai</a><button class="btn soft sm" data-act="pj-edit" data-id="${p.id}">✏️ Ubah</button><button class="btn ghost sm" data-act="pj-print" data-id="${p.id}">🖨 Rapor</button><button class="btn ghost sm" data-act="pj-dup" data-id="${p.id}" title="Gandakan">⧉</button></div>
+      </div></div>`; }).join('');
+    const out = {
+      html: `<div class="card pj-intro"><div class="pj-intro-ic">🌱</div><div style="flex:1;min-width:240px"><h3 style="margin:0 0 4px">Penilaian projek tanpa ribet</h3>
+          <p class="small muted" style="margin:0">Pilih kerangka <b>Projek P5</b> (Kurikulum Merdeka) atau <b>Kokurikuler</b> (8 dimensi profil lulusan). Pilih dimensi & sub-elemen, nilai tiap murid dengan satu ketukan, lalu catatan proses dibuat otomatis untuk rapor.</p></div>
+          <div class="btns"><button class="btn" data-act="pj-new">+ Projek Baru</button>${list.length ? '<button class="btn soft" data-act="pj-print">🖨 Cetak Rapor Projek</button>' : ''}</div></div>
+        ${list.length ? `<div class="grid g3" style="margin-top:16px">${cards}</div>` : `<div class="card empty" style="margin-top:16px;text-align:center;padding:40px 20px"><div style="font-size:3rem">🌿</div><h3>Belum ada projek</h3><p class="muted">Mulai dengan membuat projek pertama — misalnya "Sekolahku Bebas Sampah" bertema Gaya Hidup Berkelanjutan.</p><button class="btn" data-act="pj-new">+ Buat Projek Pertama</button></div>`}`,
+      mount(v) { bindTilt(v); },
+      actions: {
+        'pj-new': () => pjModal(null),
+        'pj-edit': el => pjModal(list.find(x => x.id === el.dataset.id)),
+        'pj-print': el => pjPrintModal(el.dataset.id ? list.find(x => x.id === el.dataset.id) : null),
+        'pj-dup': el => { const p = list.find(x => x.id === el.dataset.id); const c = JSON.parse(JSON.stringify(p)); c.id = S.uid('pj'); c.title = p.title + ' (salinan)'; c.nilai = {}; c.catatan = {}; c.createdAt = Date.now(); list.push(c); S.save(); route(); toast('Projek digandakan (tanpa nilai).'); }
+      }
+    };
+    return out;
+  }
+
+  function pjModal(p0) {
+    const s = st(), isNew = !p0;
+    const p = p0 ? JSON.parse(JSON.stringify(p0)) : { id: S.uid('pj'), kerangka: 'p5', title: '', tema: '', desc: '', classIds: s.ui.classId ? [s.ui.classId] : [], start: ymd(new Date()), end: '', targets: [], nilai: {}, catatan: {}, createdAt: Date.now() };
+    const key = (d, e, sub) => d + '|' + e + '|' + sub;
+    let sel = {}; (p.targets || []).forEach(t => { sel[key(t.d, t.e, t.s)] = { id: t.id, t: t.t }; });
+    const fase = () => { const c = S.cls(($$('.pj-c:checked', m)[0] || {}).value); return c && c.fase ? c.fase : ''; };
+    const dimsHTML = () => pjCat(p.kerangka).map(d => {
+      const n = Object.keys(sel).filter(k => k.startsWith(d.k + '|')).length;
+      return `<details class="pj-dim" style="--dc:${d.c}" ${n ? 'open' : ''}><summary><span class="pj-dot"></span><b>${esc(d.n)}</b>${n ? `<span class="pill" style="margin-left:auto">${n} dipilih</span>` : ''}</summary>
+        ${d.el.map(([e, subs]) => `<div class="pj-el">${e ? `<div class="pj-el-n">${esc(e)}</div>` : ''}${subs.map(sb => { const k = key(d.k, e, sb), on = sel[k]; return `<div class="pj-sub ${on ? 'on' : ''}"><label><input type="checkbox" data-k="${esc(k)}" ${on ? 'checked' : ''}> ${esc(sb)}</label>
+          ${on ? `<input class="pj-tt" data-k="${esc(k)}" value="${esc(on.t)}" placeholder="Target capaian (boleh diubah sesuai fase)">` : ''}</div>`; }).join('')}</div>`).join('')}</details>`; }).join('');
+    const m = modal(`<h2>${isNew ? '🌱 Projek Baru' : '✏️ Ubah Projek'}</h2>
+      <div class="seg pj-kr">${Object.entries(PJ_KR).map(([k, l]) => `<button class="${p.kerangka === k ? 'on' : ''}" data-kr="${k}">${l[0]}</button>`).join('')}</div>
+      <p class="small muted" id="pj-krd" style="margin:6px 0 12px">${PJ_KR[p.kerangka][1]}</p>
+      <div class="row"><label class="field" style="flex:2"><span>Judul projek *</span><input id="pj-t" value="${esc(p.title)}" placeholder="mis. Sekolahku Bebas Sampah Plastik"></label>
+        <label class="field"><span>Tema</span><input id="pj-tema" list="pj-tl" value="${esc(p.tema)}" placeholder="Pilih atau ketik tema"><datalist id="pj-tl"></datalist></label></div>
+      <label class="field"><span>Deskripsi singkat (tampil di rapor)</span><textarea id="pj-d" rows="3" placeholder="Apa yang dilakukan murid dalam projek ini dan apa hasil akhirnya?">${esc(p.desc)}</textarea></label>
+      <div class="field"><span>Kelas yang mengikuti *</span><div class="pj-cls">${s.classes.map(c => `<label class="chip-check"><input type="checkbox" class="pj-c" value="${c.id}" ${(p.classIds || []).includes(c.id) ? 'checked' : ''}><span>${esc(c.name)}${c.fase ? ' · Fase ' + esc(c.fase) : ''}</span></label>`).join('') || '<span class="small muted">Belum ada kelas — tambahkan di menu Kelas, Murid & Mapel.</span>'}</div></div>
+      <div class="row"><label class="field"><span>Mulai</span><input type="date" id="pj-s" value="${esc(p.start || '')}"></label><label class="field"><span>Selesai</span><input type="date" id="pj-e" value="${esc(p.end || '')}"></label></div>
+      <h3 style="margin:14px 0 4px">Dimensi & target capaian *</h3>
+      <p class="small muted" style="margin:0 0 8px">Disarankan <b>2–4 dimensi</b> dengan 1–3 sub-elemen masing-masing. Kalimat target bisa disesuaikan dengan fase murid.</p>
+      <div id="pj-dims" class="pj-dims-box"></div>
+      <div class="foot">${isNew ? '' : '<button class="btn danger ghost" id="pj-del" style="margin-right:auto">Hapus</button>'}<button class="btn ghost" data-close>Batal</button><button class="btn" id="pj-ok">Simpan Projek</button></div>`, { wide: true, noFocus: true });
+    const draw = () => {
+      $('#pj-dims', m).innerHTML = dimsHTML();
+      $('#pj-tl', m).innerHTML = PJ_TEMA[p.kerangka].map(t => `<option value="${esc(t)}">`).join('');
+      $$('#pj-dims input[type=checkbox]', m).forEach(c => c.onchange = () => { const k = c.dataset.k; if (c.checked) sel[k] = { id: S.uid('t'), t: k.split('|')[2] }; else delete sel[k]; const op = $$('#pj-dims details', m).map(d => d.open); draw(); $$('#pj-dims details', m).forEach((d, i) => { d.open = op[i] || d.open; }); const f = $(`.pj-tt[data-k="${CSS.escape(k)}"]`, m); if (f) f.focus(); });
+      $$('#pj-dims .pj-tt', m).forEach(i => i.oninput = () => { sel[i.dataset.k].t = i.value; });
+    };
+    draw();
+    $$('.pj-kr button', m).forEach(b => b.onclick = async () => {
+      if (b.dataset.kr === p.kerangka) return;
+      if (Object.keys(sel).length && !await confirmBox('Ganti kerangka? Pilihan dimensi yang sudah dicentang akan dikosongkan.', 'Ganti')) return;
+      p.kerangka = b.dataset.kr; sel = {}; $$('.pj-kr button', m).forEach(x => x.classList.toggle('on', x === b)); $('#pj-krd', m).textContent = PJ_KR[p.kerangka][1]; draw();
+    });
+    $('#pj-ok', m).onclick = () => {
+      p.title = $('#pj-t', m).value.trim(); p.tema = $('#pj-tema', m).value.trim(); p.desc = $('#pj-d', m).value.trim();
+      p.classIds = $$('.pj-c:checked', m).map(x => x.value); p.start = $('#pj-s', m).value; p.end = $('#pj-e', m).value;
+      if (!p.title) return toast('Isi judul projek.', 'bad');
+      if (!p.classIds.length) return toast('Pilih minimal satu kelas.', 'bad');
+      const cat = pjCat(p.kerangka);
+      p.targets = Object.entries(sel).map(([k, v]) => { const [d, e, sb] = k.split('|'); return { id: v.id, d, e, s: sb, t: (v.t || sb).trim() }; })
+        .sort((a, b) => cat.findIndex(x => x.k === a.d) - cat.findIndex(x => x.k === b.d));
+      if (!p.targets.length) return toast('Pilih minimal satu sub-elemen/target.', 'bad');
+      p.fase = fase();
+      const L = pjList(), i = L.findIndex(x => x.id === p.id); if (i >= 0) L[i] = p; else L.push(p);
+      S.save(); closeModal(); toast('Projek disimpan.');
+      if (isNew) location.hash = '#/projek/' + p.id; else route();
+    };
+    if ($('#pj-del', m)) $('#pj-del', m).onclick = async () => { if (!await confirmBox(`Hapus projek "${p.title}" beserta nilainya?`, 'Hapus')) return; st().projek = pjList().filter(x => x.id !== p.id); S.save(); closeModal(); location.hash = '#/projek'; toast('Projek dihapus.'); };
+  }
+
+  function viewProjekNilai(p) {
+    setTitle('🌱 ' + p.title, `${PJ_KR[p.kerangka || 'p5'][0]}${p.tema ? ' · ' + p.tema : ''} — ketuk kotak untuk mengisi tingkat pencapaian`);
+    renderCtx(false);
+    if (!p.classIds.includes(pjState.cls)) pjState.cls = p.classIds[0] || '';
+    const cls = S.cls(pjState.cls); p.nilai = p.nilai || {}; p.catatan = p.catatan || {};
+    const G = pjGroups(p), ms = cls ? cls.students : [];
+    let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => S.save(), 500); };
+    const cell = (m, t) => { const v = (p.nilai[m.id] || {})[t.id] || ''; const L = PJ_LV[PJ_LVK[v]]; return `<button class="pj-cell ${v ? 'set' : ''}" data-s="${m.id}" data-t="${t.id}" style="${L ? '--lc:' + L[2] : ''}" title="${esc(t.t)}">${v || '·'}</button>`; };
+    const out = {
+      html: `<div class="pj-bar no-print"><a class="btn ghost sm" href="#/projek">‹ Semua projek</a>
+          ${p.classIds.length > 1 ? `<div class="seg">${p.classIds.map(c => `<button class="${c === pjState.cls ? 'on' : ''}" data-act="pj-cls" data-c="${c}">${esc((S.cls(c) || {}).name || '?')}</button>`).join('')}</div>` : `<span class="pill">${esc(cls ? cls.name : '-')}</span>`}
+          <span style="flex:1"></span><button class="btn soft sm" data-act="pj-edit">✏️ Ubah projek</button><button class="btn sm" data-act="pj-print">🖨 Cetak Rapor Projek</button></div>
+        <div class="pj-legend">${PJ_LV.map(l => `<span style="--lc:${l[2]}"><b>${l[0]}</b> ${l[1]}</span>`).join('')}<span class="small muted">Ketuk kotak berulang untuk berganti tingkat · ketuk judul kolom untuk mengisi satu kolom sekaligus</span></div>
+        ${!ms.length ? '<div class="card muted">Kelas ini belum memiliki murid.</div>' : `<div class="card pj-grid-card"><div class="table-wrap"><table class="pj-grid"><thead>
+          <tr><th rowspan="2" class="pj-nm">Murid</th>${G.map(g => `<th colspan="${g.ts.length}" class="pj-gh" style="--dc:${g.dim.c}">${esc(g.dim.n)}</th>`).join('')}<th rowspan="2">Catatan</th></tr>
+          <tr>${G.map(g => g.ts.map(t => `<th class="pj-th" style="--dc:${g.dim.c}"><button data-act="pj-col" data-t="${t.id}" title="Isi satu kolom">${esc(t.t)}</button></th>`).join('')).join('')}</tr></thead>
+          <tbody>${ms.map((m, i) => `<tr><td class="pj-nm"><span class="muted small">${i + 1}.</span> ${esc(m.name)}</td>${G.map(g => g.ts.map(t => `<td>${cell(m, t)}</td>`).join('')).join('')}
+            <td><button class="pj-note ${p.catatan[m.id] ? 'has' : ''}" data-act="pj-note" data-s="${m.id}" title="${esc(p.catatan[m.id] || 'Tulis catatan proses')}">${p.catatan[m.id] ? '📝' : '＋'}</button></td></tr>`).join('')}</tbody></table></div></div>
+        <div class="card" style="margin-top:16px"><div class="card-head"><h3>📝 Catatan Proses</h3><div class="btns"><button class="btn soft sm" data-act="pj-auto">✨ Buat otomatis untuk yang masih kosong</button><button class="btn ghost sm" data-act="pj-auto-all">↻ Buat ulang semua</button></div></div>
+          <p class="small muted" style="margin-top:0">Catatan disusun dari tingkat pencapaian tiap dimensi. Silakan sunting agar lebih personal — catatan ini dicetak di rapor projek.</p>
+          <div class="pj-notes">${ms.map(m => `<label class="pj-nt"><span>${esc(m.name)}</span><textarea data-s="${m.id}" rows="2" placeholder="Catatan proses ${esc(m.name.split(' ')[0])}…">${esc(p.catatan[m.id] || '')}</textarea></label>`).join('')}</div></div>`}`,
+      mount(v) {
+        $$('.pj-cell', v).forEach(b => b.onclick = () => {
+          const sid = b.dataset.s, tid = b.dataset.t; const cur = (p.nilai[sid] || {})[tid] || ''; const nx = cur ? (PJ_LV[PJ_LVK[cur] + 1] || [''])[0] : 'BB';
+          p.nilai[sid] = p.nilai[sid] || {}; if (nx) p.nilai[sid][tid] = nx; else delete p.nilai[sid][tid];
+          const L = PJ_LV[PJ_LVK[nx]]; b.textContent = nx || '·'; b.classList.toggle('set', !!nx); b.style.setProperty('--lc', L ? L[2] : ''); save();
+        });
+        $$('.pj-nt textarea', v).forEach(t => t.oninput = () => { p.catatan[t.dataset.s] = t.value; const b = $(`.pj-note[data-s="${t.dataset.s}"]`, v); if (b) { b.classList.toggle('has', !!t.value); b.textContent = t.value ? '📝' : '＋'; } save(); });
+      },
+      actions: {
+        'pj-cls': el => { pjState.cls = el.dataset.c; route(); },
+        'pj-edit': () => pjModal(p),
+        'pj-print': () => pjPrintModal(p),
+        'pj-col': el => {
+          const t = p.targets.find(x => x.id === el.dataset.t);
+          const m = modal(`<h2>Isi satu kolom</h2><p class="muted">${esc(t.t)}</p><p class="small">Terapkan ke semua murid ${esc(cls.name)} yang <b>belum dinilai</b> pada kolom ini:</p>
+            <div class="pj-pick">${PJ_LV.map(l => `<button class="btn" style="background:${l[2]}" data-l="${l[0]}"><b>${l[0]}</b><small>${l[1]}</small></button>`).join('')}</div>
+            <label class="chip-check" style="margin-top:10px"><input type="checkbox" id="pc-all"><span>Timpa juga yang sudah dinilai</span></label><div class="foot"><button class="btn ghost" data-close>Batal</button></div>`, { noFocus: true });
+          $$('[data-l]', m).forEach(b => b.onclick = () => { const all = $('#pc-all', m).checked; ms.forEach(x => { p.nilai[x.id] = p.nilai[x.id] || {}; if (all || !p.nilai[x.id][t.id]) p.nilai[x.id][t.id] = b.dataset.l; }); S.save(); closeModal(); route(); });
+        },
+        'pj-note': el => { const t = $(`.pj-nt textarea[data-s="${el.dataset.s}"]`); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => t.focus(), 300); } },
+        'pj-auto': () => { let n = 0; ms.forEach(x => { if (!(p.catatan[x.id] || '').trim()) { const t = pjAutoNote(p, x); if (t) { p.catatan[x.id] = t; n++; } } }); S.save(); route(); toast(n ? `${n} catatan dibuat. Silakan periksa & sunting.` : 'Tidak ada catatan baru — isi dulu tingkat pencapaian murid.'); },
+        'pj-auto-all': async () => { if (!await confirmBox('Buat ulang semua catatan proses? Catatan yang sudah Anda tulis akan diganti.', 'Buat ulang')) return; ms.forEach(x => { const t = pjAutoNote(p, x); if (t) p.catatan[x.id] = t; }); S.save(); route(); toast('Catatan dibuat ulang.'); }
+      }
+    };
+    return out;
+  }
+
+  function pjPrintModal(p0) {
+    const s = st(), L = pjList();
+    const clsIds = [...new Set(L.flatMap(p => p.classIds || []))].filter(c => S.cls(c));
+    if (!clsIds.length) return toast('Belum ada projek dengan kelas.', 'bad');
+    let cid = p0 && p0.classIds.includes(pjState.cls) ? pjState.cls : (p0 ? p0.classIds[0] : clsIds[0]);
+    const per = S.periode(), X = st().raporx.find(x => x.classId === cid && x.periode === per) || {};
+    const K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    const m = modal(`<h2>🖨 Cetak Rapor Projek</h2>
+      <label class="field"><span>Kelas</span><select id="pp-c">${clsIds.map(c => `<option value="${c}" ${c === cid ? 'selected' : ''}>${esc(S.cls(c).name)}</option>`).join('')}</select></label>
+      <div class="field"><span>Projek yang dicetak</span><div id="pp-list" class="pj-pl"></div></div>
+      <div class="row"><label class="field"><span>Wali kelas</span><input id="pp-w" value="${esc(X.wali || '')}" placeholder="Nama wali kelas"></label><label class="field"><span>NIP wali kelas</span><input id="pp-n" value="${esc(X.waliNip || '')}"></label></div>
+      <div class="row"><label class="field"><span>Tempat</span><input id="pp-k" value="${esc(K.kota || '')}"></label><label class="field"><span>Tanggal rapor</span><input type="date" id="pp-d" value="${esc(X.tanggal || ymd(new Date()))}"></label></div>
+      <label class="chip-check"><input type="checkbox" id="pp-leg" checked><span>Sertakan keterangan tingkat pencapaian</span></label>
+      <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="pp-ok">🖨 Cetak</button></div>`, { noFocus: true });
+    const drawL = () => { cid = $('#pp-c', m).value; const ps = L.filter(p => (p.classIds || []).includes(cid)); $('#pp-list', m).innerHTML = ps.map(p => `<label class="chip-check"><input type="checkbox" class="pp-p" value="${p.id}" ${!p0 || p0.id === p.id || !p0.classIds.includes(cid) ? 'checked' : ''}><span>${esc(p.title)} <small class="muted">· ${PJ_KR[p.kerangka || 'p5'][0]}</small></span></label>`).join('') || '<span class="small muted">Tidak ada projek di kelas ini.</span>'; };
+    drawL(); $('#pp-c', m).onchange = drawL;
+    $('#pp-ok', m).onclick = () => {
+      const ps = $$('.pp-p:checked', m).map(x => L.find(p => p.id === x.value)); if (!ps.length) return toast('Pilih minimal satu projek.', 'bad');
+      const c = S.cls(cid), kk = ps.every(p => p.kerangka === 'kk'), p5 = ps.every(p => p.kerangka !== 'kk');
+      const title = kk ? 'LAPORAN PERKEMBANGAN KOKURIKULER' : p5 ? 'RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA' : 'RAPOR PROJEK & KOKURIKULER';
+      const sem = s.settings.semester === 'genap' ? 'Genap' : 'Ganjil', tgl2 = $('#pp-d', m).value, kota = $('#pp-k', m).value, w = $('#pp-w', m).value, wn = $('#pp-n', m).value;
+      const dt = tgl2 ? new Date(tgl2 + 'T00:00:00') : new Date(), tglTxt = `${dt.getDate()} ${BULAN[dt.getMonth()]} ${dt.getFullYear()}`;
+      const leg = $('#pp-leg', m).checked;
+      const pages = c.students.map(st0 => `<div class="pj-page">${kopHTML(title, 'Tahun Ajaran ' + esc(s.settings.tahunAjaran || '') + ' · Semester ' + sem)}
+        <table class="pj-id"><tr><td>Nama Murid</td><td>: <b>${esc(st0.name)}</b></td><td>Kelas</td><td>: ${esc(c.name)}</td></tr>
+          <tr><td>NIS / NISN</td><td>: ${esc([st0.nis, st0.nisn].filter(Boolean).join(' / ') || '-')}</td><td>Fase</td><td>: ${esc(c.fase || '-')}</td></tr>
+          <tr><td>Sekolah</td><td colspan="3">: ${esc(s.settings.schoolName || '')}</td></tr></table>
+        ${ps.map((p, i) => { const nv = (p.nilai || {})[st0.id] || {}; return `<div class="pj-proj"><div class="pj-ph"><span>${p.kerangka === 'kk' ? 'Kokurikuler' : 'Projek'} ${i + 1}</span><b>${esc(p.title)}</b></div>
+          ${p.tema || p.desc ? `<div class="pj-pd">${p.tema ? `<div><i>Tema:</i> ${esc(p.tema)}</div>` : ''}${p.desc ? `<div>${esc(p.desc)}</div>` : ''}</div>` : ''}
+          <table class="pj-rt"><thead><tr><th>${p.kerangka === 'kk' ? 'Dimensi profil lulusan & target' : 'Dimensi, sub-elemen & target capaian'}</th>${PJ_LV.map(l => `<th class="c">${l[0]}</th>`).join('')}</tr></thead><tbody>
+          ${pjGroups(p).map(g => `<tr class="pj-dr"><td colspan="5">${esc(g.dim.n)}</td></tr>${g.ts.map(t => `<tr><td>${t.e && t.e !== t.s ? `<span class="pj-e">${esc(t.e)} ›</span> ` : ''}${esc(t.t)}</td>${PJ_LV.map(l => `<td class="c">${nv[t.id] === l[0] ? '✓' : ''}</td>`).join('')}</tr>`).join('')}`).join('')}
+          </tbody></table>
+          <div class="pj-cat"><b>Catatan proses:</b> ${esc((p.catatan || {})[st0.id] || '')}</div></div>`; }).join('')}
+        ${leg ? `<table class="pj-leg"><tr>${PJ_LV.map(l => `<td><b>${l[0]}</b> — ${l[1]}: ${l[3]}</td>`).join('')}</tr></table>` : ''}
+        <div class="pj-ttd"><div><div>&nbsp;</div><div>Orang Tua/Wali</div><div class="pj-sp"></div><div>( ............................ )</div></div>
+          <div><div>${esc(kota)}${kota ? ', ' : ''}${tglTxt}</div><div>Wali Kelas</div><div class="pj-sp"></div><div><b>${esc(w || '............................')}</b></div>${wn ? `<div>NIP. ${esc(wn)}</div>` : ''}</div></div>
+        <div class="pj-ttd pj-ks"><div><div>Mengetahui,</div><div>Kepala Sekolah</div><div class="pj-sp"></div><div><b>${esc(K.kepala || '............................')}</b></div>${K.nip ? `<div>NIP. ${esc(K.nip)}</div>` : ''}</div></div>
+      </div>`).join('');
+      if (!c.students.length) return toast('Kelas ini belum memiliki murid.', 'bad');
+      closeModal(); printSheet(`<div class="pj-print">${pages}</div>`);
+    };
+  }
+
   function homeJadwal() {
     const today = ymd(new Date()), lim = ymd(new Date(Date.now() + 14 * 864e5));
     const up = (st().jadwal || []).filter(j => j.date >= today && j.date <= lim).sort(jdSort).slice(0, 4);
@@ -5616,6 +5935,8 @@ B. VII B</pre></div></div></div>
               <td class="num">${t.users}</td><td class="num">${t.students}</td><td class="num">${t.assessments}</td><td class="num">${rupiah(t.revenue)}</td>
               <td class="btns" style="flex-wrap:nowrap"><button class="btn soft sm" data-act="manage" data-id="${t.id}">Kelola</button><button class="btn ghost sm" data-act="people" data-id="${t.id}" title="Akun guru, mapel, pemisahan">👥</button></td></tr>`).join('')}
             </tbody></table></div></div>`;
+          box.insertAdjacentHTML('beforeend', '<div class="card" id="og-card" style="margin-top:18px"><p class="muted small" style="margin:0">Memuat paket sekolah…</p></div>');
+          drawOwnerGrup(d);
           $('#t-q', box).oninput = e => { const f = e.target.value.toLowerCase(); $$('#t-table tbody tr', box).forEach(tr => { tr.style.display = !f || tr.dataset.q.includes(f) ? '' : 'none'; }); };
         } else if (tab === 'bayar') {
           const r = await S.api('owner/payments?status=' + (out.all ? 'all' : 'pending'));
@@ -5623,7 +5944,7 @@ B. VII B</pre></div></div></div>
             ${r.payments.length ? r.payments.map(x => `<div class="pay-row">
               ${x.proof ? `<a href="#" data-act="proof" data-id="${x.id}"><img src="${x.proof}" alt="bukti"></a>` : `<div class="noimg">${x.method && x.method !== 'manual' ? '⚡ Otomatis' : 'Tanpa bukti'}</div>`}
               <div style="flex:1;min-width:200px"><b>${esc(x.tenant_name)}</b> <span class="pill ${PAY_STATUS[x.status][0]}">${PAY_STATUS[x.status][1]}</span>${x.method && x.method !== 'manual' ? ` <span class="pill pri">⚡ ${x.method === 'midtrans' ? 'Midtrans' : 'Xendit'}</span>` : ''}${+x.discount ? ` <span class="pill ok">referal −${rupiah(x.discount)}</span>` : ''}
-                <div>${esc(x.plan_name)} · ${x.months} bulan · <b>${rupiah(x.amount)}</b></div>
+                <div>${esc(x.plan_name)} · ${x.months} bulan${+x.seats ? ` · <span class="pill pri">🏫 Paket Sekolah ${x.seats} guru</span>` : ''} · <b>${rupiah(x.amount)}</b></div>
                 <div class="small muted">Dikirim ${tgl(x.created_at)}${x.note ? ' · “' + esc(x.note) + '”' : ''}${x.admin_note ? ' · Catatan: ' + esc(x.admin_note) : ''}</div></div>
               ${x.status === 'pending' ? `<div class="btns"><button class="btn ok sm" data-act="approve" data-id="${x.id}">✔ Setujui</button><button class="btn danger sm" data-act="reject" data-id="${x.id}">✕ Tolak</button></div>` : ''}
             </div>`).join('') : '<p class="muted">Tidak ada pembayaran.</p>'}</div>`;
@@ -5793,7 +6114,7 @@ B. VII B</pre></div></div></div>
         },
         'qris-del': () => { out.qris = ''; $('#pf-qris-prev').innerHTML = '<div class="small muted">QRIS akan dihapus setelah disimpan.</div>'; },
         'save-config': async () => {
-          const plans = $$('.plan-row').map(r => ({ id: $('[data-k=id]', r).value.trim(), name: $('[data-k=name]', r).value.trim(), price: +$('[data-k=price]', r).value || 0, months: +$('[data-k=months]', r).value || 1, desc: $('[data-k=desc]', r).value.trim() }));
+          const plans = $$('.plan-row').map(r => ({ id: $('[data-k=id]', r).value.trim(), name: $('[data-k=name]', r).value.trim(), price: +$('[data-k=price]', r).value || 0, months: +$('[data-k=months]', r).value || 1, seats: +$('[data-k=seats]', r).value || 0, desc: $('[data-k=desc]', r).value.trim() }));
           try {
             const body = { brand: $('#pf-brand').value, tagline: $('#pf-tag').value, trialDays: +$('#pf-trial').value, whatsapp: $('#pf-wa').value, email: $('#pf-email').value, bankInfo: $('#pf-bank').value, payMethod: $('#pf-method').value, plans, refDiscount: +$('#pf-rdisc').value || 0, refTrialBonus: +$('#pf-rtrial').value || 0, refBonusDays: +$('#pf-rbonus').value || 0 };
             if (out.qris !== undefined) body.qris = out.qris;
@@ -5807,12 +6128,40 @@ B. VII B</pre></div></div></div>
     };
     return out;
   }
+  /* ---- Pemilik: daftar Paket Sekolah (v5.38) ---- */
+  async function drawOwnerGrup(d) {
+    const box = $('#og-card'); if (!box) return;
+    let r; try { r = await S.api('owner/grup'); } catch (e) { box.innerHTML = esc(e.message); return; }
+    box.innerHTML = `<div class="card-head"><h3>🏫 Paket Sekolah</h3><button class="btn soft sm" id="og-new">+ Buat paket sekolah manual</button></div>
+      <p class="small muted" style="margin-top:0">Paket sekolah dibuat otomatis saat koordinator membayar paket dengan "Jumlah guru" &gt; 0. Buat manual untuk kerja sama yang dibayar langsung (mis. transfer dari bendahara sekolah).</p>
+      ${r.groups.length ? `<div class="table-wrap"><table><thead><tr><th>Sekolah</th><th>Koordinator</th><th>Kode</th><th class="num">Guru</th><th>Aktif sampai</th><th></th></tr></thead><tbody>
+      ${r.groups.map(g => `<tr><td><b>${esc(g.name)}</b>${g.suspended ? ' <span class="pill bad">Dihentikan</span>' : g.active ? ' <span class="pill ok">Aktif</span>' : ' <span class="pill warn">Berakhir</span>'}</td><td>${esc(g.owner)}</td><td><code>${esc(g.code)}</code></td><td class="num">${g.used} / ${g.seats}</td><td class="small">${g.paidUntil ? tgl(g.paidUntil) : '∞'}</td>
+        <td><button class="btn ghost sm" data-og="${g.id}">Atur</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small" style="margin:0">Belum ada paket sekolah.</p>'}`;
+    const edit = g => {
+      const ym = x => x ? String(x).slice(0, 10) : '';
+      const m = modal(`<h2>${g ? 'Atur Paket Sekolah' : 'Buat Paket Sekolah'}</h2>
+        ${g ? '' : `<label class="field"><span>Akun koordinator (yang memegang kode)</span><select id="og-t">${d.tenants.filter(t => t.kind !== 'arsip').map(t => `<option value="${t.id}">${esc(t.name)}${t.school ? ' — ' + esc(t.school) : ''}</option>`).join('')}</select></label>`}
+        <label class="field"><span>Nama sekolah</span><input id="og-n" value="${esc(g ? g.name : '')}" placeholder="mis. SD Negeri 1 Contoh"></label>
+        <div class="row"><label class="field"><span>Kuota guru</span><input type="number" id="og-s" min="1" value="${g ? g.seats : 10}"></label>
+        <label class="field"><span>Aktif sampai (kosong = tanpa batas)</span><input type="date" id="og-u" value="${g ? ym(g.paidUntil) : ymd(new Date(Date.now() + 365 * 864e5))}"></label></div>
+        ${g ? `<label class="chip-check"><input type="checkbox" id="og-x" ${g.suspended ? 'checked' : ''}><span>Hentikan paket ini</span></label>` : ''}
+        <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="og-ok">Simpan</button></div>`);
+      $('#og-ok', m).onclick = async () => {
+        const body = { name: $('#og-n', m).value, seats: +$('#og-s', m).value, until: $('#og-u', m).value };
+        if (g) { body.id = g.id; body.suspended = $('#og-x', m).checked; } else body.ownerTenant = +$('#og-t', m).value;
+        try { await S.api('owner/grup', { body }); closeModal(); toast('Tersimpan.'); drawOwnerGrup(d); } catch (e) { toast(e.message, 'bad'); }
+      };
+    };
+    $('#og-new', box).onclick = () => edit(null);
+    $$('[data-og]', box).forEach(b => b.onclick = () => edit(r.groups.find(x => x.id === +b.dataset.og)));
+  }
   function planRow(p) {
     return `<div class="plan-row"><div class="row">
       <label class="field" style="max-width:120px"><span>Kode</span><input data-k="id" value="${esc(p.id)}" placeholder="tahunan"></label>
       <label class="field"><span>Nama paket</span><input data-k="name" value="${esc(p.name)}"></label>
       <label class="field" style="max-width:140px"><span>Harga (Rp)</span><input type="number" min="0" data-k="price" value="${p.price}"></label>
       <label class="field" style="max-width:90px"><span>Bulan</span><input type="number" min="1" data-k="months" value="${p.months}"></label>
+      <label class="field" style="max-width:130px" title="Isi 0 untuk paket perorangan. Isi jumlah guru (mis. 10) untuk Paket Sekolah."><span>Jumlah guru</span><input type="number" min="0" data-k="seats" value="${p.seats || 0}" placeholder="0 = perorangan"></label>
       <button class="btn ghost sm" data-act="del-plan" style="margin-bottom:12px">🗑</button></div>
       <label class="field"><span>Keterangan singkat</span><input data-k="desc" value="${esc(p.desc || '')}"></label></div>`;
   }

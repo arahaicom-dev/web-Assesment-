@@ -88,13 +88,14 @@ function midtrans_state($j) {
 function xendit_state($s) { $s = strtoupper((string)$s); return ($s === 'PAID' || $s === 'SETTLED') ? 'paid' : ($s === 'EXPIRED' ? 'failed' : 'pending'); }
 /** setujui pembayaran: perpanjang langganan + hadiah referal (aman dipanggil berulang) */
 function pay_approve($id, $note) {
-  pay_ready();
+  pay_ready(); grup_ready();
   $pdo = db(); $pdo->beginTransaction();
   try {
     $p = one('SELECT * FROM payments WHERE id = ? FOR UPDATE', array((int)$id));
     if (!$p || $p['status'] !== 'pending') { $pdo->commit(); return false; }
     $t = one('SELECT * FROM tenants WHERE id = ? FOR UPDATE', array($p['tenant_id']));
-    if ($t['paid_until'] !== null) {
+    if (isset($p['seats']) && (int)$p['seats'] > 0) grup_apply_payment($p, $t); // paket sekolah: masa aktif dipasang pada paket, bukan akun pribadi
+    elseif ($t['paid_until'] !== null) {
       $base = strtotime($t['paid_until']) > time() ? strtotime($t['paid_until']) : time();
       q('UPDATE tenants SET paid_until = ?, plan = ? WHERE id = ?', array(date('Y-m-d H:i:s', strtotime('+' . (int)$p['months'] . ' months', $base)), $p['plan_id'], $p['tenant_id']));
     }
@@ -167,8 +168,9 @@ function bayar_route($route, $seg, $method, $body) {
     $old = one("SELECT * FROM payments WHERE tenant_id = ? AND status = 'pending' AND method = ? AND plan_id = ? AND amount = ? AND pay_url IS NOT NULL AND created_at > NOW() - INTERVAL 20 HOUR ORDER BY id DESC LIMIT 1", array($tid, $g['provider'], $plan['id'], $amount));
     if ($old) out(array('id' => (int)$old['id'], 'url' => $old['pay_url']));
     if ((int)one("SELECT COUNT(*) AS n FROM payments WHERE tenant_id = ? AND status = 'pending' AND created_at > NOW() - INTERVAL 1 HOUR", array($tid))['n'] >= 5) bad(429, 'Terlalu banyak tagihan. Tunggu sebentar.');
-    q('INSERT INTO payments (tenant_id, user_id, plan_id, plan_name, months, amount, note, method, discount, ref_code) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      array($tid, $u['id'], $plan['id'], $plan['name'], (int)$plan['months'], $amount, $disc ? 'Potongan referal Rp' . number_format($disc, 0, ',', '.') : '', $g['provider'], $disc, $rc !== '' ? strtoupper($rc) : null));
+    grup_ready();
+    q('INSERT INTO payments (tenant_id, user_id, plan_id, plan_name, months, amount, note, method, discount, ref_code, seats) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      array($tid, $u['id'], $plan['id'], $plan['name'], (int)$plan['months'], $amount, $disc ? 'Potongan referal Rp' . number_format($disc, 0, ',', '.') : '', $g['provider'], $disc, $rc !== '' ? strtoupper($rc) : null, plan_seats($plan)));
     $id = (int)db()->lastInsertId(); $oid = 'AM' . $tid . '-' . $id . '-' . substr(bin2hex(random_bytes(3)), 0, 5);
     q('UPDATE payments SET order_id = ? WHERE id = ?', array($oid, $id));
     $p = one('SELECT * FROM payments WHERE id = ?', array($id));

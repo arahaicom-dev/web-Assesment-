@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.37.0');
+define('APP_VERSION', '5.38.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -20,6 +20,7 @@ require __DIR__ . '/poin.php';
 require __DIR__ . '/bayar.php';
 require __DIR__ . '/ai.php';
 require __DIR__ . '/sertifikat.php';
+require __DIR__ . '/sekolah.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -43,7 +44,7 @@ try {
     $base = array('ok' => true, 'mode' => 'server', 'backend' => 'php', 'saas' => true, 'version' => APP_VERSION);
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
-      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code') || !has_table(db(), 'ai_docs') || !has_table(db(), 'certificates')) migrate();
+      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code') || !has_table(db(), 'ai_docs') || !has_table(db(), 'certificates') || !has_table(db(), 'school_groups') || !has_column(db(), 'tenants', 'group_id') || !has_column(db(), 'payments', 'seats')) migrate();
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -79,6 +80,7 @@ try {
   bayar_route($route, $seg, $method, $body);
   ai_route($route, $seg, $method, $body);
   cert_route($route, $seg, $method, $body);
+  grup_route($route, $seg, $method, $body);
 
   /* ---------- pemasangan pertama: akun pemilik platform ---------- */
   if ($route === 'setup' && $method === 'POST') {
@@ -262,7 +264,7 @@ try {
   }
 
   /* ---------- data aplikasi per sekolah ---------- */
-  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal');
+  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek');
   $exam_code_of = function ($kind, $data) {
     return ($kind === 'assessments' && prop($data, 'examOpen') && prop($data, 'examCode')) ? substr(strtoupper((string)$data->examCode), 0, 16) : null;
   };
@@ -270,7 +272,7 @@ try {
   if ($route === 'state') {
     $u = auth(); $tid = tenant_of($u);
     try { token_sweep_expired($tid); } catch (Exception $e) { log_error('sweep: ' . $e->getMessage()); }
-    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array(), 'jadwal' => array());
+    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array(), 'jadwal' => array(), 'projek' => array());
     $names = array(); foreach (rows('SELECT id, name FROM users WHERE tenant_id = ?', array($tid)) as $x) $names[(int)$x['id']] = $x['name'];
     $allowed = user_mapel($u); $okAsm = array();
     foreach (rows('SELECT kind, id, data, updated_by FROM docs WHERE tenant_id = ?', array($tid)) as $d) {
@@ -415,7 +417,7 @@ try {
     try {
       foreach (array('docs', 'scores', 'submissions') as $t) q("DELETE FROM `$t` WHERE tenant_id = ?", array($tid));
       if (is_object(prop($d, 'settings'))) q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'settings', 'main', jenc($d->settings)));
-      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal') as $kind) {
+      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek') as $kind) {
         foreach ((array)prop($d, $kind, array()) as $it) {
           if (is_object($it) && clean_id(prop($it, 'id'))) q('INSERT INTO docs (tenant_id, kind, id, data, exam_code) VALUES (?,?,?,?,?)', array($tid, $kind, $it->id, jenc($it), $exam_code_of($kind, $it)));
         }
@@ -456,8 +458,9 @@ try {
     $info = tenant_info($tid);
     pay_ready(); $disc = ref_discount($tid, (int)$plan['price']);
     $amount = (int)$plan['price'] - $disc + $info['uniqueCode'];
-    q('INSERT INTO payments (tenant_id, user_id, plan_id, plan_name, months, amount, proof, note, discount) VALUES (?,?,?,?,?,?,?,?,?)',
-      array($tid, $u['id'], $plan['id'], $plan['name'], (int)$plan['months'], $amount, $proof, str_cut(prop($body, 'note', ''), 500), $disc));
+    grup_ready();
+    q('INSERT INTO payments (tenant_id, user_id, plan_id, plan_name, months, amount, proof, note, discount, seats) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      array($tid, $u['id'], $plan['id'], $plan['name'], (int)$plan['months'], $amount, $proof, str_cut(prop($body, 'note', ''), 500), $disc, plan_seats($plan)));
     out(array('ok' => true));
   }
 
@@ -710,6 +713,7 @@ try {
           $clsIds = array_keys($pick['classes']);
           foreach ($docs as $d) if (($d['kind'] === 'presensi' || $d['kind'] === 'raporx') && $d['o'] && in_array((string)prop($d['o'], 'classId', ''), $clsIds, true)) $ins($d['kind'], $d['id'], json_decode($d['raw']));
           foreach ($docs as $d) if ($d['kind'] === 'jadwal' && $d['o'] && array_intersect(array_map('strval', (array)prop($d['o'], 'classIds', array())), $clsIds)) $ins('jadwal', $d['id'], json_decode($d['raw'])); // jadwal ujian kelasnya ikut
+          foreach ($docs as $d) if ($d['kind'] === 'projek' && $d['o'] && array_intersect(array_map('strval', (array)prop($d['o'], 'classIds', array())), $clsIds)) $ins('projek', $d['id'], json_decode($d['raw'])); // projek P5 kelasnya ikut
           $aids = array_keys($pick['assessments']);
           if ($aids) { $ph = implode(',', array_fill(0, count($aids), '?'));
             foreach (array('scores' => 'assessment_id, student_id, value', 'submissions' => 'assessment_id, student_id, data') as $tb => $cols)
@@ -819,8 +823,8 @@ try {
       foreach ((array)prop($body, 'plans', array()) as $pl) {
         $pid = preg_replace('/[^a-z0-9_-]/', '', strtolower((string)prop($pl, 'id', '')));
         $name = str_cut(prop($pl, 'name', ''), 60);
-        if ($pid === '' || $name === '' || $pid === 'trial' || $pid === 'unlimited' || $pid === 'manual') continue;
-        $new['plans'][] = array('id' => $pid, 'name' => $name, 'price' => max(0, (int)prop($pl, 'price', 0)), 'months' => max(1, min(36, (int)prop($pl, 'months', 1))), 'desc' => str_cut(prop($pl, 'desc', ''), 120));
+        if ($pid === '' || $name === '' || $pid === 'trial' || $pid === 'unlimited' || $pid === 'manual' || $pid === 'sekolah') continue;
+        $new['plans'][] = array('id' => $pid, 'name' => $name, 'price' => max(0, (int)prop($pl, 'price', 0)), 'months' => max(1, min(36, (int)prop($pl, 'months', 1))), 'desc' => str_cut(prop($pl, 'desc', ''), 120), 'seats' => max(0, min(1000, (int)prop($pl, 'seats', 0))));
       }
       if (!$new['plans']) bad(400, 'Minimal harus ada satu paket.');
       q('REPLACE INTO platform (k, v) VALUES (?,?)', array('config', jenc($new)));
