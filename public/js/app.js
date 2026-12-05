@@ -517,7 +517,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'panduan-soal') out = viewGuide(parts[1]);
       else if (r === 'pengaturan') out = viewSettings();
       else if (r === 'akun' && S.mode === 'server') out = viewAccount();
-      else if (r === 'langganan' && S.saas) out = viewBilling();
+      else if ((r === 'langganan' || /^langganan\?/.test(r)) && S.saas) out = viewBilling();
       else if (r === 'kuis') out = parts[1] ? viewGameHost(parts[1]) : viewGames();
       else if (r === 'pantau' && parts[1] === 'live' && parts[2] && S.mode === 'server') out = viewLiveBoard(parts[2]);
       else if (r === 'pantau' && S.mode === 'server') out = viewMonitor();
@@ -2576,6 +2576,7 @@ B. VII B</pre></div></div></div>
       ${mode === 'setup' && S.saas ? '<p class="small muted" style="margin-top:0">Akun ini adalah <b>pemilik platform</b>: bisa memakai aplikasi untuk sekolah Anda sendiri sekaligus mengelola sekolah lain yang berlangganan, pembayaran, dan harga.</p>' : ''}
       <form id="auth-form">
         ${mode === 'register' ? '<p class="small muted" style="margin-top:0">Satu akun untuk <b>satu guru</b> dan <b>satu mata pelajaran</b>. Data kelas, soal, dan nilai Anda tersimpan terpisah dari guru lain.</p>' : ''}
+        ${mode === 'register' && (() => { try { return localStorage.getItem('ref-code'); } catch (e) { return ''; } })() ? `<div class="note ok small" style="margin-bottom:10px">🎁 Mendaftar dengan kode ajakan <b>${esc(localStorage.getItem('ref-code'))}</b> — bonus masa coba & diskon pembayaran pertama.</div>` : ''}
         ${mode === 'setup' || mode === 'register' ? `<label class="field"><span>Nama Anda</span><input id="au-name" required autocomplete="name"></label><label class="field"><span>${mode === 'register' ? 'Asal sekolah' : 'Nama sekolah'}</span><input id="au-school" required placeholder="SMP Negeri 1 ..."></label>` : ''}
         ${mode === 'register' ? `<label class="field"><span>Mata pelajaran yang Anda ampu</span><select id="au-mapel" required><option value="">— pilih mapel —</option>${MAPEL_LIST.map(m => `<option>${esc(m)}</option>`).join('')}<option value="__lain">Lainnya…</option></select></label><label class="field hidden" id="au-mapel2-w"><span>Nama mapel</span><input id="au-mapel2" placeholder="mis. Muatan Lokal Bahasa Mandar"></label>` : ''}
         <label class="field"><span>${mode === 'login' ? (S.saas ? 'Email atau username' : 'Username') : userLabel}</span><input id="au-user" required autocomplete="${mode === 'login' ? 'username' : 'email'}" autocapitalize="off" ${mode !== 'login' && S.saas ? 'type="email"' : ''}></label>
@@ -2603,7 +2604,7 @@ B. VII B</pre></div></div></div>
       const val = id => { const x = $(id, el); return x ? x.value.trim() : ''; };
       try {
         if (mode === 'setup') await S.setup({ schoolName: val('#au-school'), name: val('#au-name'), username: val('#au-user'), password: $('#au-pw', el).value });
-        else if (mode === 'register') { const mp = $('#au-mapel', el).value === '__lain' ? val('#au-mapel2') : $('#au-mapel', el).value; if (!mp) throw new Error('Pilih mata pelajaran yang Anda ampu.'); await S.register({ schoolName: val('#au-school'), name: val('#au-name'), mapel: mp, email: val('#au-user'), phone: val('#au-phone'), password: $('#au-pw', el).value }); }
+        else if (mode === 'register') { const mp = $('#au-mapel', el).value === '__lain' ? val('#au-mapel2') : $('#au-mapel', el).value; if (!mp) throw new Error('Pilih mata pelajaran yang Anda ampu.'); await S.register({ schoolName: val('#au-school'), name: val('#au-name'), mapel: mp, email: val('#au-user'), phone: val('#au-phone'), password: $('#au-pw', el).value, ref: (() => { try { return localStorage.getItem('ref-code') || ''; } catch (e) { return ''; } })() }); try { localStorage.removeItem('ref-code'); } catch (e) { /* */ } }
         else await S.login(val('#au-user'), $('#au-pw', el).value);
         el.remove(); document.body.classList.remove('auth-mode');
         if (/^#(daftar|masuk)$/.test(location.hash)) history.replaceState(null, '', '#/beranda');
@@ -2626,6 +2627,26 @@ B. VII B</pre></div></div></div>
   }
   const PAY_STATUS = { pending: ['warn', 'Menunggu verifikasi'], approved: ['ok', 'Disetujui'], rejected: ['bad', 'Ditolak'] };
 
+  /** kartu pengaturan pembayaran otomatis (Panel Pemilik) — kunci rahasia tidak pernah ditampilkan kembali */
+  function drawGateway(g) {
+    const box = $('#gw-card'); if (!box) return;
+    const keyIn = (id, has, ph) => `<input id="${id}" type="password" autocomplete="new-password" placeholder="${has ? '•••••••• tersimpan — isi untuk mengganti' : esc(ph)}">`;
+    box.innerHTML = `<div class="card-head"><h3>⚡ Pembayaran Otomatis</h3>${g.provider !== 'off' ? `<span class="pill ok">Aktif · ${g.provider === 'midtrans' ? 'Midtrans' : 'Xendit'} ${g.mode === 'production' ? '(Produksi)' : '(Sandbox/uji)'}</span>` : '<span class="pill">Mati</span>'}</div>
+      <p class="small muted" style="margin-top:0">Guru membayar lewat QRIS dinamis, Virtual Account bank, e-wallet, atau kartu. Langganan <b>langsung aktif otomatis</b> tanpa Anda memeriksa bukti. Pembayaran manual (QRIS statis/transfer) tetap tersedia sebagai cadangan.</p>
+      <div class="row"><label class="field"><span>Layanan</span><select id="gw-prov">${[['off', 'Mati (manual saja)'], ['midtrans', 'Midtrans (Snap)'], ['xendit', 'Xendit (Invoice)']].map(([v, l]) => `<option value="${v}" ${g.provider === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Mode</span><select id="gw-mode"><option value="sandbox" ${g.mode !== 'production' ? 'selected' : ''}>Sandbox (uji coba, uang tidak sungguhan)</option><option value="production" ${g.mode === 'production' ? 'selected' : ''}>Produksi (uang sungguhan)</option></select></label></div>
+      <div id="gw-mid" class="gw-sec"><label class="field"><span>Midtrans Server Key <small class="muted">(Dasbor Midtrans → Settings → Access Keys)</small></span>${keyIn('gw-mk', g.hasMidtrans, 'SB-Mid-server-… / Mid-server-…')}</label>
+        <div class="note small">Pasang di Dasbor Midtrans → Settings → <b>Payment → Notification URL</b>:<br><code class="gw-url">${esc(g.notifyMidtrans)}</code></div></div>
+      <div id="gw-xen" class="gw-sec"><label class="field"><span>Xendit Secret Key <small class="muted">(Settings → API Keys, izin Money-in: Write)</small></span>${keyIn('gw-xk', g.hasXendit, 'xnd_development_… / xnd_production_…')}</label>
+        <label class="field"><span>Xendit Callback Verification Token <small class="muted">(Settings → Webhooks)</small></span>${keyIn('gw-xt', g.hasXenditToken, 'token verifikasi webhook')}</label>
+        <div class="note small">Pasang di Xendit → Settings → Webhooks → <b>Invoices paid</b>:<br><code class="gw-url">${esc(g.notifyXendit)}</code></div></div>
+      <p class="small muted">🔒 Kunci disimpan di server dan tidak pernah dikirim kembali ke browser. Jangan bagikan kunci di chat/WhatsApp.</p>
+      <div class="btns"><button class="btn" data-act="gw-save">💾 Simpan Pembayaran Otomatis</button></div>`;
+    const sync = () => { const v = $('#gw-prov').value; $('#gw-mid').classList.toggle('hidden', v !== 'midtrans'); $('#gw-xen').classList.toggle('hidden', v !== 'xendit'); };
+    $('#gw-prov').onchange = sync; sync();
+  }
+
+  try { const rq = (new URLSearchParams(location.search).get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (rq) localStorage.setItem('ref-code', rq); } catch (e) { /* */ }
   function viewBilling() {
     setTitle('💳 Langganan', 'Status langganan pribadi Anda dan pembayaran');
     renderCtx(false);
@@ -2649,25 +2670,90 @@ B. VII B</pre></div></div></div>
           <h2 style="margin:24px 0 12px">Pilih Paket</h2>
           <div class="grid g3">${d.plans.map((p, i) => `<div class="card tilt plan-card ${i === 1 ? 'featured' : ''}"><div class="z1">
             ${i === 1 ? '<span class="pill ok" style="position:absolute;top:14px;right:14px">Populer</span>' : ''}
-            <h3>${esc(p.name)}</h3><div class="price">${rupiah(p.price)}</div><div class="small muted">untuk ${p.months} bulan${p.months > 1 ? ` · ±${rupiah(p.price / p.months)}/bulan` : ''}</div>
+            <h3>${esc(p.name)}</h3>${d.refDiscount ? `<div class="small"><s class="muted">${rupiah(p.price)}</s> <span class="pill ok">-${d.refDiscount}% referal</span></div><div class="price">${rupiah(p.price - Math.round(p.price * d.refDiscount / 100))}</div>` : `<div class="price">${rupiah(p.price)}</div>`}<div class="small muted">untuk ${p.months} bulan${p.months > 1 ? ` · ±${rupiah(p.price / p.months)}/bulan` : ''}</div>
             <p class="small" style="min-height:2.6em">${esc(p.desc || '')}</p>
-            ${d.isAdmin ? `<button class="btn ${i === 1 ? '' : 'soft'}" style="width:100%" data-act="pay" data-id="${esc(p.id)}">Pilih Paket Ini</button>` : '<div class="small muted">Hanya admin sekolah yang dapat membayar.</div>'}
-          </div></div>`).join('')}</div>`}
+            ${d.isAdmin ? `<button class="btn ${i === 1 ? '' : 'soft'}" style="width:100%" data-act="pay" data-id="${esc(p.id)}">${d.gateway !== 'off' ? '⚡ Bayar & Aktif Otomatis' : 'Pilih Paket Ini'}</button>` : '<div class="small muted">Hanya admin sekolah yang dapat membayar.</div>'}
+          </div></div>`).join('')}</div>
+          ${d.gateway !== 'off' ? '<p class="small muted" style="margin:10px 2px 0">⚡ Bayar dengan QRIS, Virtual Account (BCA, BRI, BNI, Mandiri, dll.), e-wallet, atau kartu — langganan <b>langsung aktif</b> tanpa perlu kirim bukti.</p>' : ''}`}
+          <div class="card ref-card" id="ref-card" style="margin-top:18px"><p class="muted small" style="margin:0">Memuat program ajak teman…</p></div>
           <div class="card" style="margin-top:18px"><div class="card-head"><h3>Riwayat Pembayaran</h3>${waLink ? `<a class="btn ok sm" target="_blank" href="${waLink}">💬 Hubungi Admin</a>` : ''}</div>
             ${d.payments.length ? `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Paket</th><th class="num">Jumlah</th><th>Status</th><th>Catatan</th></tr></thead><tbody>
             ${d.payments.map(x => `<tr><td>${tgl(x.created_at)}</td><td>${esc(x.plan_name)} (${x.months} bln)</td><td class="num">${rupiah(x.amount)}</td><td><span class="pill ${PAY_STATUS[x.status][0]}">${PAY_STATUS[x.status][1]}</span></td><td class="small">${esc(x.admin_note || x.note || '')}</td></tr>`).join('')}
             </tbody></table></div>` : '<p class="muted small" style="margin:0">Belum ada pembayaran.</p>'}</div>`;
         bindTilt(v);
         out.data = d;
+        drawRef(); 
+        const bm = location.hash.match(/bayar=(\d+)/); if (bm) { history.replaceState(null, '', '#/langganan'); payWatch(+bm[1]); }
       },
       actions: {
         pay: el => {
-          const d = out.data; const p = d.plans.find(x => x.id === el.dataset.id); const amount = p.price + d.subscription.uniqueCode;
+          const d = out.data; const p = d.plans.find(x => x.id === el.dataset.id);
+          if (d.gateway !== 'off') {
+            const disc = Math.round(p.price * (d.refDiscount || 0) / 100);
+            const m = modal(`<h2>Bayar Paket ${esc(p.name)}</h2>
+              <div class="pay-box"><div class="small muted">Total</div><div class="score-big" style="font-size:2.4rem">${rupiah(p.price - disc)}</div>${disc ? `<div class="small muted"><s>${rupiah(p.price)}</s> · potongan referal ${d.refDiscount}%</div>` : ''}<div class="small muted">Masa aktif +${p.months} bulan</div></div>
+              <button class="pay-opt main" id="po-auto"><span class="pay-ic">⚡</span><span><b>Bayar otomatis</b><small>QRIS, Virtual Account bank, e-wallet (GoPay, OVO, DANA, ShopeePay), kartu. <b>Langsung aktif</b>, tanpa kirim bukti.</small></span><span class="chev">›</span></button>
+              <button class="pay-opt" id="po-man"><span class="pay-ic">🧾</span><span><b>Bayar manual</b><small>QRIS statis / transfer bank, lalu unggah bukti. Aktif setelah diperiksa admin.</small></span><span class="chev">›</span></button>
+              ${refInputHTML(d)}
+              <div class="foot"><button class="btn ghost" data-close>Batal</button></div>`, { noFocus: true });
+            bindRefInput(m, () => { closeModal(); out.actions.pay(el); });
+            $('#po-man', m).onclick = () => { closeModal(); manualPay(d, p); };
+            $('#po-auto', m).onclick = async () => {
+              const b = $('#po-auto', m); b.disabled = true; b.querySelector('b').textContent = 'Menyiapkan tagihan…';
+              try { const r = await S.api('billing/checkout', { body: { planId: p.id } }); localStorage.setItem('pay-wait', String(r.id)); location.href = r.url; }
+              catch (e) { b.disabled = false; b.querySelector('b').textContent = 'Bayar otomatis'; toast(e.message, 'bad'); }
+            };
+            return;
+          }
+          manualPay(d, p);
+        }
+      }
+    };
+    /* ---- kode referal di jendela bayar ---- */
+    const refInputHTML = d => d.refDiscount || (d.payments || []).some(x => x.status === 'approved') ? '' : `<details class="ref-in"><summary>🎟 Punya kode referal dari teman?</summary><div class="btns" style="margin-top:8px"><input id="ri-code" maxlength="10" placeholder="KODE" style="max-width:160px;text-transform:uppercase"><button class="btn soft sm" id="ri-go">Pakai kode</button></div></details>`;
+    const bindRefInput = (m, after) => { const b = $('#ri-go', m); if (!b) return; b.onclick = async () => { try { const r = await S.api('billing/ref', { body: { code: $('#ri-code', m).value.trim() } }); out.data.refDiscount = r.discount; toast(r.discount ? `Kode diterima! Potongan ${r.discount}% untuk pembayaran ini.` : 'Kode diterima.'); after(); } catch (e) { toast(e.message, 'bad'); } }; };
+    /* ---- menunggu hasil pembayaran otomatis ---- */
+    const payWatch = async id => {
+      const m = modal(`<div style="text-align:center"><div class="pw-ic" id="pw-ic">⏳</div><h2 id="pw-t">Memeriksa pembayaran…</h2><p class="muted" id="pw-s">Mohon tunggu sebentar.</p><div class="foot" style="justify-content:center"><button class="btn ghost" data-close>Tutup</button><a class="btn hidden" id="pw-again" target="_self">Lanjutkan pembayaran</a></div></div>`, { noFocus: true });
+      let n = 0;
+      const tick = async () => {
+        if (!document.body.contains(m)) return;
+        let r; try { r = await S.api('billing/cek/' + id); } catch (e) { $('#pw-s', m).textContent = e.message; return; }
+        if (r.status === 'approved') {
+          localStorage.removeItem('pay-wait'); S.subscription = r.subscription; renderUserBox();
+          $('#pw-ic', m).textContent = '🎉'; $('#pw-t', m).textContent = 'Pembayaran berhasil!'; $('#pw-s', m).innerHTML = `Paket <b>${esc(r.plan)}</b> aktif sampai <b>${tgl(r.subscription.paidUntil)}</b>. Terima kasih 🙏`;
+          setTimeout(() => { if (document.body.contains(m)) { closeModal(); route(); } }, 3500); return;
+        }
+        if (r.status === 'rejected') { localStorage.removeItem('pay-wait'); $('#pw-ic', m).textContent = '⚠️'; $('#pw-t', m).textContent = 'Pembayaran tidak selesai'; $('#pw-s', m).textContent = 'Tagihan kedaluwarsa atau dibatalkan. Silakan pilih paket lagi.'; return; }
+        $('#pw-t', m).textContent = 'Menunggu pembayaran…'; $('#pw-s', m).textContent = 'Bila sudah membayar, status diperbarui otomatis dalam beberapa detik.';
+        if (r.url) { const a = $('#pw-again', m); a.href = r.url; a.classList.remove('hidden'); }
+        if (++n < 40) setTimeout(tick, 4000);
+      };
+      tick();
+    };
+    /* ---- program ajak teman ---- */
+    const drawRef = async () => {
+      const box = $('#ref-card'); if (!box) return;
+      let r; try { r = await S.api('billing/referal'); } catch (e) { box.remove(); return; }
+      if (!r.code) { box.remove(); return; }
+      const msg = `Halo! Saya pakai ${(S.platform || {}).brand || 'Asesmen Merdeka'} untuk asesmen, nilai rapor otomatis, ujian & kelas online. Coba gratis lewat tautan ini${r.trialBonus ? ` (bonus +${r.trialBonus} hari coba` + (r.discount ? ` & diskon ${r.discount}% bayar pertama)` : ')') : r.discount ? ` (diskon ${r.discount}% bayar pertama)` : ''}:\n${r.link}\nKode: ${r.code}`;
+      box.innerHTML = `<div class="ref-wrap"><div class="ref-l"><h3 style="margin:0 0 4px">🤝 Ajak Teman, Dapat Gratis</h3>
+          <p class="small muted" style="margin:0 0 12px">Bagikan kode Anda ke rekan guru.${r.discount ? ` Mereka dapat <b>diskon ${r.discount}%</b> pembayaran pertama` : ''}${r.trialBonus ? `${r.discount ? ' dan' : ' Mereka dapat'} <b>+${r.trialBonus} hari</b> masa coba` : ''}.${r.bonusDays ? ` Anda dapat <b>${r.bonusDays} hari gratis</b> setiap teman yang berlangganan.` : ''}</p>
+          <div class="ref-code"><span>Kode Anda</span><b>${esc(r.code)}</b></div>
+          <div class="btns" style="margin-top:10px"><button class="btn ok sm" id="rf-wa">💬 Bagikan WhatsApp</button><button class="btn soft sm" id="rf-copy">🔗 Salin tautan</button></div>
+          ${r.referredBy ? `<p class="small muted" style="margin:10px 0 0">Anda bergabung lewat ajakan <b>${esc(r.referredBy)}</b>.</p>` : ''}</div>
+        <div class="ref-stats"><div><b>${r.joined}</b><small>teman mendaftar</small></div><div><b>${r.paid}</b><small>sudah berlangganan</small></div><div><b>${r.daysEarned}</b><small>hari gratis didapat</small></div></div></div>
+        ${r.list.length ? `<details style="margin-top:10px"><summary class="small">Lihat daftar teman</summary><div class="table-wrap"><table><tbody>${r.list.map(x => `<tr><td>${esc(x.name)}</td><td class="small">${tgl(x.at)}</td><td>${x.paid ? '<span class="pill ok">Berlangganan</span>' : '<span class="pill">Masa coba</span>'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+      $('#rf-wa', box).onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+      $('#rf-copy', box).onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(r.link) : Promise.reject()).then(() => toast('Tautan ajakan disalin.'), () => prompt('Salin tautan ini:', r.link));
+    };
+    const manualPay = (d, p) => {
+          const disc = Math.round(p.price * (d.refDiscount || 0) / 100), amount = p.price - disc + d.subscription.uniqueCode;
           let proof = '';
           const useQ = d.payMethod !== 'bank' && d.qris, useB = d.payMethod !== 'qris' || !d.qris;
           const m = modal(`<h2>Bayar Paket ${esc(p.name)}</h2>
             <div class="pay-box"><div class="small muted">Bayar tepat sebesar</div><div class="score-big" style="font-size:2.4rem">${rupiah(amount)}</div>
-              <div class="small muted">${rupiah(p.price)} + kode unik ${d.subscription.uniqueCode} (agar pembayaran mudah dikenali)</div></div>
+              <div class="small muted">${rupiah(p.price)}${disc ? ' − potongan referal ' + rupiah(disc) : ''} + kode unik ${d.subscription.uniqueCode} (agar pembayaran mudah dikenali)</div></div>
             ${useQ ? `<h3>Scan QRIS</h3><div class="qris-pay"><img src="${d.qris}" alt="QRIS"><ol class="small">
                 <li>Buka aplikasi bank / e-wallet (DANA, OVO, GoPay, ShopeePay, m-banking) lalu pilih <b>Scan / Bayar QRIS</b>.</li>
                 <li>Scan kode di samping. Bila membuka dari HP yang sama, tekan <b>Simpan QRIS</b> lalu pilih gambar dari galeri di aplikasi pembayaran.</li>
@@ -2675,11 +2761,13 @@ B. VII B</pre></div></div></div>
                 <li>Screenshot bukti berhasil, lalu unggah di bawah.</li></ol></div>
               <div class="btns" style="margin:8px 0 14px"><a class="btn soft sm" href="${d.qris}" download="QRIS-pembayaran.png">⬇ Simpan QRIS</a><button class="btn ghost sm" data-copy="${amount}">📋 Salin nominal</button></div>` : ''}
             ${useB ? `<h3>${useQ ? 'Atau transfer ke rekening' : 'Ke rekening'}</h3><pre class="bank-info">${esc(d.bankInfo)}</pre>` : ''}
+            ${refInputHTML(d)}
             <label class="field"><span>Foto / screenshot bukti pembayaran</span><input type="file" id="pf" accept="image/*"></label>
             <img id="pf-prev" class="hidden" style="max-height:200px;border-radius:12px;margin-bottom:10px">
             <label class="field"><span>Catatan (opsional)</span><input id="pn" placeholder="mis. transfer dari rekening a.n. …"></label>
             <p class="small muted">Setelah diverifikasi admin, masa aktif bertambah ${p.months} bulan secara otomatis.</p>
             <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn ok" id="p-ok">Kirim Bukti Pembayaran</button></div>`, { noFocus: true });
+          bindRefInput(m, () => { closeModal(); manualPay(out.data, p); });
           const cp = $('[data-copy]', m); if (cp) cp.onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(() => toast('Nominal ' + cp.dataset.copy + ' disalin.')).catch(() => prompt('Nominal:', cp.dataset.copy));
           $('#pf', m).onchange = async e => { const f = e.target.files[0]; if (!f) return; proof = await resizeImage(f, 1100); const im = $('#pf-prev', m); im.src = proof; im.classList.remove('hidden'); };
           $('#p-ok', m).onclick = async () => {
@@ -2688,8 +2776,6 @@ B. VII B</pre></div></div></div>
             try { await S.api('billing/pay', { body: { planId: p.id, proof, note: $('#pn', m).value.trim() } }); closeModal(); toast('Bukti pembayaran terkirim. Menunggu verifikasi admin.'); route(); }
             catch (e) { b.disabled = false; toast(e.message, 'bad'); }
           };
-        }
-      }
     };
     return out;
   }
@@ -4976,8 +5062,8 @@ B. VII B</pre></div></div></div>
           const r = await S.api('owner/payments?status=' + (out.all ? 'all' : 'pending'));
           box.innerHTML = `<div class="card"><div class="card-head"><h3>${out.all ? 'Semua Pembayaran' : 'Menunggu Verifikasi'}</h3><button class="btn ghost sm" data-act="toggle-all">${out.all ? 'Tampilkan yang menunggu saja' : 'Tampilkan semua'}</button></div>
             ${r.payments.length ? r.payments.map(x => `<div class="pay-row">
-              ${x.proof ? `<a href="#" data-act="proof" data-id="${x.id}"><img src="${x.proof}" alt="bukti"></a>` : '<div class="noimg">Tanpa bukti</div>'}
-              <div style="flex:1;min-width:200px"><b>${esc(x.tenant_name)}</b> <span class="pill ${PAY_STATUS[x.status][0]}">${PAY_STATUS[x.status][1]}</span>
+              ${x.proof ? `<a href="#" data-act="proof" data-id="${x.id}"><img src="${x.proof}" alt="bukti"></a>` : `<div class="noimg">${x.method && x.method !== 'manual' ? '⚡ Otomatis' : 'Tanpa bukti'}</div>`}
+              <div style="flex:1;min-width:200px"><b>${esc(x.tenant_name)}</b> <span class="pill ${PAY_STATUS[x.status][0]}">${PAY_STATUS[x.status][1]}</span>${x.method && x.method !== 'manual' ? ` <span class="pill pri">⚡ ${x.method === 'midtrans' ? 'Midtrans' : 'Xendit'}</span>` : ''}${+x.discount ? ` <span class="pill ok">referal −${rupiah(x.discount)}</span>` : ''}
                 <div>${esc(x.plan_name)} · ${x.months} bulan · <b>${rupiah(x.amount)}</b></div>
                 <div class="small muted">Dikirim ${tgl(x.created_at)}${x.note ? ' · “' + esc(x.note) + '”' : ''}${x.admin_note ? ' · Catatan: ' + esc(x.admin_note) : ''}</div></div>
               ${x.status === 'pending' ? `<div class="btns"><button class="btn ok sm" data-act="approve" data-id="${x.id}">✔ Setujui</button><button class="btn danger sm" data-act="reject" data-id="${x.id}">✕ Tolak</button></div>` : ''}
@@ -4985,6 +5071,7 @@ B. VII B</pre></div></div></div>
           out.payments = r.payments;
         } else {
           const p = d.platform;
+          setTimeout(() => S.api('owner/gateway').then(r => drawGateway(r.gateway)).catch(e => { const b = $('#gw-card'); if (b) b.innerHTML = esc(e.message); }), 0);
           box.innerHTML = `<div class="grid g2" style="align-items:start">
             <div class="card"><h3>Identitas & Kontak</h3>
               <label class="field"><span>Nama layanan</span><input id="pf-brand" value="${esc(p.brand)}"></label>
@@ -5000,8 +5087,14 @@ B. VII B</pre></div></div></div>
               <label class="field"><span>Info rekening untuk transfer</span><textarea id="pf-bank" style="min-height:110px">${esc(p.bankInfo)}</textarea></label></div>
             <div class="card"><div class="card-head"><h3>Paket & Harga</h3><button class="btn soft sm" data-act="add-plan">+ Paket</button></div>
               <div id="plans">${p.plans.map(planRow).join('')}</div>
-              <p class="small muted">Kode paket hanya huruf kecil/angka (mis. <span class="kbd">tahunan</span>). Harga dalam rupiah.</p></div></div>
+              <p class="small muted">Kode paket hanya huruf kecil/angka (mis. <span class="kbd">tahunan</span>). Harga dalam rupiah.</p>
+              <h3 style="margin-top:18px">🤝 Program Ajak Teman (Referal)</h3>
+              <div class="row"><label class="field"><span>Diskon bayar pertama bagi yang diajak (%)</span><input type="number" id="pf-rdisc" min="0" max="50" value="${p.refDiscount ?? 10}"></label>
+                <label class="field"><span>Bonus coba gratis bagi yang diajak (hari)</span><input type="number" id="pf-rtrial" min="0" max="60" value="${p.refTrialBonus ?? 7}"></label></div>
+              <label class="field"><span>Hadiah bagi pengajak setelah temannya membayar (hari gratis)</span><input type="number" id="pf-rbonus" min="0" max="365" value="${p.refBonusDays ?? 30}"></label>
+              <p class="small muted" style="margin:0">Isi 0 untuk mematikan salah satu hadiah. Setiap guru mendapat kode & tautan ajakan di menu Langganan.</p></div></div>
             <div class="btns"><button class="btn lg" data-act="save-config">💾 Simpan Pengaturan</button></div>
+            <div class="card" style="margin-top:18px" id="gw-card"><p class="muted">Memuat pengaturan pembayaran otomatis…</p></div>
             <div class="card" style="margin-top:18px"><div class="card-head"><h3>📧 Pengiriman Email (Lupa Password)</h3></div>
               <p class="small muted" style="margin-top:0">Tanpa SMTP, email dikirim dengan fungsi bawaan hosting dari <b>${esc(d.mail.defaultFrom)}</b> — sering masuk Spam. Lebih andal: buat akun email di <b>cPanel → Email Accounts</b> (mis. <span class="kbd">no-reply@${esc(d.mail.defaultFrom.split('@')[1])}</span>), lalu isi SMTP di bawah (lihat <b>Connect Devices</b> di cPanel untuk host & port).</p>
               <div class="row"><label class="field"><span>Nama pengirim</span><input id="ml-name" value="${esc(d.mail.fromName)}" placeholder="${esc(p.brand)}"></label><label class="field"><span>Email pengirim</span><input id="ml-from" value="${esc(d.mail.fromEmail)}" placeholder="${esc(d.mail.defaultFrom)}"></label></div>
@@ -5108,6 +5201,10 @@ B. VII B</pre></div></div></div>
             } catch (e) { toast(e.message, 'bad'); }
           };
         },
+        'gw-save': async () => {
+          const prov = $('#gw-prov').value, body = { provider: prov, mode: $('#gw-mode').value, midtransServerKey: $('#gw-mk').value.trim(), xenditSecretKey: $('#gw-xk').value.trim(), xenditCallbackToken: $('#gw-xt').value.trim() };
+          try { const r = await S.api('owner/gateway', { method: 'PUT', body }); drawGateway(r.gateway); toast(prov === 'off' ? 'Pembayaran otomatis dimatikan.' : 'Pembayaran otomatis aktif. Jangan lupa pasang URL notifikasi di dasbor ' + (prov === 'midtrans' ? 'Midtrans' : 'Xendit') + '.'); } catch (e) { toast(e.message, 'bad'); }
+        },
         'add-plan': () => { $('#plans').insertAdjacentHTML('beforeend', planRow({ id: '', name: '', price: 0, months: 1, desc: '' })); },
         'del-plan': el => { el.closest('.plan-row').remove(); },
         'save-mail': async () => {
@@ -5132,7 +5229,7 @@ B. VII B</pre></div></div></div>
         'save-config': async () => {
           const plans = $$('.plan-row').map(r => ({ id: $('[data-k=id]', r).value.trim(), name: $('[data-k=name]', r).value.trim(), price: +$('[data-k=price]', r).value || 0, months: +$('[data-k=months]', r).value || 1, desc: $('[data-k=desc]', r).value.trim() }));
           try {
-            const body = { brand: $('#pf-brand').value, tagline: $('#pf-tag').value, trialDays: +$('#pf-trial').value, whatsapp: $('#pf-wa').value, email: $('#pf-email').value, bankInfo: $('#pf-bank').value, payMethod: $('#pf-method').value, plans };
+            const body = { brand: $('#pf-brand').value, tagline: $('#pf-tag').value, trialDays: +$('#pf-trial').value, whatsapp: $('#pf-wa').value, email: $('#pf-email').value, bankInfo: $('#pf-bank').value, payMethod: $('#pf-method').value, plans, refDiscount: +$('#pf-rdisc').value || 0, refTrialBonus: +$('#pf-rtrial').value || 0, refBonusDays: +$('#pf-rbonus').value || 0 };
             if (out.qris !== undefined) body.qris = out.qris;
             if (body.payMethod !== 'bank' && !(out.qris !== undefined ? out.qris : out.data.platform.qris)) return toast('Unggah gambar QRIS dulu, atau pilih "Transfer bank saja".', 'bad');
             const r = await S.api('owner/config', { method: 'PUT', body });

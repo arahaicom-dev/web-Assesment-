@@ -11,12 +11,13 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.34.0');
+define('APP_VERSION', '5.35.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/lms.php';
 require __DIR__ . '/poin.php';
+require __DIR__ . '/bayar.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -40,7 +41,7 @@ try {
     $base = array('ok' => true, 'mode' => 'server', 'backend' => 'php', 'saas' => true, 'version' => APP_VERSION);
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
-      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points')) migrate();
+      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code')) migrate();
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -71,6 +72,9 @@ try {
 
   /* ---------- publik: harga untuk halaman utama ---------- */
   if ($route === 'public/plans') out(public_platform());
+
+  /* ---------- pembayaran otomatis & referal ---------- */
+  bayar_route($route, $seg, $method, $body);
 
   /* ---------- pemasangan pertama: akun pemilik platform ---------- */
   if ($route === 'setup' && $method === 'POST') {
@@ -110,8 +114,10 @@ try {
     add_fail($k);
     $days = max(0, (int)platform()['trialDays']);
     // satu langganan = satu guru = satu mapel (ruang kerja sendiri)
-    q('INSERT INTO tenants (name, plan, paid_until, contact_name, contact_email, contact_phone, kind, school) VALUES (?,?,?,?,?,?,?,?)',
-      array($name, 'trial', date('Y-m-d H:i:s', time() + $days * 86400), $name, $email, $phone, 'guru', $school));
+    pay_ready(); $ref = ref_find(prop($body, 'ref', '')); // diajak lewat kode referal → bonus masa coba
+    if ($ref) $days += max(0, min(60, (int)platform()['refTrialBonus']));
+    q('INSERT INTO tenants (name, plan, paid_until, contact_name, contact_email, contact_phone, kind, school, referred_by) VALUES (?,?,?,?,?,?,?,?,?)',
+      array($name, 'trial', date('Y-m-d H:i:s', time() + $days * 86400), $name, $email, $phone, 'guru', $school, $ref ? (int)$ref['id'] : null));
     $tid = (int)db()->lastInsertId();
     $sjid = new_uid('m');
     q('INSERT INTO users (tenant_id, username, name, pass_hash, role, email, mapel) VALUES (?,?,?,?,?,?,?)', array($tid, $email, $name, password_hash($password, PASSWORD_DEFAULT), 'admin', $email, jenc(array($sjid))));
@@ -430,9 +436,9 @@ try {
   /* ---------- langganan sekolah ---------- */
   if ($route === 'billing' && $method === 'GET') {
     $u = auth(); $tid = tenant_of($u); $p = platform();
-    $pays = rows('SELECT id, plan_id, plan_name, months, amount, note, status, admin_note, created_at, decided_at, (proof IS NOT NULL AND proof <> \'\') AS has_proof FROM payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 50', array($tid));
+    pay_ready(); $pays = rows('SELECT id, plan_id, plan_name, months, amount, note, status, admin_note, created_at, decided_at, method, discount, (proof IS NOT NULL AND proof <> \'\') AS has_proof FROM payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 50', array($tid));
     foreach ($pays as &$x) { $x['id'] = (int)$x['id']; $x['months'] = (int)$x['months']; $x['amount'] = (int)$x['amount']; $x['has_proof'] = (bool)$x['has_proof']; }
-    out(array('subscription' => tenant_info($tid), 'plans' => $p['plans'], 'bankInfo' => $p['bankInfo'], 'payMethod' => $p['payMethod'], 'qris' => $p['qris'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email'], 'payments' => $pays, 'isAdmin' => $u['role'] === 'admin'));
+    out(array('subscription' => tenant_info($tid), 'plans' => $p['plans'], 'bankInfo' => $p['bankInfo'], 'payMethod' => $p['payMethod'], 'qris' => $p['qris'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email'], 'payments' => $pays, 'isAdmin' => $u['role'] === 'admin', 'gateway' => gateway_on() ? gateway_config()['provider'] : 'off', 'refDiscount' => ref_discount($tid, 100)));
   }
   if ($route === 'billing/pay' && $method === 'POST') {
     $u = auth(); admin_only($u); $tid = tenant_of($u);
@@ -444,9 +450,10 @@ try {
     if ($proof === '') bad(400, 'Unggah foto/screenshot bukti pembayaran.');
     if ((int)one("SELECT COUNT(*) AS n FROM payments WHERE tenant_id = ? AND status = 'pending'", array($tid))['n'] >= 3) bad(429, 'Masih ada pembayaran yang menunggu verifikasi.');
     $info = tenant_info($tid);
-    $amount = (int)$plan['price'] + $info['uniqueCode'];
-    q('INSERT INTO payments (tenant_id, user_id, plan_id, plan_name, months, amount, proof, note) VALUES (?,?,?,?,?,?,?,?)',
-      array($tid, $u['id'], $plan['id'], $plan['name'], (int)$plan['months'], $amount, $proof, str_cut(prop($body, 'note', ''), 500)));
+    pay_ready(); $disc = ref_discount($tid, (int)$plan['price']);
+    $amount = (int)$plan['price'] - $disc + $info['uniqueCode'];
+    q('INSERT INTO payments (tenant_id, user_id, plan_id, plan_name, months, amount, proof, note, discount) VALUES (?,?,?,?,?,?,?,?,?)',
+      array($tid, $u['id'], $plan['id'], $plan['name'], (int)$plan['months'], $amount, $proof, str_cut(prop($body, 'note', ''), 500), $disc));
     out(array('ok' => true));
   }
 
@@ -553,7 +560,7 @@ try {
           'revenue' => isset($paid[$id]) ? $paid[$id] : 0, 'adminId' => $admin ? (int)$admin['id'] : null, 'adminUser' => $admin ? $admin['username'] : null, 'mapelNames' => $mapelNames($id)
         ));
       }
-      $pending = (int)one("SELECT COUNT(*) n FROM payments WHERE status = 'pending'")['n'];
+      pay_ready(); $pending = (int)one("SELECT COUNT(*) n FROM payments WHERE status = 'pending' AND method = 'manual'")['n'];
       $revenue = (int)one("SELECT COALESCE(SUM(amount),0) s FROM payments WHERE status = 'approved'")['s'];
       $month = (int)one("SELECT COALESCE(SUM(amount),0) s FROM payments WHERE status = 'approved' AND decided_at >= ?", array(date('Y-m-01 00:00:00')))['s'];
       out(array('tenants' => $list, 'pending' => $pending, 'revenue' => $revenue, 'revenueMonth' => $month, 'platform' => platform(), 'mail' => mail_config_public()));
@@ -740,7 +747,7 @@ try {
 
     if ($sub === 'payments' && !isset($seg[2]) && $method === 'GET') {
       $status = isset($_GET['status']) ? $_GET['status'] : 'pending';
-      $sql = 'SELECT p.*, t.name AS tenant_name FROM payments p JOIN tenants t ON t.id = p.tenant_id' . ($status === 'all' ? '' : ' WHERE p.status = ?') . ' ORDER BY p.id DESC LIMIT 100';
+      pay_ready(); $sql = 'SELECT p.*, t.name AS tenant_name FROM payments p JOIN tenants t ON t.id = p.tenant_id' . ($status === 'all' ? '' : " WHERE p.status = ? AND p.method = 'manual'") . ' ORDER BY p.id DESC LIMIT 100'; // tagihan otomatis yang belum dibayar tidak perlu diverifikasi
       $list = rows($sql, $status === 'all' ? array() : array($status));
       foreach ($list as &$x) { $x['id'] = (int)$x['id']; $x['amount'] = (int)$x['amount']; $x['months'] = (int)$x['months']; $x['tenant_id'] = (int)$x['tenant_id']; }
       out(array('payments' => $list));
@@ -752,21 +759,9 @@ try {
       if (!$p) bad(404, 'Pembayaran tidak ditemukan.');
       if ($p['status'] !== 'pending') bad(409, 'Pembayaran ini sudah diproses.');
       $action = prop($body, 'action'); $note = str_cut(prop($body, 'note', ''), 500);
-      $pdo = db(); $pdo->beginTransaction();
-      try {
-        if ($action === 'approve') {
-          $t = one('SELECT * FROM tenants WHERE id = ? FOR UPDATE', array($p['tenant_id']));
-          if ($t['paid_until'] !== null) {
-            $base = strtotime($t['paid_until']) > time() ? strtotime($t['paid_until']) : time();
-            $until = date('Y-m-d H:i:s', strtotime('+' . (int)$p['months'] . ' months', $base));
-            q('UPDATE tenants SET paid_until = ?, plan = ? WHERE id = ?', array($until, $p['plan_id'], $p['tenant_id']));
-          }
-          q("UPDATE payments SET status = 'approved', admin_note = ?, decided_at = NOW() WHERE id = ?", array($note, $id));
-        } elseif ($action === 'reject') {
-          q("UPDATE payments SET status = 'rejected', admin_note = ?, decided_at = NOW() WHERE id = ?", array($note, $id));
-        } else { $pdo->rollBack(); bad(400, 'Aksi tidak dikenali.'); }
-        $pdo->commit();
-      } catch (Exception $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+      if ($action === 'approve') pay_approve($id, $note);
+      elseif ($action === 'reject') pay_fail($id, $note);
+      else bad(400, 'Aksi tidak dikenali.');
       out(array('ok' => true, 'tenant' => tenant_info((int)$p['tenant_id'])));
     }
 
@@ -806,6 +801,7 @@ try {
         'email' => str_cut(prop($body, 'email', $cur['email']), 150),
         'payMethod' => in_array(prop($body, 'payMethod', $cur['payMethod']), array('qris', 'bank', 'both'), true) ? prop($body, 'payMethod', $cur['payMethod']) : 'qris',
         'qris' => $cur['qris'], 'trialSet' => 1,
+        'refDiscount' => max(0, min(50, (int)prop($body, 'refDiscount', $cur['refDiscount']))), 'refBonusDays' => max(0, min(365, (int)prop($body, 'refBonusDays', $cur['refBonusDays']))), 'refTrialBonus' => max(0, min(60, (int)prop($body, 'refTrialBonus', $cur['refTrialBonus']))),
         'plans' => array()
       );
       $qr = prop($body, 'qris');

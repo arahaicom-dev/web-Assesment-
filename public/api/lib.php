@@ -269,6 +269,9 @@ function migrate($pdo = null) {
   // v5.31: akun guru individu (1 mapel/akun), pemisahan sekolah, kunci API e-Rapor — kolom baru, data lama tidak diubah
   if (!has_column($pdo, 'users', 'mapel')) $pdo->exec('ALTER TABLE users ADD mapel TEXT NULL');
   if (has_table($pdo, 'tenants') && !has_column($pdo, 'tenants', 'kind')) $pdo->exec("ALTER TABLE tenants ADD kind VARCHAR(16) NOT NULL DEFAULT 'sekolah', ADD school VARCHAR(200) NULL, ADD split_from INT UNSIGNED NULL, ADD erapor_key CHAR(64) NULL"); 
+  // v5.35: pembayaran otomatis & referal — kolom baru saja, data lama tetap
+  if (has_table($pdo, 'payments') && !has_column($pdo, 'payments', 'method')) $pdo->exec("ALTER TABLE payments ADD method VARCHAR(16) NOT NULL DEFAULT 'manual', ADD order_id VARCHAR(64) NULL, ADD pay_url TEXT NULL, ADD gateway_ref VARCHAR(100) NULL, ADD discount INT NOT NULL DEFAULT 0, ADD ref_code VARCHAR(16) NULL, ADD INDEX (order_id)");
+  if (has_table($pdo, 'tenants') && !has_column($pdo, 'tenants', 'ref_code')) $pdo->exec('ALTER TABLE tenants ADD ref_code VARCHAR(16) NULL, ADD referred_by INT UNSIGNED NULL, ADD ref_rewarded TINYINT NOT NULL DEFAULT 0, ADD ref_days INT NOT NULL DEFAULT 0, ADD UNIQUE KEY ref_code (ref_code), ADD INDEX (referred_by)');
   if ($hadUsers && !has_column($pdo, 'users', 'tenant_id')) {
     $pdo->exec('ALTER TABLE users ADD tenant_id INT UNSIGNED NULL AFTER id, ADD is_super TINYINT NOT NULL DEFAULT 0 AFTER role, MODIFY username VARCHAR(150) NOT NULL');
     foreach (array('docs' => 'kind, id', 'scores' => 'assessment_id, student_id', 'submissions' => 'assessment_id, student_id') as $t => $pk) {
@@ -302,7 +305,10 @@ function default_platform() {
     ),
     'bankInfo' => "Bank: (isi nama bank)\nNo. Rekening: (isi nomor rekening)\nAtas Nama: (isi nama pemilik rekening)",
     'whatsapp' => '',
-    'email' => ''
+    'email' => '',
+    'refDiscount' => 10,     // % potongan pembayaran pertama bagi yang diajak
+    'refBonusDays' => 30,    // hari gratis bagi pengajak setelah yang diajak membayar
+    'refTrialBonus' => 7     // tambahan masa coba bagi yang mendaftar lewat tautan ajakan
   );
 }
 function platform() {
@@ -315,7 +321,7 @@ function platform() {
 }
 function public_platform() {
   $p = platform();
-  return array('brand' => $p['brand'], 'tagline' => $p['tagline'], 'trialDays' => (int)$p['trialDays'], 'plans' => $p['plans'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email']);
+  return array('brand' => $p['brand'], 'tagline' => $p['tagline'], 'trialDays' => (int)$p['trialDays'], 'plans' => $p['plans'], 'whatsapp' => $p['whatsapp'], 'email' => $p['email'], 'refDiscount' => (int)$p['refDiscount'], 'refTrialBonus' => (int)$p['refTrialBonus']);
 }
 function find_plan($id) { foreach (platform()['plans'] as $p) if ($p['id'] === $id) return $p; return null; }
 

@@ -1313,7 +1313,7 @@ body.awas-on .pwa-bar, body.awas-on .pwa-install { display: none !important; }
 .wr-go-n { font-size: 7rem; font-weight: 900; color: var(--primary); animation: wrPop .9s ease; }
 @keyframes wrPop { from { transform: scale(2); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); } }
 
-/* ===== v5.34.0: ikon menu garis berwarna, tombol tautan rapi ===== */
+/* ===== v5.35.0: ikon menu garis berwarna, tombol tautan rapi ===== */
 .svi { width: 18px; height: 18px; display: block; flex: none; }
 .nav a .ic, .nav a.active .ic { width: 32px; height: 32px; border-radius: 10px; background: hsl(var(--ih, 215) 85% 62% / .15); color: hsl(var(--ih, 215) 80% 68%); box-shadow: inset 0 0 0 1px hsl(var(--ih, 215) 80% 65% / .18); transition: transform .18s, background .18s; }
 [data-mode="light"] .nav a .ic { background: hsl(var(--ih, 215) 85% 55% / .12); color: hsl(var(--ih, 215) 70% 42%); }
@@ -1616,3 +1616,28 @@ html[data-mode="dark"] .pt-badge.got { background: linear-gradient(160deg, #3d30
 .pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .pt-grid > .card { margin: 0; }
 @media (max-width: 900px) { .pt-grid { grid-template-columns: 1fr; } }
+/* ---------- Pembayaran otomatis & referal ---------- */
+.pay-opt { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; margin: 10px 0 0; border-radius: 16px; border: 1.5px solid var(--line, rgba(127,127,127,.25)); background: var(--card, transparent); color: inherit; font: inherit; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.pay-opt:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: 0 8px 22px hsl(var(--h) 70% 50% / .18); }
+.pay-opt.main { border-color: var(--primary); background: linear-gradient(135deg, hsl(var(--h) 80% 60% / .14), transparent); }
+.pay-opt > span:nth-child(2) { flex: 1; display: grid; gap: 3px; }
+.pay-opt small { color: var(--muted); line-height: 1.4; }
+.pay-opt .chev { font-size: 1.6rem; opacity: .5; }
+.pay-opt:disabled { opacity: .7; cursor: wait; }
+.pay-ic { font-size: 1.7rem; width: 48px; height: 48px; flex: none; border-radius: 14px; display: grid; place-items: center; background: hsl(var(--h) 70% 55% / .14); }
+.ref-in { margin-top: 14px; }
+.ref-in summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+.pw-ic { font-size: 3.4rem; margin: 6px 0; animation: ptPop .5s ease; }
+.ref-card { background: linear-gradient(135deg, hsl(150 70% 45% / .12), hsl(var(--h) 70% 55% / .08)) !important; }
+.ref-wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+.ref-l { flex: 1 1 320px; }
+.ref-code { display: inline-flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 14px; border: 2px dashed hsl(150 60% 45% / .6); }
+.ref-code span { font-size: .8rem; color: var(--muted); }
+.ref-code b { font-size: 1.6rem; letter-spacing: 4px; font-family: ui-monospace, monospace; }
+.ref-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.ref-stats > div { display: grid; justify-items: center; min-width: 100px; padding: 12px; border-radius: 14px; background: var(--card, rgba(255,255,255,.05)); border: 1px solid var(--line, rgba(127,127,127,.2)); }
+.ref-stats b { font-size: 1.7rem; }
+.ref-stats small { color: var(--muted); font-size: .75rem; }
+.gw-sec { margin-top: 4px; }
+.gw-url { display: inline-block; margin-top: 4px; word-break: break-all; user-select: all; }
+.ref-banner { position: sticky; top: 0; z-index: 60; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 16px; background: linear-gradient(90deg, #16a34a, #0ea5e9); color: #fff; font-weight: 600; text-align: center; }

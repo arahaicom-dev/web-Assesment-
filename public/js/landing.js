@@ -6,6 +6,18 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rupiah = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
 
+  // tautan ajakan teman: ?ref=KODE → simpan untuk pendaftaran & tampilkan hadiahnya
+  const refQ = (new URLSearchParams(location.search).get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (refQ) { try { localStorage.setItem('ref-code', refQ); } catch (e) { /* */ } }
+  const refC = refQ || (function () { try { return localStorage.getItem('ref-code') || ''; } catch (e) { return ''; } })();
+  if (refC) fetch('api/public/ref?code=' + encodeURIComponent(refC), { cache: 'no-store' }).then(r => r.json()).then(d => {
+    if (!d.valid) { try { localStorage.removeItem('ref-code'); } catch (e) { /* */ } return; }
+    const gift = [d.trialBonus ? `+${d.trialBonus} hari coba gratis` : '', d.discount ? `diskon ${d.discount}% pembayaran pertama` : ''].filter(Boolean).join(' & ');
+    const b = document.createElement('div'); b.className = 'ref-banner';
+    b.innerHTML = `<span>🎁 Anda diajak oleh <b>${esc(d.by)}</b>${gift ? ` — dapat <b>${esc(gift)}</b>` : ''}.</span><a class="pill-btn white" href="app.html#daftar">Daftar sekarang</a>`;
+    document.body.insertBefore(b, document.body.firstChild);
+  }).catch(() => {});
+
   // Ilustrasi orisinal (maskot Kubi & objek 3D)
   if (window.Art) $$('[data-art]').forEach(el => {
     const fn = window.Art[el.dataset.art]; if (!fn) return;

@@ -136,6 +136,20 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Pembayaran otomatis + Ajak Teman (v5.35)
+
+- **Pembayaran otomatis** lewat **Midtrans (Snap)** atau **Xendit (Invoice)**: QRIS dinamis, Virtual Account bank, e-wallet, dan kartu. Langganan **langsung aktif** tanpa mengunggah bukti.
+  - Pemilik mengaktifkannya di **Panel Pemilik → Harga & Rekening → ⚡ Pembayaran Otomatis**: pilih layanan, mode Sandbox/Produksi, isi kunci, lalu pasang **URL notifikasi** yang ditampilkan di dasbor Midtrans/Xendit.
+  - Kunci disimpan di server dan tidak pernah dikirim ke browser.
+  - Keamanan: notifikasi diperiksa tanda tangannya (Midtrans: SHA-512 dengan Server Key; Xendit: callback token), jumlah harus cocok, dan pemrosesan aman bila notifikasi datang berulang.
+  - Saat guru kembali dari halaman pembayaran, aplikasi juga menanyakan status langsung ke gateway, sehingga tetap berjalan walau webhook terlambat.
+  - Pembayaran manual (QRIS statis/transfer + bukti) tetap tersedia. Tagihan otomatis tidak menumpuk di daftar verifikasi pemilik.
+- **Ajak Teman (referal)**:
+  - Setiap guru punya kode dan tautan ajakan (`index.html?ref=KODE`) di menu Langganan, lengkap dengan tombol bagikan WhatsApp dan statistik.
+  - Yang diajak mendapat bonus masa coba dan **diskon pembayaran pertama**. Kode juga bisa dimasukkan saat membayar.
+  - Pengajak mendapat **hari gratis** setelah temannya berlangganan.
+  - Besaran hadiah diatur pemilik (bawaan: diskon 10%, +7 hari coba, +30 hari untuk pengajak). Hadiah hanya diberikan sekali per teman, dan kode sendiri tidak bisa dipakai.
+
 ## Poin, Lencana & Papan Juara (v5.34)
 
 - Menu baru **Utama → Poin & Papan Juara**. Poin dihitung **otomatis** dari data yang sudah ada, jadi tidak ada data lama yang diubah:
