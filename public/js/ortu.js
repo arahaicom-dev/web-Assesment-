@@ -59,7 +59,7 @@
       ${d.tugas.length ? `<section class="bl-card"><h2 class="po-h">📚 Tugas Kelas Online</h2><div class="po-list">${d.tugas.map(x => { const late = !x.selesai && x.batas && new Date(x.batas) < new Date(); return `<div class="po-row"><div class="po-row-l"><b>${esc(x.judul)}</b><small>${x.batas ? 'Batas ' + tgl(x.batas) : 'Tanpa batas waktu'}${x.selesai && x.dikumpulkan ? ' · dikumpulkan ' + tgl(x.dikumpulkan) : ''}</small></div>${x.selesai ? `<div class="po-score ok"><b>${x.nilai === null ? '✓' : fmt(x.nilai)}</b><small>Selesai</small></div>` : `<span class="po-badge ${late ? 'bad' : 'warn'}">${late ? 'Terlambat' : 'Belum dikerjakan'}</span>`}</div>`; }).join('')}</div></section>` : ''}
       <section class="po-foot">
         ${waGuru ? `<a class="alt-btn" style="--th:142" target="_blank" rel="noopener" href="https://wa.me/${waGuru}?text=${encodeURIComponent('Assalamualaikum/Salam, saya orang tua dari ' + d.murid.nama + ' (kelas ' + d.murid.kelas + '). ')}"><span class="alt-ic">💬</span>Hubungi guru lewat WhatsApp</a>` : ''}
-        <p class="small muted">Data diperbarui ${new Date(d.diperbarui).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Tautan ini khusus untuk orang tua/wali ${esc(d.murid.nama)} — mohon tidak dibagikan.</p>
+        <p class="small muted">Data diperbarui ${new Date(d.diperbarui).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Tautan ini khusus untuk orang tua/wali ${esc(d.murid.nama)} — mohon tidak dibagikan.</p> <p class="small"><a href="privasi.html" target="_blank" rel="noopener" style="color:inherit">🔒 Kebijakan Privasi</a></p>
       </section>`;
   }
 })();

@@ -136,6 +136,12 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Langkah Awal, Kebijakan Privasi & Statistik Pemakaian (v5.39)
+
+- **Langkah Awal** di Beranda guru baru: 7 langkah (identitas sekolah, kelas & murid, TP, soal, asesmen & nilai, kelas online, rapor) yang otomatis tercentang sesuai data. Bisa disembunyikan dan dimunculkan lagi dari *Pengaturan & Tema → Panduan & Privasi*.
+- **Kebijakan Privasi & Syarat Layanan** (`privasi.html`) mengacu pada UU No. 27/2022 (PDP): peran sekolah sebagai pengendali data, perlindungan data murid, pihak ketiga (hosting, pembayaran, AI, email), hak pengguna. Ditautkan dari halaman depan, formulir daftar, Pengaturan, dan portal orang tua. Kontak diambil dari pengaturan Pemilik.
+- **Statistik pemakaian** (Panel Pemilik → 📊 Statistik): jumlah akun, guru aktif 7/30 hari, konversi berbayar, pendapatan; grafik guru aktif & pendaftaran harian (30 hari) serta pendapatan bulanan (12 bulan); status langganan; pemakaian tiap fitur; guru paling aktif; dan daftar akun yang segera berakhir lengkap dengan tombol WhatsApp untuk tindak lanjut. Hanya angka agregat — isi data guru/murid tidak dibuka.
+
 ## Paket Sekolah & Projek P5/Kokurikuler (v5.38)
 
 - **Paket Sekolah**: satu pembayaran untuk banyak guru. Pemilik membuat paket di *Panel Pemilik → Harga & Rekening* dengan kolom **Jumlah guru** > 0 (0 = paket perorangan). Koordinator (kepala sekolah/operator) membeli paket di menu **Langganan**, lalu membagikan **kode gabung** (bisa via WhatsApp) ke rekan guru. Guru memasukkan kode di menu Langganan → langganannya langsung aktif mengikuti paket. Koordinator melihat kuota terpakai, ringkasan aktivitas tiap guru (kelas, murid, asesmen, materi — tanpa membuka data pribadi guru), bisa mengganti kode, dan mengeluarkan guru. Pemilik dapat membuat/mengatur paket sekolah secara manual (kuota, masa aktif, hentikan).

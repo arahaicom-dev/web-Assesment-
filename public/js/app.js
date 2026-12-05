@@ -502,6 +502,7 @@ B. VII B</pre></div></div></div>
     closeMenuSheet();
     const view = $('#view');
     let out;
+    if ((r === 'rekap' || r === 'rapor') && S.state && !(st().settings.onb && st().settings.onb.rapor)) { st().settings.onb = Object.assign({}, st().settings.onb, { rapor: true }); S.save(); }
     try {
       if (r === 'beranda') out = viewHome();
       else if (r === 'sekolah') out = viewSchool();
@@ -617,6 +618,7 @@ B. VII B</pre></div></div></div>
         </div>
         <div class="stage"><div class="big-cube"><div>SLM</div><div>STS</div><div>SAS</div><div>SAT</div><div>AD</div><div>AF</div></div></div>
       </div>
+      ${homeOnboard()}
       ${homeJadwal()}
       ${window.PWA && PWA.inApp ? '' : `<div class="card app-promo" style="margin-top:18px">
         <div class="ap-ic">📲</div>
@@ -656,6 +658,7 @@ B. VII B</pre></div></div></div>
       },
       actions: {
         'apk-copy': () => { const u = apkUrl(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Tautan aplikasi disalin.')).catch(() => prompt('Salin tautan ini:', u)); },
+        'onb-hide': async () => { if (!await confirmBox('Sembunyikan panduan Langkah Awal? Anda bisa memunculkannya lagi dari menu Pengaturan & Tema.', 'Sembunyikan')) return; const st0 = st(); st0.settings.onb = Object.assign({}, st0.settings.onb, { hide: true }); S.save(); route(); },
         'apk-wa': () => window.open('https://wa.me/?text=' + encodeURIComponent('Pasang aplikasi Asesmen Merdeka di HP Android:\n' + apkUrl() + '\n\nSetelah terpasang, buka aplikasi lalu pilih Gabung Ujian/Kuis.'), '_blank'),
         'apk-ios': () => window.PWA && PWA.iosHelp()
       }
@@ -2281,6 +2284,8 @@ B. VII B</pre></div></div></div>
           <label class="field" style="margin-top:8px"><span>Volume bunyi</span><input type="range" min="0" max="1" step="0.05" id="fx-vol" value="${window.MenuFx ? MenuFx.prefs().vol : 0.5}"></label>
           <button class="btn soft sm" data-act="fx-try">▶ Coba efek</button>
         </div>
+        <div class="card"><h2>🚀 Panduan & Privasi</h2><p class="small muted" style="margin-top:0">Munculkan lagi daftar Langkah Awal di Beranda, atau baca bagaimana data Anda dan murid dijaga.</p>
+          <div class="btns"><button class="btn soft sm" data-act="onb-show">🚀 Tampilkan Langkah Awal</button><a class="btn ghost sm" href="privasi.html" target="_blank" rel="noopener">🔒 Kebijakan Privasi</a></div></div>
         <div class="card"><h2>💾 Data</h2>
           <p class="small muted">${S.mode === 'server' ? 'Data tersimpan di <b>database MySQL</b> server dan bisa dibuka dari perangkat mana pun setelah login. Tetap ekspor cadangan secara berkala.' : 'Semua data tersimpan di browser perangkat ini. Ekspor cadangan secara berkala atau untuk memindahkan ke perangkat lain.'}</p>
           <div class="btns"><button class="btn" data-act="export">⬇ Ekspor Cadangan (.json)</button>${isAdmin() ? '<button class="btn soft" data-act="import">⬆ Pulihkan dari Cadangan</button>' : ''}<button class="btn ghost" data-act="demo">Muat Data Contoh</button>${isAdmin() ? '<button class="btn danger" data-act="reset">Hapus Semua Data</button>' : ''}</div>
@@ -2309,6 +2314,7 @@ B. VII B</pre></div></div></div>
         $$('[data-dband]', v).forEach(inp => inp.addEventListener('change', () => { const b = g.diagnosticBands[+inp.dataset.dband]; b[inp.dataset.k] = inp.dataset.k === 'min' ? +inp.value : inp.value; S.save(); }));
       },
       actions: {
+        'onb-show': () => { const g0 = st().settings; g0.onb = Object.assign({}, g0.onb, { hide: false }); S.save(); location.hash = '#/beranda'; },
         'fx-try': () => window.MenuFx && MenuFx.play('pengaturan-' + Date.now(), '✨', 'Efek Menu'),
         preset: el => { const p = S.PRESETS.find(x => x.id === el.dataset.id); Object.assign(t, { preset: p.id, h: p.h, s: p.s }, p.mode ? { mode: p.mode } : {}); applyTheme(); S.save(); keepScroll(); },
         export: () => download('asesmen-merdeka-cadangan-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(s, (k, v) => k && k[0] === '_' ? undefined : v, 1), 'application/json'),
@@ -2596,6 +2602,7 @@ B. VII B</pre></div></div></div>
         <label class="field"><span>${mode === 'login' ? (S.saas ? 'Email atau username' : 'Username') : userLabel}</span><input id="au-user" required autocomplete="${mode === 'login' ? 'username' : 'email'}" autocapitalize="off" ${mode !== 'login' && S.saas ? 'type="email"' : ''}></label>
         ${mode === 'register' ? '<label class="field"><span>No. WhatsApp (opsional)</span><input id="au-phone" inputmode="tel" autocomplete="tel" placeholder="08…"></label>' : ''}
         <label class="field"><span>Password${mode !== 'login' ? ' (min. 6 karakter)' : ''}</span><input id="au-pw" type="password" required autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></label>
+        ${mode === 'register' ? '<p class="small muted" style="margin:0 0 10px">Dengan mendaftar, Anda menyetujui <a href="privasi.html" target="_blank" rel="noopener">Kebijakan Privasi & Syarat Layanan</a>.</p>' : ''}
         <button class="btn lg" style="width:100%" type="submit">${mode === 'setup' ? 'Buat Akun & Mulai' : mode === 'register' ? 'Daftar & Mulai Coba Gratis' : 'Masuk'}</button>
       </form>
       ${mode === 'login' && S.mode === 'server' ? '<div class="au-forgot"><a href="#lupa" id="forgot-link" class="au-chip">🔑 Lupa password?</a></div>' : ''}
@@ -4071,6 +4078,29 @@ B. VII B</pre></div></div></div>
     };
   }
 
+  /* ---------- Langkah awal guru baru (v5.39) ---------- */
+  function onbSteps() {
+    const s = st(), K = s.settings.kartu || {}, sv = S.mode === 'server';
+    const steps = [
+      ['🏫', 'Lengkapi identitas sekolah', 'Nama sekolah, logo, dan kepala sekolah — dipakai di kop rapor, kartu, & sertifikat.', '#/kartu', !!(s.settings.schoolName && K.kepala)],
+      ['👥', 'Tambahkan kelas & murid', 'Ketik manual, tempel dari Excel, atau impor file Dapodik.', '#/data', s.classes.some(c => c.students.length)],
+      ['🎯', 'Isi Tujuan Pembelajaran (TP)', 'TP dipakai untuk deskripsi capaian rapor otomatis.', '#/data', s.subjects.some(m => (m.tps || []).length)],
+      ['📚', 'Siapkan soal', 'Unggah PDF/Word, ambil dari perpustakaan, atau buat dengan AI.', '#/bank-soal', s.questionSets.length > 0],
+      ['📝', 'Buat asesmen & isi nilai', 'Formatif, sumatif, atau ujian online — nilai langsung terhitung.', '#/asesmen/formatif', Object.values(s.scores || {}).some(x => Object.keys(x || {}).length)]
+    ];
+    if (sv) steps.push(['🏠', 'Bagikan Kelas Online ke murid', 'Materi & tugas bisa dibuka murid dari HP dengan kode kelas.', '#/lms', (s.lmsItems || []).length > 0]);
+    steps.push(['📘', 'Lihat nilai akhir & rapor', 'Rekap nilai rapor dan cetak rapor tersusun otomatis.', '#/rekap', !!(s.settings.onb && s.settings.onb.rapor)]);
+    return steps;
+  }
+  function homeOnboard() {
+    const s = st(); if (s.settings.onb && s.settings.onb.hide) return '';
+    const steps = onbSteps(), done = steps.filter(x => x[4]).length;
+    if (done === steps.length) return '';
+    const next = steps.findIndex(x => !x[4]);
+    return `<div class="card onb" style="margin-top:18px"><div class="onb-head"><div><h3 style="margin:0">🚀 Langkah Awal</h3><p class="small muted" style="margin:2px 0 0">Selesaikan ${steps.length} langkah ini agar semua fitur siap dipakai — sekitar 10 menit.</p></div>
+        <div class="onb-pct"><b>${done}/${steps.length}</b><div class="onb-bar"><i style="width:${Math.round(done / steps.length * 100)}%"></i></div></div><button class="btn ghost sm" data-act="onb-hide" title="Sembunyikan">✕</button></div>
+      <ol class="onb-list">${steps.map((x, i) => `<li class="${x[4] ? 'done' : i === next ? 'next' : ''}"><span class="onb-ck">${x[4] ? '✓' : i + 1}</span><span class="onb-ic">${x[0]}</span><div><b>${x[1]}</b><small>${x[2]}</small></div>${x[4] ? '<span class="pill ok">Selesai</span>' : `<a class="btn ${i === next ? '' : 'ghost'} sm" href="${x[3]}">${i === next ? 'Mulai ›' : 'Buka'}</a>`}</li>`).join('')}</ol></div>`;
+  }
   function homeJadwal() {
     const today = ymd(new Date()), lim = ymd(new Date(Date.now() + 14 * 864e5));
     const up = (st().jadwal || []).filter(j => j.date >= today && j.date <= lim).sort(jdSort).slice(0, 4);
@@ -5912,7 +5942,7 @@ B. VII B</pre></div></div></div>
     setTitle('👑 Panel Pemilik', 'Kelola sekolah pelanggan, pembayaran, harga, dan rekening');
     renderCtx(false);
     const out = {
-      html: `<div class="tabs"><button class="${tab === 'sekolah' ? 'on' : ''}" data-act="tab" data-t="sekolah">🏫 Sekolah</button><button class="${tab === 'bayar' ? 'on' : ''}" data-act="tab" data-t="bayar">💸 Pembayaran <span id="pend-badge"></span></button><button class="${tab === 'atur' ? 'on' : ''}" data-act="tab" data-t="atur">⚙️ Harga & Rekening</button></div><div id="owner" class="muted">Memuat…</div>`,
+      html: `<div class="tabs"><button class="${tab === 'sekolah' ? 'on' : ''}" data-act="tab" data-t="sekolah">🏫 Sekolah</button><button class="${tab === 'bayar' ? 'on' : ''}" data-act="tab" data-t="bayar">💸 Pembayaran <span id="pend-badge"></span></button><button class="${tab === 'statistik' ? 'on' : ''}" data-act="tab" data-t="statistik">📊 Statistik</button><button class="${tab === 'atur' ? 'on' : ''}" data-act="tab" data-t="atur">⚙️ Harga & Rekening</button></div><div id="owner" class="muted">Memuat…</div>`,
       async mount(v) {
         let d;
         try { d = await S.api('owner/overview'); } catch (e) { $('#owner', v).innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
@@ -5938,6 +5968,8 @@ B. VII B</pre></div></div></div>
           box.insertAdjacentHTML('beforeend', '<div class="card" id="og-card" style="margin-top:18px"><p class="muted small" style="margin:0">Memuat paket sekolah…</p></div>');
           drawOwnerGrup(d);
           $('#t-q', box).oninput = e => { const f = e.target.value.toLowerCase(); $$('#t-table tbody tr', box).forEach(tr => { tr.style.display = !f || tr.dataset.q.includes(f) ? '' : 'none'; }); };
+        } else if (tab === 'statistik') {
+          drawStatistik(box);
         } else if (tab === 'bayar') {
           const r = await S.api('owner/payments?status=' + (out.all ? 'all' : 'pending'));
           box.innerHTML = `<div class="card"><div class="card-head"><h3>${out.all ? 'Semua Pembayaran' : 'Menunggu Verifikasi'}</h3><button class="btn ghost sm" data-act="toggle-all">${out.all ? 'Tampilkan yang menunggu saja' : 'Tampilkan semua'}</button></div>
@@ -6127,6 +6159,48 @@ B. VII B</pre></div></div></div>
       }
     };
     return out;
+  }
+  /* ---- Pemilik: statistik pemakaian (v5.39) ---- */
+  /** grafik batang satu seri (tanpa legenda — judul kartu yang menamai) + tooltip saat disorot */
+  function barChart(rows, o) {
+    o = o || {}; const max = Math.max(1, ...rows.map(r => r[1])), every = Math.max(1, Math.ceil(rows.length / (o.ticks || 6)));
+    const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(max))), f = max / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; })();
+    const fmt = o.fmt || (v => v.toLocaleString('id-ID'));
+    return `<div class="bc" role="img" aria-label="${esc(o.label || '')}"><div class="bc-y"><span>${esc(fmt(nice))}</span><span>${esc(fmt(nice / 2))}</span><span>0</span></div>
+      <div class="bc-plot"><div class="bc-grid"><i></i><i></i><i></i></div><div class="bc-bars">${rows.map((r, i) => `<div class="bc-col" tabindex="0"><div class="bc-bar ${r[1] ? '' : 'zero'}" style="height:${(r[1] / nice * 100).toFixed(1)}%"></div><div class="bc-tip"><b>${esc(fmt(r[1]))}</b><small>${esc(r[2] || r[0])}</small></div>${i % every === 0 || i === rows.length - 1 ? `<span class="bc-x">${esc(r[0])}</span>` : ''}</div>`).join('')}</div></div></div>`;
+  }
+  async function drawStatistik(box) {
+    box.innerHTML = '<div class="card muted">Menghitung statistik…</div>';
+    let r; try { r = await S.api('owner/statistik'); } catch (e) { box.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+    const K = r.kpi, BL3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const dd = k => { const d = new Date(k + 'T00:00:00'); return [d.getDate() + ' ' + BL3[d.getMonth()], d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })]; };
+    const tile = (ic, num, lbl, sub) => `<div class="card stat tilt"><div class="blob"><span>${ic}</span></div><div class="z1"><div class="num" style="font-size:1.7rem">${num}</div><div class="lbl">${lbl}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
+    const ST = [['active', 'Berlangganan', '#16a34a', '✅'], ['trial', 'Masa coba', '#d97706', '🎁'], ['unlimited', 'Tanpa batas', '#2563eb', '∞'], ['expired', 'Berakhir', '#dc2626', '⛔'], ['suspended', 'Dihentikan', '#64748b', '⏹']];
+    const tot = Object.values(r.status).reduce((a, b) => a + b, 0) || 1;
+    const ago = t => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d <= 0 ? 'hari ini' : d === 1 ? 'kemarin' : d + ' hari lalu'; };
+    const wa = (ph, nm) => ph ? `https://wa.me/${ph.replace(/^0/, '62').replace(/\D/g, '')}?text=${encodeURIComponent(`Halo ${nm}, terima kasih sudah memakai ${(S.platform || {}).brand || 'Asesmen Merdeka'} 🙏 Masa aktif akun Anda segera berakhir. Perpanjang di menu Langganan agar data & fitur tetap bisa dipakai. Ada yang bisa kami bantu?`)}` : '';
+    box.innerHTML = `<div class="grid g4">
+        ${tile('👩‍🏫', K.tenants, 'Akun guru/sekolah', `+${K.signup30} dalam 30 hari`)}
+        ${tile('🔥', K.active7, 'Aktif 7 hari terakhir', `${K.active30} aktif dalam 30 hari`)}
+        ${tile('💳', K.conversion + '%', 'Sudah pernah membayar', `${K.paid} pelanggan berbayar`)}
+        ${tile('💰', K.revenue30 >= 1e6 ? 'Rp' + (K.revenue30 / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : rupiah(K.revenue30), 'Pendapatan 30 hari', `${rupiah(K.revenue30)} · ${K.students.toLocaleString('id-ID')} murid terdaftar`)}</div>
+      <div class="grid g2 st-grid" style="margin-top:18px;align-items:start">
+        <div class="card"><div class="card-head"><h3>Guru aktif per hari</h3><span class="small muted">30 hari · akun yang mengubah data</span></div>${barChart(Object.entries(r.daily).map(([k, v]) => { const x = dd(k); return [x[0], v, x[1] + ' · guru aktif']; }), { label: 'Guru aktif per hari' })}</div>
+        <div class="card"><div class="card-head"><h3>Pendaftaran baru per hari</h3><span class="small muted">30 hari</span></div>${barChart(Object.entries(r.signup).map(([k, v]) => { const x = dd(k); return [x[0], v, x[1] + ' · pendaftar']; }), { label: 'Pendaftaran per hari' })}</div>
+        <div class="card"><div class="card-head"><h3>Pendapatan per bulan</h3><span class="small muted">12 bulan · pembayaran disetujui</span></div>${barChart(Object.entries(r.revenue).map(([k, v]) => [BL3[+k.slice(5) - 1], v, BL3[+k.slice(5) - 1] + ' ' + k.slice(0, 4)]), { fmt: v => v >= 1e6 ? 'Rp' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : v >= 1e3 ? 'Rp' + Math.round(v / 1e3) + ' rb' : 'Rp' + v, ticks: 12, label: 'Pendapatan per bulan' })}</div>
+        <div class="card"><div class="card-head"><h3>Status langganan</h3><span class="small muted">${tot} akun</span></div>
+          <div class="st-stack">${ST.filter(x => r.status[x[0]]).map(x => `<i style="flex:${r.status[x[0]]};background:${x[2]}" title="${x[1]}: ${r.status[x[0]]}"></i>`).join('')}</div>
+          <div class="st-leg">${ST.map(x => `<div><span style="background:${x[2]}"></span>${x[3]} ${x[1]}<b>${r.status[x[0]] || 0}</b><small>${Math.round((r.status[x[0]] || 0) / tot * 100)}%</small></div>`).join('')}</div></div>
+      </div>
+      <div class="card" style="margin-top:18px"><div class="card-head"><h3>Fitur yang dipakai</h3><span class="small muted">jumlah dalam 30 hari terakhir · total sepanjang waktu</span></div>
+        <div class="st-feat">${r.features.map(f => `<div><span class="st-fi">${f.ic}</span><span class="st-fl">${esc(f.label)}</span><b>${f.d30 === null ? '–' : f.d30.toLocaleString('id-ID')}</b><small>${f.total === null ? '' : 'total ' + f.total.toLocaleString('id-ID')}</small></div>`).join('')}</div></div>
+      <div class="grid g2" style="margin-top:18px;align-items:start">
+        <div class="card"><div class="card-head"><h3>🏆 Guru paling aktif</h3><span class="small muted">30 hari</span></div>
+          ${r.top.length ? `<div class="table-wrap"><table><thead><tr><th>Guru</th><th class="num">Perubahan</th><th>Terakhir</th></tr></thead><tbody>${r.top.map(x => `<tr><td><b>${esc(x.name)}</b><div class="small muted">${esc(x.school || '')}</div></td><td class="num">${x.changes}</td><td class="small">${ago(x.last)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Belum ada aktivitas.</p>'}</div>
+        <div class="card"><div class="card-head"><h3>⏳ Segera berakhir</h3><span class="small muted">14 hari ke depan — hubungi agar memperpanjang</span></div>
+          ${r.soon.length ? `<div class="table-wrap"><table><thead><tr><th>Guru</th><th>Status</th><th class="num">Sisa</th><th></th></tr></thead><tbody>${r.soon.map(x => `<tr><td><b>${esc(x.name)}</b><div class="small muted">${esc(x.school || x.email || '')}</div></td><td><span class="sub-badge ${x.status}">${x.status === 'trial' ? 'Masa coba' : 'Berlangganan'}</span></td><td class="num">${x.daysLeft} hari</td><td>${x.phone ? `<a class="btn ok sm" target="_blank" rel="noopener" href="${wa(x.phone, x.name)}">💬 WA</a>` : x.email ? `<a class="btn ghost sm" href="mailto:${esc(x.email)}">✉️</a>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Tidak ada yang berakhir dalam 14 hari.</p>'}</div>
+      </div>`;
+    bindTilt(box);
   }
   /* ---- Pemilik: daftar Paket Sekolah (v5.38) ---- */
   async function drawOwnerGrup(d) {
