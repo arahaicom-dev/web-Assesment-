@@ -136,6 +136,13 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Jadwal Ujian, Sertifikat QR & Simulasi ANBK (v5.37)
+
+- **Jadwal & Kalender Ujian** (menu Ujian & Kuis): kalender bulanan + agenda, jenis ujian berwarna (Harian, STS, SAS, SAT, ANBK, Praktik), filter per kelas, ekspor `.ics` (Google Calendar/HP), dan cetak jadwal resmi berkop sekolah + tanda tangan kepala sekolah. Jadwal 2 minggu ke depan tampil di beranda guru, dan jadwal kelas otomatis muncul di portal murid & orang tua.
+- **Sertifikat & Piagam** (perlu server): penerima dari daftar kelas, juara otomatis dari nilai asesmen, atau ketik manual; 3 tema (Klasik Emas, Modern Biru, Ceria) ukuran A4 landscape. Setiap lembar punya **kode unik + QR** — dipindai ke `cek.html?k=KODE` untuk memastikan keasliannya (tanpa login). Sertifikat bisa dicetak ulang atau dicabut, dan tampil di portal murid & orang tua.
+- **Simulasi ANBK**: saat membuat Ujian, pilih "Tampilan ujian → Simulasi ANBK". Murid mendapat layar mirip ujian berbasis komputer: konfirmasi data peserta, ukuran font soal, sisa waktu, tombol Ragu-ragu, dan panel Daftar Soal berwarna.
+- Tabel baru `certificates` dibuat otomatis; tidak ada data lama yang diubah.
+
 ## AI Asisten Guru (v5.36)
 
 Menu **✨ AI Asisten Guru** (versi server) memakai AI Claude untuk pekerjaan administrasi guru. Semua hasil AI adalah **draf** yang tetap diperiksa dan disunting guru.

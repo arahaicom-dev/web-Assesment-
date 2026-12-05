@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cek Keaslian Sertifikat — Asesmen Merdeka</title>
+  <link rel="stylesheet" href="css/fonts.css?v=5.37.0">
+  <link rel="stylesheet" href="css/sertifikat.css?v=5.37.0">
+  <link rel="icon" type="image/png" href="icons/favicon-64.png">
+  <meta name="theme-color" content="#1e3a8a">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; background: linear-gradient(160deg, #eef2ff, #f8fafc 45%, #ecfeff); color: #0f172a; min-height: 100vh; }
+    .ck-wrap { max-width: 980px; margin: 0 auto; padding: 22px 16px 40px; }
+    .ck-top { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .ck-top .lg { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: linear-gradient(135deg, #4f46e5, #0ea5e9); color: #fff; font-weight: 800; }
+    .ck-card { background: #fff; border-radius: 18px; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); padding: 20px; border: 1px solid #e2e8f0; }
+    .ck-status { display: flex; gap: 14px; align-items: center; padding: 16px 18px; border-radius: 16px; margin-bottom: 16px; }
+    .ck-status .ic { font-size: 34px; line-height: 1; }
+    .ck-status h1 { margin: 0; font-size: 1.25rem; }
+    .ck-status p { margin: 3px 0 0; font-size: .92rem; }
+    .ck-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .ck-bad { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .ck-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th { width: 34%; color: #475569; font-weight: 600; }
+    .ck-prev { margin-top: 18px; }
+    .ck-prev .sf-fit { border-radius: 10px; }
+    .ck-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    button, .btn { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 11px 16px; cursor: pointer; background: #4f46e5; color: #fff; text-decoration: none; }
+    .ghost { background: #eef2ff; color: #3730a3; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; }
+    input { font: inherit; padding: 11px 14px; border-radius: 12px; border: 1px solid #cbd5e1; flex: 1; min-width: 180px; text-transform: uppercase; letter-spacing: .08em; }
+    .muted { color: #64748b; font-size: .88rem; }
+    #print-sheet { display: none; }
+    @media print {
+      body { background: #fff; } .ck-wrap { display: none; } #print-sheet { display: block; }
+      #print-sheet .sf-page { box-shadow: none; zoom: 1 !important; }
+      @page { size: A4 landscape; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ck-wrap">
+    <div class="ck-top"><div class="lg">✓</div><div><b>Cek Keaslian Sertifikat</b><div class="muted" id="ck-brand">Asesmen Merdeka</div></div></div>
+    <div id="ck-out"></div>
+    <div class="ck-card" style="margin-top:16px"><b>Periksa sertifikat lain</b><p class="muted" style="margin:4px 0 10px">Ketik kode yang tertulis di bawah QR sertifikat (mis. ABCD-1234).</p>
+      <form id="ck-form"><input id="ck-code" placeholder="KODE SERTIFIKAT" maxlength="12" autocomplete="off"><button>Periksa</button></form></div>
+  </div>
+  <div id="print-sheet"></div>
+  <script src="lib/qrcode/qrcode.js"></script>
+  <script src="js/sertifikat.js?v=5.37.0"></script>
+  <script>
+  (function () {
+    const $ = s => document.querySelector(s);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const out = $('#ck-out');
+    const fit = () => document.querySelectorAll('.sf-fit').forEach(el => el.style.setProperty('--k', Math.min(1, el.clientWidth / (297 * 96 / 25.4))));
+    window.addEventListener('resize', fit);
+    async function check(code) {
+      code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length === 8) code = code.slice(0, 4) + '-' + code.slice(4);
+      if (!code) { out.innerHTML = ''; return; }
+      out.innerHTML = '<div class="ck-card muted">Memeriksa…</div>';
+      let r, st;
+      try { const res = await fetch('api/public/sertifikat/' + encodeURIComponent(code), { cache: 'no-store' }); st = res.status; r = await res.json(); } catch (e) { r = null; }
+      if (!r || !r.certificate) {
+        out.innerHTML = `<div class="ck-status ck-bad"><div class="ic">❌</div><div><h1>Sertifikat tidak terdaftar</h1><p>${st === 404 ? 'Kode <b>' + esc(code) + '</b> tidak ditemukan di sistem. Pastikan kode diketik dengan benar — sertifikat ini kemungkinan tidak asli.' : 'Tidak bisa terhubung ke server. Coba lagi.'}</p></div></div>`;
+        return;
+      }
+      const c = r.certificate;
+      document.title = (c.revoked ? 'Dicabut — ' : 'Asli — ') + c.recipient;
+      out.innerHTML = `<div class="ck-status ${c.revoked ? 'ck-warn' : 'ck-ok'}"><div class="ic">${c.revoked ? '⚠️' : '✅'}</div><div><h1>${c.revoked ? 'Sertifikat ini sudah DICABUT oleh penerbit' : 'Sertifikat ASLI dan terdaftar'}</h1><p>Diterbitkan oleh <b>${esc(c.school || 'sekolah')}</b> melalui Asesmen Merdeka.</p></div></div>
+        <div class="ck-card"><table>
+          <tr><th>Kode</th><td><b>${esc(c.code)}</b></td></tr><tr><th>Penerima</th><td><b>${esc(c.recipient)}</b>${c.className ? ' · ' + esc(c.className) : ''}</td></tr>
+          ${c.predikat ? `<tr><th>Predikat</th><td>${esc(c.predikat)}</td></tr>` : ''}<tr><th>Kegiatan</th><td>${esc(c.title)}</td></tr>
+          <tr><th>Tanggal</th><td>${esc(Serti.tglId(c.date))}</td></tr><tr><th>Penerbit</th><td>${esc(c.school || '-')}</td></tr></table>
+          <div class="ck-prev"><div class="sf-fit">${Serti.html(c)}</div></div>
+          ${c.revoked ? '' : '<div class="ck-btns"><button id="ck-print">🖨 Cetak / Simpan PDF</button></div>'}</div>`;
+      fit();
+      const pb = $('#ck-print'); if (pb) pb.onclick = () => { $('#print-sheet').innerHTML = Serti.html(c); setTimeout(() => window.print(), 100); };
+    }
+    const q = new URLSearchParams(location.search).get('k') || location.hash.slice(1);
+    if (q) { $('#ck-code').value = q; check(q); }
+    $('#ck-form').onsubmit = e => { e.preventDefault(); const v = $('#ck-code').value; history.replaceState(null, '', '?k=' + encodeURIComponent(v.toUpperCase())); check(v); };
+  })();
+  </script>
+</body>
+</html>

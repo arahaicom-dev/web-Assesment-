@@ -260,6 +260,24 @@ function schema() {
       updated_ms BIGINT NOT NULL DEFAULT 0,
       INDEX tu (tenant_id, user_id)
     )$e",
+    "CREATE TABLE IF NOT EXISTS certificates (
+      code VARCHAR(16) NOT NULL PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      batch VARCHAR(24) NOT NULL DEFAULT '',
+      recipient VARCHAR(160) NOT NULL DEFAULT '',
+      class_name VARCHAR(80) NOT NULL DEFAULT '',
+      student_id VARCHAR(64) NULL,
+      title VARCHAR(200) NOT NULL DEFAULT '',
+      predikat VARCHAR(160) NOT NULL DEFAULT '',
+      body TEXT NULL,
+      issued_on DATE NULL,
+      data TEXT NULL,
+      created_by INT UNSIGNED NOT NULL DEFAULT 0,
+      created_ms BIGINT NOT NULL DEFAULT 0,
+      revoked TINYINT NOT NULL DEFAULT 0,
+      INDEX tb (tenant_id, batch),
+      INDEX ts (tenant_id, student_id)
+    )$e",
     "CREATE TABLE IF NOT EXISTS login_fails (
       k VARCHAR(190) NOT NULL PRIMARY KEY,
       n INT NOT NULL DEFAULT 0,

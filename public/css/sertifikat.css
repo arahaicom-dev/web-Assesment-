@@ -1,0 +1,68 @@
+/* Sertifikat & piagam — A4 mendatar (297 × 210 mm). Warna tetap agar sama di layar dan cetak. */
+.sf-page { position: relative; width: 297mm; height: 210mm; box-sizing: border-box; overflow: hidden; background: #fff; color: #1f2937; font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: 0 12px 34px rgba(15, 23, 42, .22); }
+.sf-frame { position: absolute; inset: 12mm; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; }
+.sf-head { display: flex; flex-direction: column; align-items: center; gap: 1.5mm; }
+.sf-logo { height: 19mm; max-width: 40mm; object-fit: contain; }
+.sf-school { font-weight: 800; font-size: 13pt; letter-spacing: .04em; text-transform: uppercase; }
+.sf-sub { font-size: 9.5pt; opacity: .8; }
+.sf-jenis { margin-top: 5mm; font-size: 34pt; line-height: 1.05; font-weight: 800; letter-spacing: .12em; }
+.sf-no { font-size: 9pt; letter-spacing: .08em; opacity: .75; margin-top: 1.5mm; }
+.sf-given { margin-top: 6mm; font-size: 11pt; font-style: italic; opacity: .85; }
+.sf-name { margin-top: 2mm; font-size: 30pt; line-height: 1.15; font-weight: 700; max-width: 230mm; }
+.sf-cls { font-size: 11pt; margin-top: 1mm; opacity: .85; }
+.sf-pred { margin-top: 4mm; }
+.sf-pred span { display: inline-block; padding: 1.6mm 9mm; border-radius: 99px; font-weight: 800; font-size: 14pt; letter-spacing: .06em; text-transform: uppercase; }
+.sf-body { margin-top: 4mm; font-size: 11.5pt; line-height: 1.55; max-width: 205mm; }
+.sf-foot { margin-top: auto; width: 100%; display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; }
+.sf-qr { width: 46mm; display: flex; align-items: flex-end; gap: 2.5mm; text-align: left; }
+.sf-qr svg { width: 20mm; height: 20mm; flex: none; background: #fff; padding: 1mm; border-radius: 1.5mm; }
+.sf-qr small { font-size: 7pt; line-height: 1.35; opacity: .85; }
+.sf-signs { flex: 1; display: flex; justify-content: flex-end; gap: 16mm; }
+.sf-sign { min-width: 58mm; font-size: 10pt; text-align: center; }
+.sf-date { margin-bottom: .5mm; }
+.sf-sp { height: 17mm; }
+.sf-sign b { display: inline-block; border-bottom: 1px solid currentColor; padding: 0 2mm; }
+.sf-nip { font-size: 9pt; margin-top: .5mm; }
+.sf-void { position: absolute; inset: 0; display: grid; place-items: center; font-size: 80pt; font-weight: 900; color: rgba(220, 38, 38, .35); transform: rotate(-18deg); z-index: 5; letter-spacing: .2em; }
+
+/* --- Klasik Emas --- */
+.sf-klasik { background: radial-gradient(ellipse at center, #fffdf6 0%, #fbf3dc 100%); color: #3b2a12; }
+.sf-klasik::before { content: ''; position: absolute; inset: 6mm; border: 2.2mm solid #b8902f; border-radius: 2mm; box-shadow: inset 0 0 0 1.2mm #fffaf0, inset 0 0 0 1.6mm #b8902f; z-index: 1; }
+.sf-klasik .sf-c { position: absolute; width: 22mm; height: 22mm; z-index: 1; border: 1.2mm solid #b8902f; border-radius: 50%; background: radial-gradient(circle, #f6e3a7 0 30%, transparent 31%); }
+.sf-klasik .sf-c.tl { top: 2mm; left: 2mm; } .sf-klasik .sf-c.tr { top: 2mm; right: 2mm; } .sf-klasik .sf-c.bl { bottom: 2mm; left: 2mm; } .sf-klasik .sf-c.br { bottom: 2mm; right: 2mm; }
+.sf-klasik .sf-frame { inset: 15mm 18mm 14mm; }
+.sf-klasik .sf-jenis { font-family: Georgia, 'Times New Roman', serif; color: #8a6414; text-shadow: 0 1px 0 #fff; }
+.sf-klasik .sf-name { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #1e2a4a; border-bottom: .5mm solid #b8902f; padding: 0 10mm 1.5mm; }
+.sf-klasik .sf-pred span { background: linear-gradient(135deg, #c9a13d, #8a6414); color: #fff; }
+/* --- Modern Biru --- */
+.sf-modern { background: #fff; color: #0f172a; }
+.sf-modern .sf-band { position: absolute; left: -40mm; top: -30mm; width: 110mm; height: 290mm; background: linear-gradient(160deg, #1d4ed8, #0ea5e9); transform: rotate(14deg); z-index: 1; }
+.sf-modern .sf-band2 { position: absolute; right: -30mm; bottom: -50mm; width: 120mm; height: 120mm; border-radius: 50%; background: radial-gradient(circle, #e0f2fe, #bae6fd); z-index: 0; }
+.sf-modern .sf-frame { inset: 14mm 16mm 12mm 70mm; }
+.sf-modern .sf-jenis { font-family: 'Unbounded', 'Plus Jakarta Sans', sans-serif; color: #1d4ed8; letter-spacing: .06em; }
+.sf-modern .sf-name { color: #0f172a; font-weight: 800; }
+.sf-modern .sf-name::after { content: ''; display: block; width: 40mm; height: 1.2mm; margin: 2mm auto 0; background: linear-gradient(90deg, #1d4ed8, #0ea5e9); border-radius: 1mm; }
+.sf-modern .sf-pred span { background: #1d4ed8; color: #fff; }
+.sf-modern .sf-logo { filter: drop-shadow(0 1mm 1.5mm rgba(0, 0, 0, .15)); }
+/* --- Ceria --- */
+.sf-ceria { background: linear-gradient(135deg, #fff7ed, #fdf2f8 50%, #eff6ff); color: #312e81; }
+.sf-ceria::before { content: ''; position: absolute; inset: 6mm; border: 1.6mm dashed #f59e0b; border-radius: 8mm; z-index: 1; }
+.sf-ceria .sf-dot { position: absolute; border-radius: 50%; z-index: 0; opacity: .8; }
+.sf-ceria .d1 { width: 34mm; height: 34mm; background: #fde68a; top: -10mm; left: 20mm; } .sf-ceria .d2 { width: 22mm; height: 22mm; background: #a7f3d0; bottom: 12mm; left: -6mm; }
+.sf-ceria .d3 { width: 40mm; height: 40mm; background: #fbcfe8; top: 30mm; right: -14mm; } .sf-ceria .d4 { width: 14mm; height: 14mm; background: #bfdbfe; bottom: -4mm; right: 70mm; } .sf-ceria .d5 { width: 10mm; height: 10mm; background: #c4b5fd; top: 16mm; right: 60mm; }
+.sf-ceria .sf-star { position: absolute; color: #f59e0b; font-style: normal; z-index: 1; } .sf-ceria .s1 { font-size: 22pt; top: 18mm; left: 30mm; } .sf-ceria .s2 { font-size: 16pt; bottom: 30mm; right: 26mm; color: #ec4899; }
+.sf-ceria .sf-jenis { font-family: 'Unbounded', sans-serif; background: linear-gradient(90deg, #f97316, #ec4899, #8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: .05em; }
+.sf-ceria .sf-name { font-family: 'Unbounded', sans-serif; font-weight: 800; color: #4338ca; font-size: 26pt; }
+.sf-ceria .sf-pred span { background: #f97316; color: #fff; box-shadow: 0 1.2mm 0 #c2410c; }
+.sf-ceria .sf-frame { inset: 14mm 18mm 13mm; }
+
+/* pratinjau kecil di layar */
+.sf-fit { width: 100%; overflow: hidden; }
+.sf-fit .sf-page { zoom: var(--k, .5); }
+@media print {
+  body.print-cards .sf-print { page: sert; }
+  body.print-cards .sf-page { box-shadow: none; zoom: 1 !important; page-break-after: always; break-after: page; }
+  body.print-cards .sf-page:last-child { page-break-after: auto; break-after: auto; }
+}
+@page sert { size: A4 landscape; margin: 0; }

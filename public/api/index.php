@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.36.0');
+define('APP_VERSION', '5.37.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -19,6 +19,7 @@ require __DIR__ . '/lms.php';
 require __DIR__ . '/poin.php';
 require __DIR__ . '/bayar.php';
 require __DIR__ . '/ai.php';
+require __DIR__ . '/sertifikat.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -42,7 +43,7 @@ try {
     $base = array('ok' => true, 'mode' => 'server', 'backend' => 'php', 'saas' => true, 'version' => APP_VERSION);
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
-      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code') || !has_table(db(), 'ai_docs')) migrate();
+      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code') || !has_table(db(), 'ai_docs') || !has_table(db(), 'certificates')) migrate();
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -77,6 +78,7 @@ try {
   /* ---------- pembayaran otomatis & referal ---------- */
   bayar_route($route, $seg, $method, $body);
   ai_route($route, $seg, $method, $body);
+  cert_route($route, $seg, $method, $body);
 
   /* ---------- pemasangan pertama: akun pemilik platform ---------- */
   if ($route === 'setup' && $method === 'POST') {
@@ -260,7 +262,7 @@ try {
   }
 
   /* ---------- data aplikasi per sekolah ---------- */
-  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx');
+  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal');
   $exam_code_of = function ($kind, $data) {
     return ($kind === 'assessments' && prop($data, 'examOpen') && prop($data, 'examCode')) ? substr(strtoupper((string)$data->examCode), 0, 16) : null;
   };
@@ -268,7 +270,7 @@ try {
   if ($route === 'state') {
     $u = auth(); $tid = tenant_of($u);
     try { token_sweep_expired($tid); } catch (Exception $e) { log_error('sweep: ' . $e->getMessage()); }
-    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array());
+    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array(), 'jadwal' => array());
     $names = array(); foreach (rows('SELECT id, name FROM users WHERE tenant_id = ?', array($tid)) as $x) $names[(int)$x['id']] = $x['name'];
     $allowed = user_mapel($u); $okAsm = array();
     foreach (rows('SELECT kind, id, data, updated_by FROM docs WHERE tenant_id = ?', array($tid)) as $d) {
@@ -413,7 +415,7 @@ try {
     try {
       foreach (array('docs', 'scores', 'submissions') as $t) q("DELETE FROM `$t` WHERE tenant_id = ?", array($tid));
       if (is_object(prop($d, 'settings'))) q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'settings', 'main', jenc($d->settings)));
-      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx') as $kind) {
+      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal') as $kind) {
         foreach ((array)prop($d, $kind, array()) as $it) {
           if (is_object($it) && clean_id(prop($it, 'id'))) q('INSERT INTO docs (tenant_id, kind, id, data, exam_code) VALUES (?,?,?,?,?)', array($tid, $kind, $it->id, jenc($it), $exam_code_of($kind, $it)));
         }
@@ -707,6 +709,7 @@ try {
           foreach ($pick as $kind => $list) foreach ($list as $d) { $o2 = json_decode($d['raw']); if ($kind === 'classes') unset($o2->lmsCode); $ins($kind, $d['id'], $o2); }
           $clsIds = array_keys($pick['classes']);
           foreach ($docs as $d) if (($d['kind'] === 'presensi' || $d['kind'] === 'raporx') && $d['o'] && in_array((string)prop($d['o'], 'classId', ''), $clsIds, true)) $ins($d['kind'], $d['id'], json_decode($d['raw']));
+          foreach ($docs as $d) if ($d['kind'] === 'jadwal' && $d['o'] && array_intersect(array_map('strval', (array)prop($d['o'], 'classIds', array())), $clsIds)) $ins('jadwal', $d['id'], json_decode($d['raw'])); // jadwal ujian kelasnya ikut
           $aids = array_keys($pick['assessments']);
           if ($aids) { $ph = implode(',', array_fill(0, count($aids), '?'));
             foreach (array('scores' => 'assessment_id, student_id, value', 'submissions' => 'assessment_id, student_id, data') as $tb => $cols)
@@ -1012,7 +1015,7 @@ try {
       'tahunAjaran' => prop($set, 'tahunAjaran', ''), 'semester' => prop($set, 'semester', ''), 'kktp' => $kktp,
       'ringkas' => array('rata' => $vals ? round(array_sum($vals) / count($vals), 1) : null, 'jumlahNilai' => count($vals), 'tuntas' => count(array_filter($nilai, function ($x) { return $x['tuntas']; })),
         'hadir' => $hadir, 'tugasBelum' => count(array_filter($tugas, function ($x) { return !$x['selesai']; }))),
-      'nilai' => array_slice($nilai, 0, 60), 'absen' => array_slice($absen, 0, 20), 'tugas' => array_slice($tugas, 0, 40), 'rapor' => $rapor, 'prestasi' => (function () use ($tid, $cid, $sid) { $a = poin_kelas($tid, $cid); if (!isset($a[$sid])) return null; $p = poin_public($a[$sid]); unset($p['rank']); return $p; })(), 'pengumuman' => array_map(function ($x) { return array('isi' => $x['body'], 'guru' => $x['name'], 'at' => $x['at'], 'pinned' => $x['pinned']); }, kabar_announcements($tid, $cid, 8)), 'diperbarui' => date('c')));
+      'nilai' => array_slice($nilai, 0, 60), 'absen' => array_slice($absen, 0, 20), 'tugas' => array_slice($tugas, 0, 40), 'rapor' => $rapor, 'jadwal' => jadwal_for_class($tid, $cid), 'sertifikat' => cert_of_student($tid, $sid), 'prestasi' => (function () use ($tid, $cid, $sid) { $a = poin_kelas($tid, $cid); if (!isset($a[$sid])) return null; $p = poin_public($a[$sid]); unset($p['rank']); return $p; })(), 'pengumuman' => array_map(function ($x) { return array('isi' => $x['body'], 'guru' => $x['name'], 'at' => $x['at'], 'pinned' => $x['pinned']); }, kabar_announcements($tid, $cid, 8)), 'diperbarui' => date('c')));
   }
 
   /* ---------- Murid: status ujian setelah ditutup (tanpa token) ---------- */
@@ -1153,6 +1156,7 @@ try {
         'duration' => max(0, min(600, (int)prop($body, 'duration', 60))),
         'showResult' => (bool)prop($body, 'showResult', true),
         'maxViolations' => max(0, min(20, (int)prop($body, 'maxViolations', 0))),
+        'style' => ($mode === 'exam' && prop($body, 'style') === 'anbk') ? 'anbk' : '',
         'time' => max(5, min(300, (int)prop($body, 'time', 20))),
         'shuffleQ' => (bool)prop($body, 'shuffleQ', true), 'shuffleOpt' => (bool)prop($body, 'shuffleOpt', true),
         'showAnswer' => (bool)prop($body, 'showAnswer', true), 'speedBonus' => (bool)prop($body, 'speedBonus', true),
@@ -1317,7 +1321,7 @@ try {
     if ($act === '' && $method === 'GET') {
       $info = array('title' => $g['title'], 'status' => $g['status'], 'count' => count($qsAll), 'time' => $set['time'], 'players' => $count(), 'needName' => !$g['class_id'],
         'teams' => $nTeams, 'powerups' => !$isExam && !empty($set['powerups']), 'redemption' => !$isExam && !empty($set['redemption']),
-        'mode' => isset($set['mode']) ? $set['mode'] : 'game', 'music' => isset($set['music']) ? $set['music'] : '', 'duration' => isset($set['duration']) ? (int)$set['duration'] : 0, 'maxViolations' => isset($set['maxViolations']) ? (int)$set['maxViolations'] : 0,
+        'mode' => isset($set['mode']) ? $set['mode'] : 'game', 'music' => isset($set['music']) ? $set['music'] : '', 'duration' => isset($set['duration']) ? (int)$set['duration'] : 0, 'maxViolations' => isset($set['maxViolations']) ? (int)$set['maxViolations'] : 0, 'style' => isset($set['style']) ? $set['style'] : '',
         'instructions' => isset($set['instructions']) ? $set['instructions'] : '', 'types' => array_values(array_unique(array_map(function ($x) { return $x['type']; }, $qsAll))));
       $st = one('SELECT data FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($g['tenant_id'], 'settings', 'main'));
       $info['schoolName'] = $st ? prop(json_decode($st['data']), 'schoolName', '') : '';

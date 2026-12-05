@@ -405,7 +405,80 @@
   const E = { qs: [], ans: {}, flags: {}, idx: 0, deadline: 0, saveT: null, dirty: false, lastViol: 0, active: false, submitting: false };
   const ebKey = () => 'ujian-jawab:' + G.code + ':' + G.token;
 
+  /* ---------- Tampilan Simulasi ANBK (v5.37): latihan dengan antarmuka ujian berbasis komputer ---------- */
+  const isAnbk = () => isExam() && G.info.style === 'anbk';
+  const AN = { font: +(localStorage.getItem('anbk-font') || 1), list: false };
+  function anbkShell() {
+    document.body.classList.add('anbk'); document.documentElement.dataset.mode = 'light';
+    const me = G.me || {};
+    return `<header class="an-head"><div class="an-brand"><span class="an-logo">AM</span><div><b>${esc(G.info.schoolName || 'Asesmen Merdeka')}</b><small>Simulasi Asesmen Berbasis Komputer</small></div></div>
+      <div class="an-user"><span class="an-av">👤</span><div><b>${esc(me.nickname || '')}</b><small>${esc(G.info.title || '')}</small></div></div></header>`;
+  }
+  function anbkRules() {
+    stopAll();
+    const i = G.info, me = G.me || {};
+    view.innerHTML = `${anbkShell()}<div class="an-page"><div class="an-box an-confirm">
+      <h2>Konfirmasi Data Peserta</h2><p class="an-muted">Periksa data di bawah ini. Bila ada yang salah, beri tahu pengawas.</p>
+      <table class="an-kv"><tr><th>Nama Peserta</th><td>${esc(me.nickname || '-')}</td></tr><tr><th>Mata Uji</th><td>${esc(i.title)}</td></tr>
+        <tr><th>Jumlah Soal</th><td>${i.count} soal</td></tr><tr><th>Alokasi Waktu</th><td>${i.duration ? i.duration + ' menit' : 'Tanpa batas waktu'}</td></tr></table>
+      <details class="an-rules"><summary>Petunjuk pengerjaan</summary><div>${QT.instructionsHTML(i.instructions, i.types)}
+        <ol><li>Gunakan tombol <b>Soal berikutnya</b> dan <b>Soal sebelumnya</b> untuk berpindah soal, atau buka <b>Daftar Soal</b>.</li>
+        <li>Centang <b>Ragu-ragu</b> bila belum yakin — nomor soal akan berwarna kuning.</li>
+        <li>Jawaban tersimpan otomatis. Waktu berjalan sejak tombol <b>Mulai</b> ditekan.</li>
+        <li>Jangan keluar dari halaman ujian${i.maxViolations ? ` — setelah ${i.maxViolations} kali, jawaban dikumpulkan otomatis` : ''}.</li>
+        <li>Tombol <b>Selesai</b> ada di soal terakhir.</li></ol></div></details>
+      <label class="an-check"><input type="checkbox" id="an-ok"> Data saya sudah benar dan saya siap mengerjakan</label>
+      <button class="an-btn an-primary an-big" id="an-go" disabled>Mulai</button></div></div>`;
+    $('#an-ok').onchange = e => { $('#an-go').disabled = !e.target.checked; };
+    $('#an-go').onclick = () => { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); examStart(); };
+  }
+  /** Huruf jawaban PG yang dipilih (untuk ditampilkan di kotak nomor soal). */
+  const anbkMark = q => { const a = E.ans[q.id]; if (!isAns(a)) return ''; if (q.type === 'pg') return String(a).slice(0, 1); if (q.type === 'bs') return a === 'B' ? 'B' : 'S'; return '✓'; };
+  function anbkRender() {
+    const q = E.qs[E.idx], n = E.qs.length, a = E.ans[q.id];
+    view.innerHTML = `${anbkShell()}<div class="an-page"><div class="an-box an-q an-f${AN.font}">
+      <div class="an-qbar"><div class="an-no">Soal nomor <b>${E.idx + 1}</b></div>
+        <div class="an-font">Ukuran font soal: ${[1, 2, 3].map(k => `<button class="${AN.font === k ? 'on' : ''}" data-f="${k}" aria-label="Ukuran ${k}">A</button>`).join('')}</div>
+        <div class="an-right"><span class="an-time" id="ex-time">${E.deadline ? 'Sisa waktu --:--' : 'Tanpa batas'}</span><button class="an-btn an-list-btn" id="an-list">Daftar Soal <span>▾</span></button></div></div>
+      <div class="an-body">
+        <div class="an-type">${typeLabel(q.type)}</div>
+        ${QT.passageHTML(q)}
+        ${q.image && !ownImg(q.type) ? `<img src="${q.image}" alt="" class="kz-img zoomable">` : ''}
+        ${hideText(q.type) ? '' : `${QT.speakBtn(q)}<div class="q-text an-text">${QT.rich(q.text, q)}</div>`}
+        <div id="qt-host"></div>
+      </div>
+      <div class="an-foot">
+        ${E.idx > 0 ? '<button class="an-btn an-primary" id="ex-prev">◂ Soal sebelumnya</button>' : '<span></span>'}
+        <label class="an-btn an-ragu ${E.flags[q.id] ? 'on' : ''}"><input type="checkbox" id="ex-flag" ${E.flags[q.id] ? 'checked' : ''}> Ragu-ragu</label>
+        ${E.idx < n - 1 ? '<button class="an-btn an-primary" id="ex-next">Soal berikutnya ▸</button>' : '<button class="an-btn an-finish" id="ex-last">Selesai ✔</button>'}
+      </div>
+      <div class="an-save small" id="ex-save">✓ Tersimpan</div></div></div>
+      <aside class="an-drawer ${AN.list ? 'open' : ''}" id="an-drawer"><div class="an-drawer-h"><b>Daftar Soal</b><button class="an-x" id="an-close">✕</button></div>
+        <div class="an-grid">${E.qs.map((x, k) => `<button class="${k === E.idx ? 'cur ' : ''}${E.flags[x.id] ? 'flag' : answered(x) ? 'done' : ''}" data-i="${k}">${k + 1}<i>${E.flags[x.id] ? '' : anbkMark(x)}</i></button>`).join('')}</div>
+        <div class="an-leg"><span><i class="done"></i>Sudah dijawab</span><span><i class="flag"></i>Ragu-ragu</span><span><i></i>Belum dijawab</span></div>
+        <div class="an-sum" id="ex-done">${E.qs.filter(answered).length} dari ${n} soal dijawab</div></aside>
+      <div class="an-shade ${AN.list ? 'open' : ''}" id="an-shade"></div>`;
+    const go = k => { E.idx = k; AN.list = false; backup(); anbkRender(); window.scrollTo(0, 0); };
+    QT.mount($('#qt-host'), q, a, {
+      media: uploadMedia,
+      onChange: v => {
+        E.ans[q.id] = v; changed();
+        const b = $$('.an-grid button')[E.idx]; if (b && !E.flags[q.id]) { b.classList.toggle('done', answered(q)); const i = b.querySelector('i'); if (i) i.textContent = anbkMark(q); }
+        const dn = $('#ex-done'); if (dn) dn.textContent = E.qs.filter(answered).length + ' dari ' + n + ' soal dijawab';
+      }
+    });
+    $$('.an-font button').forEach(b => b.onclick = () => { AN.font = +b.dataset.f; localStorage.setItem('anbk-font', AN.font); anbkRender(); });
+    const tog = on => { AN.list = on; $('#an-drawer').classList.toggle('open', on); $('#an-shade').classList.toggle('open', on); };
+    $('#an-list').onclick = () => tog(!AN.list); $('#an-close').onclick = () => tog(false); $('#an-shade').onclick = () => tog(false);
+    $('#ex-flag').onchange = e => { if (e.target.checked) E.flags[q.id] = true; else delete E.flags[q.id]; changed(); anbkRender(); };
+    if ($('#ex-prev')) $('#ex-prev').onclick = () => go(E.idx - 1);
+    if ($('#ex-next')) $('#ex-next').onclick = () => go(E.idx + 1);
+    $$('.an-grid button').forEach(b => b.onclick = () => go(+b.dataset.i));
+    if ($('#ex-last')) $('#ex-last').onclick = () => examSubmit(false);
+    examTick();
+  }
   function examRules() {
+    if (isAnbk()) return anbkRules();
     stopAll();
     const i = G.info;
     view.innerHTML = `<div class="kz-card pop exam-rules">
@@ -452,10 +525,12 @@
   function examTick() {
     if (!E.deadline) return;
     const left = E.deadline - Date.now();
-    const el = $('#ex-time'); if (el) { el.textContent = '⏱ ' + (left > 0 ? String(Math.floor(left / 60000)).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0') : '00:00'); el.classList.toggle('low', left < 5 * 60000); }
+    const p2 = x => String(x).padStart(2, '0'), L = Math.max(0, left);
+    const el = $('#ex-time'); if (el) { el.textContent = isAnbk() ? 'Sisa waktu ' + p2(Math.floor(L / 3600000)) + ':' + p2(Math.floor(L / 60000) % 60) + ':' + p2(Math.floor(L / 1000) % 60) : '⏱ ' + (left > 0 ? p2(Math.floor(left / 60000)) + ':' + p2(Math.floor(left / 1000) % 60) : '00:00'); el.classList.toggle('low', left < 5 * 60000); }
     if (left <= 0 && E.active) { toast('Waktu habis! Jawaban dikumpulkan otomatis.', 'bad'); examSubmit(true); }
   }
   function examRender() {
+    if (isAnbk()) return anbkRender();
     const q = E.qs[E.idx], n = E.qs.length, a = E.ans[q.id];
     const done = E.qs.filter(answered).length;
     view.innerHTML = `<div class="exam-wrap">
@@ -536,6 +611,7 @@
       ${r ? `<div class="kz-final-score">${(+r.score).toLocaleString('id-ID', { maximumFractionDigits: 1 })}</div><div class="muted">nilai ujian</div>${r.needsReview ? '<p class="note warn" style="margin-top:12px">Soal uraian/gambar/rekaman akan dikoreksi guru, nilai bisa berubah.</p>' : ''}` : '<p class="muted">Nilai akan diumumkan oleh guru.</p>'}
       ${me.violations ? `<p class="small" style="color:var(--bad)">Tercatat ${me.violations} kali keluar dari halaman ujian.</p>` : ''}
       <p class="small muted">Kamu boleh menutup halaman ini.</p></div>`;
+    if (isAnbk()) view.innerHTML = anbkShell() + '<div class="an-page an-done">' + view.innerHTML + '</div>';
     // bila guru membuka kembali ujian untuk murid ini, lanjutkan otomatis
     G.poll = setInterval(async () => { try { const s2 = await api('state'); if (s2.me && !s2.me.finished && s2.status !== 'ended') { stopAll(); toast('Guru membuka kembali ujianmu. Silakan lanjutkan.'); s2.me.started ? examStart() : examRules(); } } catch (e) { /* */ } }, 8000);
   }

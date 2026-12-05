@@ -17,6 +17,11 @@
   if (!token) return fail('Tautan tidak lengkap.');
   fetch('api/ortu/' + token, { cache: 'no-store' }).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Koneksi bermasalah, coba lagi.'); return d; }).then(draw).catch(e => fail(e.message));
 
+  const JDC = { harian: ['Sumatif Harian', '#0ea5e9'], sts: ['Sumatif Tengah Semester', '#8b5cf6'], sas: ['Sumatif Akhir Semester', '#ef4444'], sat: ['Sumatif Akhir Tahun', '#f97316'], anbk: ['Simulasi ANBK', '#10b981'], praktik: ['Ujian Praktik', '#eab308'], lain: ['Ujian', '#64748b'] };
+  const HR = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const jdItem = j => { const k = JDC[j.jenis] || JDC.lain, d = new Date(j.date + 'T00:00:00'), dd = Math.round((d - new Date(new Date().toDateString())) / 864e5);
+    return `<div class="jd-row" style="--jc:${k[1]}"><div class="jd-day"><b>${d.getDate()}</b><small>${HR[d.getDay()]} · ${BL[d.getMonth()]}</small></div><div class="jd-info"><b>${esc(j.mapel || j.title || k[0])}</b><div class="small muted">${[j.mapel && j.title ? j.title : '', j.start ? j.start + (j.end ? '–' + j.end : '') : '', j.room ? 'Ruang ' + j.room : ''].filter(Boolean).map(esc).join(' · ')}</div>${j.note ? `<div class="small">📌 ${esc(j.note)}</div>` : ''}</div><span class="jd-tag">${dd === 0 ? 'Hari ini' : dd === 1 ? 'Besok' : dd + ' hari lagi'}</span></div>`; };
+  const sfItem = c => `<a class="sf-chip" href="cek.html?k=${encodeURIComponent(c.code)}" target="_blank" rel="noopener"><span>🏅</span><span><b>${esc(c.predikat || c.title)}</b><small>${esc(c.predikat ? c.title : '')}</small></span><em>Lihat ›</em></a>`;
   function draw(d) {
     const R = d.ringkas, h = R.hadir, hari = h.H + h.S + h.I + h.A, pctHadir = hari ? Math.round(h.H / hari * 100) : null;
     $('#po-school').textContent = d.sekolah || 'Perkembangan belajar anak';
@@ -38,6 +43,8 @@
         ${tile('📝', R.tugasBelum, 'Tugas belum dikerjakan', R.tugasBelum ? 'warn' : 'ok', R.tugasBelum ? 'ingatkan anak ya 🙏' : 'semua beres 👍')}
       </section>
       ${(d.pengumuman || []).length ? `<section class="bl-card po-ann"><h2 class="po-h">📢 Pengumuman dari Guru</h2>${d.pengumuman.map(x => `<div class="po-ann-i ${x.pinned ? 'pin' : ''}"><div class="po-ann-h">${x.pinned ? '<span class="po-badge warn">📌 Penting</span>' : ''}<b>${esc(x.guru)}</b><small>${tgl(new Date(x.at).toISOString())}</small></div><p>${rich(x.isi)}</p></div>`).join('')}</section>` : ''}
+      ${(d.jadwal || []).length ? `<section class="bl-card"><h2 class="po-h">📅 Jadwal Ujian Mendatang</h2><div class="jd-agenda">${d.jadwal.map(jdItem).join('')}</div></section>` : ''}
+      ${(d.sertifikat || []).length ? `<section class="bl-card"><h2 class="po-h">🏅 Sertifikat & Piagam</h2><div class="sf-chips">${d.sertifikat.map(sfItem).join('')}</div><p class="small muted" style="margin:8px 0 0">Ketuk untuk melihat, mencetak, dan memeriksa keaslian sertifikat.</p></section>` : ''}
       ${d.prestasi ? `<section class="bl-card"><h2 class="po-h">🏅 Prestasi & Keaktifan <small>${d.prestasi.level.icon} ${esc(d.prestasi.level.name)} · ${d.prestasi.total} poin</small></h2>
         <div class="pt-bar lg"><i style="width:${d.prestasi.level.next ? Math.round((d.prestasi.total - d.prestasi.level.min) / (d.prestasi.level.next - d.prestasi.level.min) * 100) : 100}%"></i></div>
         <div class="pt-badges" style="margin-top:12px">${d.prestasi.badges.filter(b => b.got).map(b => `<div class="pt-badge got"><span>${b.icon}</span><b>${esc(b.name)}</b><small>${esc(b.how)}</small></div>`).join('') || '<p class="small muted">Belum ada lencana. Ayo dukung anak mengumpulkan tugas dan hadir setiap hari 💪</p>'}</div></section>` : ''}

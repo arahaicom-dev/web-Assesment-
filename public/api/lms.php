@@ -229,6 +229,7 @@ function lms_route($route, $seg, $method, $body) {
       out(array('student' => array('name' => prop($me['st'], 'name', ''), 'nis' => prop($me['st'], 'nis', '')), 'className' => prop($me['cls'], 'name', ''),
         'schoolName' => $set ? prop($set, 'schoolName', '') : '', 'subjects' => $subjects, 'items' => $items,
         'poin' => (function () use ($tid, $me) { $a = poin_kelas($tid, $me['cid']); $x = isset($a[$me['sid']]) ? $a[$me['sid']] : null; return $x ? array('total' => $x['total'], 'level' => $x['level'], 'badges' => count($x['badges']), 'rank' => $x['rank']) : null; })(),
+        'jadwal' => jadwal_for_class($tid, $me['cid']), 'sertifikat' => cert_of_student($tid, $me['sid']),
         'kabar' => array('pengumuman' => kabar_announcements($tid, $me['cid'], 3), 'open' => !prop($me['cls'], 'diskusiOff'),
           'terakhir' => has_table(db(), 'class_posts') ? (int)(one("SELECT MAX(at_ms) t FROM class_posts WHERE tenant_id = ? AND class_id = ? AND item_id = '' AND hidden = 0 AND NOT (author_type = 'siswa' AND author_id = ?)", array($tid, $me['cid'], $me['sid']))['t']) : 0)));
     }

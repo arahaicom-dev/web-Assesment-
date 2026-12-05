@@ -321,7 +321,7 @@ B. VII B</pre></div></div></div>
     { href: 'lms', ic: '🏫', sv: 'monitor', label: 'Kelas Online', server: true },
     { href: 'kabar', ic: '📢', sv: 'megaphone', label: 'Pengumuman & Diskusi', server: true, get tag() { return kabarNew ? kabarNew + ' baru' : ''; } },
     { href: 'juara', ic: '🏆', sv: 'medal', label: 'Poin & Papan Juara', server: true },
-    { href: 'ai', ic: '✨', sv: 'sparkle', label: 'AI Asisten Guru', server: true, tag: 'Baru' },
+    { href: 'ai', ic: '✨', sv: 'sparkle', label: 'AI Asisten Guru', server: true },
     { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
     { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
     { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true },
@@ -331,7 +331,9 @@ B. VII B</pre></div></div></div>
     { href: 'kuis', ic: '🎮', sv: 'game', label: 'Kuis Seru (Live)' },
     { href: 'pantau', ic: '📡', sv: 'live', label: 'Ujian Berjalan', server: true },
     { href: 'hasil', ic: '📊', sv: 'bars', label: 'Hasil Ujian' },
+    { href: 'jadwal', ic: '📅', sv: 'calendar', label: 'Jadwal & Kalender Ujian', tag: 'Baru' },
     { href: 'kartu', ic: '🪪', sv: 'idcard', label: 'Kartu Ujian' },
+    { href: 'sertifikat', ic: '🏅', sv: 'medal', label: 'Sertifikat & Piagam', server: true, tag: 'Baru' },
     { href: 'absen', ic: '📋', sv: 'clipcheck', label: 'Absensi Ujian' },
     { href: 'panitia', ic: '🎫', sv: 'ticket', label: 'Kartu Panitia' },
     { group: 'Bank Soal' },
@@ -507,6 +509,8 @@ B. VII B</pre></div></div></div>
       else if (r === 'kabar' && S.mode === 'server') out = viewKabar();
       else if (r === 'juara' && S.mode === 'server') out = viewJuara();
       else if (r === 'ai' && S.mode === 'server') out = viewAI();
+      else if (r === 'jadwal') out = viewJadwal();
+      else if (r === 'sertifikat' && S.mode === 'server') out = viewSertifikat();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
@@ -610,6 +614,7 @@ B. VII B</pre></div></div></div>
         </div>
         <div class="stage"><div class="big-cube"><div>SLM</div><div>STS</div><div>SAS</div><div>SAT</div><div>AD</div><div>AF</div></div></div>
       </div>
+      ${homeJadwal()}
       ${window.PWA && PWA.inApp ? '' : `<div class="card app-promo" style="margin-top:18px">
         <div class="ap-ic">📲</div>
         <div class="ap-txt"><h3>Aplikasi Asesmen Merdeka untuk HP</h3><p class="small muted">Pasang di HP Android Anda dan murid: buka langsung dari ikon, layar penuh. Bagikan tautan atau QR ini ke murid.</p>
@@ -2863,6 +2868,7 @@ B. VII B</pre></div></div></div>
         <label class="field only-game" style="margin:4px 0 0"><span>👥 Mode tim</span><select id="g-teams"><option value="0">Sendiri-sendiri (tanpa tim)</option>${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${+preset.teams === n ? 'selected' : ''}>${n} tim — murid dibagi otomatis, juara = rata-rata poin tim</option>`).join('')}</select></label>
         <label class="only-exam" style="display:flex;gap:8px"><input type="checkbox" id="g-sr" checked> Tampilkan nilai ke murid setelah selesai</label>
       </div>
+      <label class="field only-exam" style="margin-top:10px"><span>🖥️ Tampilan ujian di perangkat murid</span><select id="g-style"><option value="">Standar Asesmen Merdeka</option><option value="anbk" ${preset.style === 'anbk' ? 'selected' : ''}>Simulasi ANBK — latihan dengan tampilan mirip ujian berbasis komputer nasional</option></select></label>
       <label class="field only-exam" style="margin-top:10px"><span>Pengawasan: jika murid keluar dari halaman ujian (pindah aplikasi/tab)…</span><select id="g-viol">
         <option value="0">Catat saja sebagai pelanggaran</option><option value="3" selected>Kumpulkan otomatis setelah 3 pelanggaran</option><option value="5">Kumpulkan otomatis setelah 5 pelanggaran</option><option value="1">Kumpulkan otomatis pada pelanggaran pertama</option></select></label>
       <div class="music-box">
@@ -2914,7 +2920,7 @@ B. VII B</pre></div></div></div>
         localStorage.setItem('kuis-musik-def-' + mode, JSON.stringify({ on: musicOn, track, host: hostOn }));
         hostAutoMusic = hostOn ? track : null;
         const r = await S.api('games', { body: { mode, music: musicOn ? track : '', qsetId: $('#g-qs', m).value, title: $('#g-title', m).value.trim(), classId: $('#g-cls', m).value === '__multi' ? null : ($('#g-cls', m).value || null), classIds: $('#g-cls', m).value === '__multi' ? $$('#g-multi input:checked', m).map(x => x.value) : undefined, subjectId: $('#g-subj', m).value || null, time: +$('#g-time', m).value,
-          duration: +$('#g-dur', m).value, showResult: $('#g-sr', m).checked, maxViolations: +$('#g-viol', m).value,
+          duration: +$('#g-dur', m).value, showResult: $('#g-sr', m).checked, maxViolations: +$('#g-viol', m).value, style: $('#g-style', m).value,
           shuffleQ: $('#g-sq', m).checked, shuffleOpt: $('#g-so', m).checked, showAnswer: $('#g-sa', m).checked, speedBonus: $('#g-sb', m).checked,
           powerups: $('#g-pu', m).checked, redemption: $('#g-red', m).checked, teams: +$('#g-teams', m).value } });
         closeModal();
@@ -3736,6 +3742,212 @@ B. VII B</pre></div></div></div>
 
   /* ---------- Poin, lencana & papan juara ---------- */
   const ptState = { cls: '' };
+  /* ================= Jadwal & Kalender Ujian (v5.37) ================= */
+  const JD_JENIS = [['harian', 'Sumatif Harian', '#0ea5e9'], ['sts', 'Sumatif Tengah Semester', '#8b5cf6'], ['sas', 'Sumatif Akhir Semester', '#ef4444'], ['sat', 'Sumatif Akhir Tahun', '#f97316'], ['anbk', 'Simulasi ANBK', '#10b981'], ['praktik', 'Ujian Praktik', '#eab308'], ['lain', 'Lainnya', '#64748b']];
+  const jdJenis = k => JD_JENIS.find(x => x[0] === k) || JD_JENIS[JD_JENIS.length - 1];
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  let jdState = { month: null, cls: '' };
+  const jdSort = (a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || ''));
+  const jdCls = j => (j.classIds || []).map(id => (S.cls(id) || {}).name).filter(Boolean).join(', ') || 'Semua kelas';
+  const jdMapel = j => (S.subj(j.subjectId) || {}).name || '';
+  const jdTime = j => (j.start || '') + (j.end ? '–' + j.end : '');
+  /** Kartu "ujian terdekat" untuk Beranda. */
+  function homeJadwal() {
+    const today = ymd(new Date()), lim = ymd(new Date(Date.now() + 14 * 864e5));
+    const up = (st().jadwal || []).filter(j => j.date >= today && j.date <= lim).sort(jdSort).slice(0, 4);
+    if (!up.length) return '';
+    return `<div class="card jd-home" style="margin-top:18px"><div class="card-head"><h3>📅 Ujian 2 Minggu ke Depan</h3><a class="btn ghost sm" href="#/jadwal">Lihat kalender</a></div>
+      <div class="jd-agenda">${up.map(j => jdRow(j)).join('')}</div></div>`;
+  }
+  function jdRow(j, act) {
+    const [, lbl, col] = jdJenis(j.jenis); const d = new Date(j.date + 'T00:00:00');
+    return `<div class="jd-row" style="--jc:${col}" ${act ? `data-act="${act}" data-id="${j.id}"` : ''}><div class="jd-day"><b>${d.getDate()}</b><small>${HARI[d.getDay()].slice(0, 3)} · ${BULAN[d.getMonth()].slice(0, 3)}</small></div>
+      <div class="jd-info"><b>${esc(j.title || lbl)}</b><div class="small muted">${[jdMapel(j), jdCls(j), jdTime(j), j.room ? 'Ruang ' + j.room : ''].filter(Boolean).map(esc).join(' · ')}</div></div><span class="jd-tag">${esc(lbl)}</span></div>`;
+  }
+  function viewJadwal() {
+    setTitle('📅 Jadwal & Kalender Ujian', 'Susun jadwal ujian per kelas — tampil di kalender, beranda guru, portal murid & orang tua, dan bisa dicetak');
+    renderCtx(false);
+    const s = st(); s.jadwal = s.jadwal || [];
+    const now = new Date(); if (!jdState.month) jdState.month = ymd(now).slice(0, 7);
+    const [Y, M] = jdState.month.split('-').map(Number);
+    const first = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate(), lead = (first.getDay() + 6) % 7; // mulai Senin
+    const list = s.jadwal.filter(j => !jdState.cls || !(j.classIds || []).length || j.classIds.includes(jdState.cls)).sort(jdSort);
+    const inMonth = list.filter(j => j.date.slice(0, 7) === jdState.month);
+    const today = ymd(now);
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<div class="jd-cell out"></div>');
+    for (let d = 1; d <= days; d++) {
+      const ds = jdState.month + '-' + pad2(d), ev = inMonth.filter(j => j.date === ds), wd = new Date(Y, M - 1, d).getDay();
+      cells.push(`<div class="jd-cell${ds === today ? ' today' : ''}${wd === 0 ? ' sun' : ''}" data-act="jd-add" data-d="${ds}"><span class="jd-n">${d}</span>${ev.slice(0, 3).map(j => `<button class="jd-ev" style="--jc:${jdJenis(j.jenis)[2]}" data-act="jd-edit" data-id="${j.id}" title="${esc((j.title || '') + ' · ' + jdCls(j))}">${j.start ? `<i>${esc(j.start)}</i> ` : ''}${esc(jdMapel(j) || j.title || '')}</button>`).join('')}${ev.length > 3 ? `<span class="jd-more">+${ev.length - 3} lagi</span>` : ''}</div>`);
+    }
+    const upcoming = list.filter(j => j.date >= today).slice(0, 12);
+    return {
+      html: `<div class="card jd-bar"><div class="jd-nav"><button class="btn ghost sm" data-act="jd-m" data-d="-1">‹</button><h3>${BULAN[M - 1]} ${Y}</h3><button class="btn ghost sm" data-act="jd-m" data-d="1">›</button><button class="btn ghost sm" data-act="jd-today">Hari ini</button></div>
+        <label class="field" style="margin:0;min-width:170px"><span>Tampilkan kelas</span><select id="jd-cls"><option value="">Semua kelas</option>${s.classes.map(c => `<option value="${c.id}" ${jdState.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <div class="btns" style="margin-left:auto"><button class="btn" data-act="jd-add" data-d="${jdState.month === today.slice(0, 7) ? today : jdState.month + '-01'}">＋ Tambah Jadwal</button><button class="btn soft" data-act="jd-print">🖨 Cetak</button><button class="btn ghost" data-act="jd-ics" title="Impor ke Google Calendar / kalender HP">⬇ Kalender (.ics)</button></div></div>
+        <div class="jd-legend small">${JD_JENIS.map(([k, l, c]) => `<span style="--jc:${c}"><i></i>${l}</span>`).join('')}</div>
+        <div class="grid jd-main"><div class="card jd-cal"><div class="jd-wk">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(x => `<b>${x}</b>`).join('')}</div><div class="jd-grid">${cells.join('')}</div>
+          <p class="small muted" style="margin:10px 0 0">Klik tanggal untuk menambah jadwal, klik jadwal untuk mengubah.</p></div>
+        <div class="card"><h3>🔜 Agenda Mendatang</h3>${upcoming.length ? `<div class="jd-agenda">${upcoming.map(j => jdRow(j, 'jd-edit')).join('')}</div>` : '<div class="empty small">Belum ada jadwal ujian mendatang.</div>'}</div></div>`,
+      mount: v => { $('#jd-cls', v).onchange = e => { jdState.cls = e.target.value; route(); }; },
+      actions: {
+        'jd-m': el => { const d = new Date(Y, M - 1 + (+el.dataset.d), 1); jdState.month = d.getFullYear() + '-' + pad2(d.getMonth() + 1); route(); },
+        'jd-today': () => { jdState.month = ymd(new Date()).slice(0, 7); route(); },
+        'jd-add': (el, e) => { if (e && e.target.closest('.jd-ev')) return; jdModal(null, el.dataset.d); },
+        'jd-edit': (el, e) => { if (e) e.stopPropagation(); jdModal(s.jadwal.find(j => j.id === el.dataset.id)); },
+        'jd-print': () => jdPrintModal(list),
+        'jd-ics': () => {
+          const ev = list.filter(j => j.date >= today.slice(0, 7) + '-01'); if (!ev.length) return toast('Belum ada jadwal untuk diunduh.', 'bad');
+          const t = (d, h) => d.replace(/-/g, '') + 'T' + (h || '07:00').replace(':', '') + '00';
+          const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Asesmen Merdeka//Jadwal Ujian//ID', 'CALSCALE:GREGORIAN'].concat(ev.flatMap(j => ['BEGIN:VEVENT', 'UID:' + j.id + '@asesmen', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART:' + t(j.date, j.start), 'DTEND:' + t(j.date, j.end || j.start), 'SUMMARY:' + ((jdMapel(j) ? jdMapel(j) + ' — ' : '') + (j.title || jdJenis(j.jenis)[1])).replace(/[,;]/g, ' '), 'LOCATION:' + (jdCls(j) + (j.room ? ' · Ruang ' + j.room : '')).replace(/[,;]/g, ' '), 'END:VEVENT'])).concat(['END:VCALENDAR']).join('\r\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'jadwal-ujian.ics'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        }
+      }
+    };
+  }
+  function jdModal(j, date) {
+    const s = st(), isNew = !j;
+    j = j ? JSON.parse(JSON.stringify(j)) : { id: S.uid('jd'), jenis: 'harian', date: date || ymd(new Date()), start: '07:30', end: '09:00', classIds: jdState.cls ? [jdState.cls] : [], subjectId: s.ui.subjectId || '', title: '', room: '', pengawas: '', note: '', assessmentId: '' };
+    const asmOpts = () => { const cs = $$('.jd-c:checked', m).map(x => x.value), sj = $('#jd-sj', m).value; return '<option value="">— tidak ditautkan —</option>' + s.assessments.filter(a => (!sj || a.subjectId === sj) && (!cs.length || cs.includes(a.classId))).slice(-40).reverse().map(a => `<option value="${a.id}" ${j.assessmentId === a.id ? 'selected' : ''}>${esc(a.title)} · ${esc((S.cls(a.classId) || {}).name || '')}</option>`).join(''); };
+    const m = modal(`<h2>${isNew ? '＋ Jadwal Ujian Baru' : '✏️ Ubah Jadwal Ujian'}</h2>
+      <div class="row"><label class="field"><span>Jenis</span><select id="jd-jenis">${JD_JENIS.map(([k, l]) => `<option value="${k}" ${j.jenis === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Mata pelajaran</span><select id="jd-sj"><option value="">— umum / semua mapel —</option>${s.subjects.map(x => `<option value="${x.id}" ${j.subjectId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+      <label class="field"><span>Nama ujian <small class="muted">(opsional)</small></span><input id="jd-title" value="${esc(j.title)}" placeholder="mis. Sumatif Akhir Semester Ganjil"></label>
+      <div class="row"><label class="field"><span>Tanggal</span><input type="date" id="jd-date" value="${esc(j.date)}"></label><label class="field"><span>Mulai</span><input type="time" id="jd-start" value="${esc(j.start)}"></label><label class="field"><span>Selesai</span><input type="time" id="jd-end" value="${esc(j.end)}"></label></div>
+      <div class="field"><span>Kelas</span><div class="jd-cls">${s.classes.map(c => `<label class="chip-check"><input type="checkbox" class="jd-c" value="${c.id}" ${(j.classIds || []).includes(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>`).join('')}</div><small class="muted">Kosongkan = berlaku untuk semua kelas.</small></div>
+      <div class="row"><label class="field"><span>Ruang</span><input id="jd-room" value="${esc(j.room)}" placeholder="mis. 1 / Lab Komputer"></label><label class="field"><span>Pengawas</span><input id="jd-pw" value="${esc(j.pengawas)}" placeholder="Nama pengawas"></label></div>
+      <label class="field"><span>Tautkan ke asesmen <small class="muted">(opsional — untuk membuka token ujian dari kalender)</small></span><select id="jd-asm">${''}</select></label>
+      <label class="field"><span>Catatan untuk murid</span><input id="jd-note" value="${esc(j.note)}" placeholder="mis. Bawa kartu ujian & HP terisi penuh"></label>
+      <div class="foot">${isNew ? '' : '<button class="btn danger" id="jd-del" style="margin-right:auto">🗑 Hapus</button>'}<button class="btn ghost" data-close>Batal</button>${isNew ? '<button class="btn soft" id="jd-more">Simpan & Tambah Lagi</button>' : ''}<button class="btn" id="jd-ok">Simpan</button></div>`, { wide: true });
+    const fillAsm = () => { $('#jd-asm', m).innerHTML = asmOpts(); }; fillAsm();
+    $('#jd-sj', m).onchange = fillAsm; $$('.jd-c', m).forEach(x => x.onchange = fillAsm);
+    const save = again => {
+      const o = Object.assign(j, { jenis: $('#jd-jenis', m).value, subjectId: $('#jd-sj', m).value, title: $('#jd-title', m).value.trim(), date: $('#jd-date', m).value, start: $('#jd-start', m).value, end: $('#jd-end', m).value, classIds: $$('.jd-c:checked', m).map(x => x.value), room: $('#jd-room', m).value.trim(), pengawas: $('#jd-pw', m).value.trim(), assessmentId: $('#jd-asm', m).value, note: $('#jd-note', m).value.trim(), updated: Date.now() });
+      if (!o.date) return toast('Pilih tanggal.', 'bad');
+      if (o.end && o.start && o.end < o.start) return toast('Jam selesai lebih awal dari jam mulai.', 'bad');
+      const L = st().jadwal; const i = L.findIndex(x => x.id === o.id); if (i >= 0) L[i] = o; else { o.created = Date.now(); L.push(o); }
+      S.save(); closeModal(); jdState.month = o.date.slice(0, 7); route(); toast('Jadwal disimpan.');
+      if (again) { const d = new Date(o.date + 'T00:00:00'); d.setDate(d.getDate() + 1); jdModal(null, ymd(d)); }
+    };
+    $('#jd-ok', m).onclick = () => save(false); if ($('#jd-more', m)) $('#jd-more', m).onclick = () => save(true);
+    if ($('#jd-del', m)) $('#jd-del', m).onclick = async () => { if (!await confirmBox('Hapus jadwal ini?', 'Hapus')) return; st().jadwal = st().jadwal.filter(x => x.id !== j.id); S.save(); route(); toast('Jadwal dihapus.'); };
+  }
+  function jdPrintModal(list) {
+    const now = ymd(new Date());
+    const m = modal(`<h2>🖨 Cetak Jadwal Ujian</h2><label class="field"><span>Judul</span><input id="jp-t" value="JADWAL ${esc(new Set(list.map(j => j.jenis)).size === 1 ? jdJenis(list[0].jenis)[1].toUpperCase() : 'UJIAN')}"></label>
+      <div class="row"><label class="field"><span>Dari tanggal</span><input type="date" id="jp-a" value="${jdState.month}-01"></label><label class="field"><span>Sampai</span><input type="date" id="jp-b" value="${ymd(new Date(+jdState.month.slice(0, 4), +jdState.month.slice(5), 0))}"></label></div>
+      <p class="small muted">Jadwal yang dicetak mengikuti filter kelas di halaman kalender. ${now ? '' : ''}</p><div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="jp-ok">🖨 Cetak</button></div>`);
+    $('#jp-ok', m).onclick = () => {
+      const a = $('#jp-a', m).value, b = $('#jp-b', m).value, rows = list.filter(j => j.date >= a && j.date <= b);
+      if (!rows.length) return toast('Tidak ada jadwal pada rentang itu.', 'bad');
+      const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+      let last = '';
+      const body = rows.map((j, i) => { const d = new Date(j.date + 'T00:00:00'), same = j.date === last; last = j.date;
+        return `<tr${same ? '' : ' class="jp-new"'}><td class="c">${i + 1}</td><td>${same ? '' : `<b>${HARI[d.getDay()]}</b>, ${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`}</td><td class="c">${esc(jdTime(j))}</td><td>${esc(jdMapel(j) || j.title || '-')}${jdMapel(j) && j.title ? `<div class="jp-s">${esc(j.title)}</div>` : ''}</td><td>${esc(jdCls(j))}</td><td class="c">${esc(j.room || '-')}</td><td>${esc(j.pengawas || '')}</td></tr>`; }).join('');
+      closeModal();
+      printSheet(`<div class="ab-page jp-page">${kopHTML($('#jp-t', m) ? $('#jp-t', m).value : 'JADWAL UJIAN', 'Tahun Ajaran ' + esc(s.settings.tahunAjaran || '') + ' · Semester ' + (s.settings.semester === 'genap' ? 'Genap' : 'Ganjil'))}
+        <table class="jp-table"><thead><tr><th>No</th><th>Hari, Tanggal</th><th>Jam</th><th>Mata Pelajaran</th><th>Kelas</th><th>Ruang</th><th>Pengawas</th></tr></thead><tbody>${body}</tbody></table>
+        <div class="jp-ttd"><div>${esc(K.kota ? K.kota + ', ' : '')}${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>Kepala Sekolah<br><br><br><br><b>${esc(K.kepala || '..............................')}</b><br>NIP. ${esc(K.nip || '..............................')}</div></div></div>`);
+    };
+  }
+
+  /* ================= Sertifikat & Piagam (v5.37) ================= */
+  let sfState = { tab: 'buat', src: 'kelas', theme: 'klasik', list: null, sel: {}, last: null };
+  function viewSertifikat() {
+    setTitle('🏅 Sertifikat & Piagam', 'Terbitkan sertifikat/piagam untuk murid — setiap lembar punya kode & QR untuk cek keaslian, dan otomatis muncul di portal murid & orang tua');
+    renderCtx(false);
+    const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    const F = sfState.form = sfState.form || { jenis: 'PIAGAM PENGHARGAAN', title: '', body: 'Atas prestasinya sebagai', predikat: 'Juara 1', date: ymd(new Date()), sub: '', s1: true, s2: true, guru: (S.user && S.user.name) || s.settings.teacherName || '', guruRole: 'Wali Kelas', guruNip: '' };
+    const cls = S.cls(sfState.cls) || S.cls(s.ui.classId) || s.classes[0]; if (cls) sfState.cls = cls.id;
+    const tabs = `<div class="tabs" style="margin-bottom:14px"><button class="${sfState.tab === 'buat' ? 'on' : ''}" data-act="sf-tab" data-t="buat">✨ Buat Sertifikat</button><button class="${sfState.tab === 'riwayat' ? 'on' : ''}" data-act="sf-tab" data-t="riwayat">📂 Riwayat & Cetak Ulang</button></div>`;
+    const loadQR2 = () => loadQR().catch(() => null);
+    const sample = () => ({ code: 'CONTOH', recipient: (sfPeople()[0] || {}).name || 'Nama Murid', className: (sfPeople()[0] || {}).className || (cls ? 'Kelas ' + cls.name : ''), title: F.title || 'Lomba Cerdas Cermat Tingkat Sekolah', predikat: (sfPeople()[0] || {}).predikat || F.predikat, body: F.body, date: F.date, school: s.settings.schoolName, logo: K.logo, design: sfDesign() });
+    const sfDesign = () => ({ jenis: F.jenis, theme: sfState.theme, kota: K.kota || '', sub: F.sub, signers: [F.s1 ? { role: 'Kepala Sekolah', name: K.kepala || '', nip: K.nip || '' } : null, F.s2 ? { role: F.guruRole, name: F.guru, nip: F.guruNip } : null].filter(Boolean) });
+    /** Daftar penerima sesuai sumber yang dipilih. */
+    function sfPeople() {
+      if (sfState.src === 'manual') return String(F.manual || '').split('\n').map(x => x.trim()).filter(Boolean).map(l => { const [n, p] = l.split('|').map(x => x.trim()); return { name: n, predikat: p || F.predikat, className: '' }; });
+      if (!cls) return [];
+      if (sfState.src === 'peringkat') {
+        const a = s.assessments.find(x => x.id === sfState.asm); if (!a) return [];
+        const sc = cls.students.map(m => ({ m, v: C.toNum(((s.scores[a.id] || {})[m.id] && typeof s.scores[a.id][m.id] === 'object') ? (s.scores[a.id][m.id].final != null ? s.scores[a.id][m.id].final : s.scores[a.id][m.id].score) : (s.scores[a.id] || {})[m.id]) })).filter(x => C.isNum(x.v)).sort((x, y) => y.v - x.v);
+        const n = +sfState.top || 3; let rank = 0, prev = null;
+        return sc.map((x, i) => { if (x.v !== prev) { rank = i + 1; prev = x.v; } return { x, rank }; }).filter(o => o.rank <= n).map(o => ({ name: o.x.m.name, studentId: o.x.m.id, className: 'Kelas ' + cls.name, predikat: 'Juara ' + o.rank, note: 'nilai ' + fmt(o.x.v, 1) }));
+      }
+      return cls.students.filter(m => sfState.sel[m.id]).map(m => ({ name: m.name, studentId: m.id, className: 'Kelas ' + cls.name, predikat: F.predikat }));
+    }
+    let body;
+    if (sfState.tab === 'riwayat') {
+      if (!sfState.list) S.api('sertifikat').then(r => { sfState.list = r.batches; if (/^#\/sertifikat/.test(location.hash)) route(); }).catch(e => toast(e.message, 'bad'));
+      body = `<div class="card">${!sfState.list ? '<p class="muted">Memuat…</p>' : sfState.list.length ? `<div class="table-wrap"><table><thead><tr><th>Kegiatan</th><th>Tanggal</th><th class="num">Lembar</th><th>Oleh</th><th></th></tr></thead><tbody>${sfState.list.map(b => `<tr><td><b>${esc(b.title)}</b>${b.revoked ? ` <span class="pill bad">${b.revoked === b.count ? 'dicabut' : b.revoked + ' dicabut'}</span>` : ''}</td><td>${esc(Serti.tglId(b.date))}</td><td class="num">${b.count}</td><td class="small">${esc(b.by)}</td>
+        <td><div class="btns" style="justify-content:flex-end"><button class="btn soft sm" data-act="sf-reprint" data-b="${b.batch}">🖨 Cetak ulang</button><button class="btn ghost sm" data-act="sf-codes" data-b="${b.batch}">🔎 Kode</button><button class="btn ghost sm" data-act="sf-revoke" data-b="${b.batch}" data-r="${b.revoked === b.count ? 0 : 1}">${b.revoked === b.count ? '↺ Pulihkan' : '⛔ Cabut'}</button></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Belum ada sertifikat yang diterbitkan.</div>'}</div>`;
+    } else {
+      const ppl = sfPeople();
+      const srcBox = sfState.src === 'manual' ? `<label class="field"><span>Nama penerima (satu per baris; tambahkan <span class="kbd">| predikat</span> bila berbeda)</span><textarea id="sf-manual" rows="5" placeholder="Budi Santoso | Juara 1&#10;Siti Aminah | Juara 2">${esc(F.manual || '')}</textarea></label>`
+        : !cls ? '<div class="note warn">Buat kelas & murid dulu.</div>'
+          : `<div class="row"><label class="field"><span>Kelas</span><select id="sf-cls">${s.classes.map(c => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+            ${sfState.src === 'peringkat' ? `<label class="field"><span>Dari nilai asesmen</span><select id="sf-asm"><option value="">— pilih asesmen —</option>${s.assessments.filter(a => a.classId === cls.id).slice().reverse().map(a => `<option value="${a.id}" ${sfState.asm === a.id ? 'selected' : ''}>${esc(a.title)} · ${esc((S.subj(a.subjectId) || {}).name || '')}</option>`).join('')}</select></label>
+              <label class="field" style="max-width:130px"><span>Juara</span><select id="sf-top">${[1, 3, 5, 10].map(n => `<option value="${n}" ${(+sfState.top || 3) === n ? 'selected' : ''}>1–${n}</option>`).join('')}</select></label>` : ''}</div>
+            ${sfState.src === 'kelas' ? `<div class="sf-pick"><label class="chip-check all"><input type="checkbox" id="sf-all" ${cls.students.length && cls.students.every(m => sfState.sel[m.id]) ? 'checked' : ''}><span>Pilih semua (${cls.students.length})</span></label>${cls.students.map(m => `<label class="chip-check"><input type="checkbox" class="sf-m" value="${m.id}" ${sfState.sel[m.id] ? 'checked' : ''}><span>${esc(m.name)}</span></label>`).join('')}</div>` : ''}
+            ${sfState.src === 'peringkat' ? (ppl.length ? `<div class="sf-rank">${ppl.map(p => `<div><span class="pill ${p.predikat === 'Juara 1' ? 'warn' : 'pri'}">${esc(p.predikat)}</span> ${esc(p.name)} <small class="muted">${esc(p.note)}</small></div>`).join('')}</div>` : '<p class="small muted">Pilih asesmen yang sudah ada nilainya — murid dengan nilai tertinggi otomatis mendapat predikat Juara 1, 2, 3, … (nilai sama = juara sama).</p>') : ''}`;
+      body = `<div class="grid sf-grid"><div class="card"><h3>1. Penerima</h3>
+          <div class="seg sf-src">${[['kelas', '👥 Pilih murid'], ['peringkat', '🏆 Juara dari nilai'], ['manual', '✍️ Ketik nama']].map(([k, l]) => `<button class="${sfState.src === k ? 'on' : ''}" data-act="sf-src" data-k="${k}">${l}</button>`).join('')}</div>${srcBox}
+          <h3 style="margin-top:16px">2. Isi Sertifikat</h3>
+          <div class="row"><label class="field"><span>Jenis</span><select id="sf-jenis">${['PIAGAM PENGHARGAAN', 'SERTIFIKAT', 'SERTIFIKAT KELULUSAN', 'SERTIFIKAT PENGHARGAAN'].map(x => `<option ${F.jenis === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+            ${sfState.src !== 'peringkat' ? `<label class="field"><span>Predikat <small class="muted">(boleh kosong)</small></span><input id="sf-pred" value="${esc(F.predikat)}" placeholder="mis. Juara 1 / Peserta Terbaik"></label>` : ''}</div>
+          <label class="field"><span>Kalimat pembuka</span><input id="sf-body" value="${esc(F.body)}" placeholder="Atas prestasinya sebagai"></label>
+          <label class="field"><span>Nama kegiatan *</span><input id="sf-title" value="${esc(F.title)}" placeholder="mis. Lomba Cerdas Cermat Tingkat Sekolah Tahun 2026"></label>
+          <div class="row"><label class="field"><span>Tanggal</span><input type="date" id="sf-date" value="${esc(F.date)}"></label><label class="field"><span>Baris di bawah nama sekolah <small class="muted">(opsional)</small></span><input id="sf-sub" value="${esc(F.sub)}" placeholder="mis. alamat sekolah / NPSN"></label></div>
+          <h3 style="margin-top:16px">3. Tanda Tangan</h3>
+          <label class="switch-row"><input type="checkbox" id="sf-s1" ${F.s1 ? 'checked' : ''}><span class="sw"></span><span>Kepala Sekolah — <b>${esc(K.kepala || 'nama belum diisi')}</b> <small class="muted">(atur di <a href="#/kartu">Kartu Ujian</a>)</small></span></label>
+          <label class="switch-row"><input type="checkbox" id="sf-s2" ${F.s2 ? 'checked' : ''}><span class="sw"></span><span>Penanda tangan kedua</span></label>
+          <div class="row"><label class="field"><span>Jabatan</span><input id="sf-grole" value="${esc(F.guruRole)}"></label><label class="field"><span>Nama</span><input id="sf-guru" value="${esc(F.guru)}"></label><label class="field"><span>NIP</span><input id="sf-gnip" value="${esc(F.guruNip)}"></label></div>
+        </div>
+        <div class="card sf-side"><h3>4. Tema & Pratinjau</h3><div class="sf-themes">${Serti.THEMES.map(t => `<button class="sf-th ${sfState.theme === t.id ? 'on' : ''}" data-act="sf-theme" data-k="${t.id}"><span class="sf-th-sw sw-${t.id}"></span><b>${t.name}</b><small>${t.desc}</small></button>`).join('')}</div>
+          <div class="sf-fit" id="sf-prev">${Serti.html(sample(), { noQr: !window.qrcode })}</div>
+          <p class="small muted" style="margin:8px 0">Pratinjau memakai penerima pertama. Kode & QR asli dibuat saat diterbitkan.</p>
+          <div class="sf-go"><b>${ppl.length}</b> penerima<button class="btn lg" data-act="sf-issue" ${ppl.length ? '' : 'disabled'}>🏅 Terbitkan & Cetak</button></div></div></div>`;
+    }
+    const fit = v => { const p = $('#sf-prev', v); if (p) p.style.setProperty('--k', Math.min(1, p.clientWidth / (297 * 96 / 25.4))); };
+    return {
+      html: tabs + body,
+      mount: v => {
+        fit(v); if (!window.qrcode) loadQR2().then(() => { const p = $('#sf-prev', v); if (p) { p.innerHTML = Serti.html(sample()); } });
+        const sync = () => { const g = id => $(id, v); if (!g('#sf-title')) return;
+          Object.assign(F, { jenis: g('#sf-jenis').value, body: g('#sf-body').value, title: g('#sf-title').value, date: g('#sf-date').value, sub: g('#sf-sub').value, s1: g('#sf-s1').checked, s2: g('#sf-s2').checked, guru: g('#sf-guru').value, guruRole: g('#sf-grole').value, guruNip: g('#sf-gnip').value });
+          if (g('#sf-pred')) F.predikat = g('#sf-pred').value; if (g('#sf-manual')) F.manual = g('#sf-manual').value;
+          const p = $('#sf-prev', v); if (p) p.innerHTML = Serti.html(sample(), { noQr: !window.qrcode }); const n = $('.sf-go b', v); if (n) { const k = sfPeople().length; n.textContent = k; $('[data-act=sf-issue]', v).disabled = !k; } };
+        $$('input, select, textarea', v).forEach(x => { if (!/^sf-(cls|asm|top|all)$/.test(x.id) && !x.classList.contains('sf-m')) x.addEventListener('input', sync); });
+        $$('#sf-s1, #sf-s2', v).forEach(x => x.addEventListener('change', sync));
+        if ($('#sf-cls', v)) $('#sf-cls', v).onchange = e => { sfState.cls = e.target.value; sfState.sel = {}; route(); };
+        if ($('#sf-asm', v)) $('#sf-asm', v).onchange = e => { sfState.asm = e.target.value; route(); };
+        if ($('#sf-top', v)) $('#sf-top', v).onchange = e => { sfState.top = e.target.value; route(); };
+        $$('.sf-m', v).forEach(x => x.onchange = () => { sfState.sel[x.value] = x.checked; const a = $('#sf-all', v); if (a) a.checked = $$('.sf-m', v).every(y => y.checked); sync(); });
+        if ($('#sf-all', v)) $('#sf-all', v).onchange = e => { $$('.sf-m', v).forEach(x => { x.checked = e.target.checked; sfState.sel[x.value] = e.target.checked; }); sync(); };
+        window.addEventListener('resize', () => fit(document), { once: true });
+      },
+      actions: {
+        'sf-tab': el => { sfState.tab = el.dataset.t; sfState.list = null; route(); },
+        'sf-src': el => { sfState.src = el.dataset.k; route(); },
+        'sf-theme': el => { sfState.theme = el.dataset.k; route(); },
+        'sf-issue': async () => {
+          const ppl = sfPeople(); if (!F.title.trim()) return toast('Isi nama kegiatan.', 'bad');
+          try {
+            await loadQR2();
+            const r = await S.api('sertifikat', { body: { title: F.title.trim(), body: F.body.trim(), date: F.date, design: sfDesign(), items: ppl.map(p => ({ name: p.name, studentId: p.studentId || null, className: p.className || '', predikat: p.predikat || '' })) } });
+            toast(r.certificates.length + ' sertifikat diterbitkan.'); sfPrint(r.certificates); sfState.list = null;
+          } catch (e) { toast(e.message, 'bad'); }
+        },
+        'sf-reprint': async el => { try { await loadQR2(); const r = await S.api('sertifikat/batch/' + el.dataset.b); sfPrint(r.certificates.filter(c => !c.revoked)); } catch (e) { toast(e.message, 'bad'); } },
+        'sf-codes': async el => { try { const r = await S.api('sertifikat/batch/' + el.dataset.b); modal(`<h2>🔎 Kode Sertifikat</h2><p class="small muted" style="margin-top:0">Siapa pun bisa memeriksa keaslian di <b>${esc(Serti.verifyUrl('').replace(/\?k=$/, ''))}</b></p><div class="table-wrap"><table><thead><tr><th>Penerima</th><th>Predikat</th><th>Kode</th><th></th></tr></thead><tbody>${r.certificates.map(c => `<tr><td>${esc(c.recipient)}${c.revoked ? ' <span class="pill bad">dicabut</span>' : ''}</td><td>${esc(c.predikat)}</td><td><code>${esc(c.code)}</code></td><td><a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(Serti.verifyUrl(c.code))}">Buka</a></td></tr>`).join('')}</tbody></table></div><div class="foot"><button class="btn ghost" data-close>Tutup</button></div>`, { wide: true }); } catch (e) { toast(e.message, 'bad'); } },
+        'sf-revoke': async el => { const r = el.dataset.r === '1'; if (r && !await confirmBox('Cabut semua sertifikat dalam kelompok ini? Saat QR dipindai akan tertulis <b>DICABUT</b>.', 'Cabut')) return; try { await S.api('sertifikat/batch/' + el.dataset.b, { body: { revoked: r } }); sfState.list = null; toast(r ? 'Sertifikat dicabut.' : 'Sertifikat dipulihkan.'); route(); } catch (e) { toast(e.message, 'bad'); } }
+      }
+    };
+  }
+  function sfPrint(certs) {
+    const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    printSheet(`<div class="sf-print">${certs.map(c => Serti.html(Object.assign({ school: s.settings.schoolName, logo: K.logo }, c))).join('')}</div>`);
+  }
+
   /* ================= AI Asisten Guru (v5.36) ================= */
   let aiState = { tab: 'modul', status: null, modul: null, edit: false, list: null, soal: null, rapor: {} };
   const AI_LOAD = {

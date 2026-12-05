@@ -32,7 +32,7 @@
         semester: new Date().getMonth() >= 6 ? 'ganjil' : 'genap'
       }),
       theme: { preset: 'galaksi', h: 244, s: 78, mode: 'dark', depth: 1, motion: 'on' },
-      classes: [], subjects: [], assessments: [], scores: {}, questionSets: [], lmsItems: [], presensi: [], jurnal: [], raporx: [], submissions: {},
+      classes: [], subjects: [], assessments: [], scores: {}, questionSets: [], lmsItems: [], presensi: [], jurnal: [], raporx: [], jadwal: [], submissions: {},
       ui: { classId: null, subjectId: null }
     };
   }
@@ -42,7 +42,7 @@
     d = d || {};
     d.settings = Object.assign(b.settings, d.settings || {});
     d.theme = Object.assign(b.theme, d.theme || {});
-    for (const k of ['classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx']) d[k] = d[k] || [];
+    for (const k of ['classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal']) d[k] = d[k] || [];
     d.scores = d.scores || {}; d.submissions = d.submissions || {}; d.ui = d.ui || b.ui;
     return d;
   }
@@ -56,7 +56,7 @@
   /* ---------- Mode server (Node.js + MySQL) ---------- */
   const TOKEN_KEY = 'asesmen-token';
   const UI_KEY = 'asesmen-ui';
-  const DOC_KINDS = ['classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx'];
+  const DOC_KINDS = ['classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal'];
   const replacer = (k, v) => (k && k.charAt(0) === '_') ? undefined : v;
 
   /** Ratakan state menjadi peta kunci → JSON, untuk mencari perubahan. */
