@@ -183,7 +183,8 @@
       predikat: band(na, s),
       predikatTengah: band(nts, s),
       ketercapaian: ketercapaian(na, s),
-      deskripsi: describe(ctx, studentId, studentName, s)
+      deskripsiOtomatis: describe(ctx, studentId, studentName, s),
+      deskripsi: (ctx.descOverride && ctx.descOverride[studentId]) || describe(ctx, studentId, studentName, s)
     };
   }
 

@@ -238,6 +238,28 @@ function schema() {
       at_ms BIGINT NOT NULL DEFAULT 0,
       INDEX tcs (tenant_id, class_id, student_id)
     )$e",
+    "CREATE TABLE IF NOT EXISTS ai_usage (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      user_id INT UNSIGNED NOT NULL DEFAULT 0,
+      kind VARCHAR(16) NOT NULL DEFAULT '',
+      in_tok INT NOT NULL DEFAULT 0,
+      out_tok INT NOT NULL DEFAULT 0,
+      ok TINYINT NOT NULL DEFAULT 1,
+      at_ms BIGINT NOT NULL DEFAULT 0,
+      INDEX ta (tenant_id, at_ms)
+    )$e",
+    "CREATE TABLE IF NOT EXISTS ai_docs (
+      id VARCHAR(40) NOT NULL PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      user_id INT UNSIGNED NOT NULL DEFAULT 0,
+      kind VARCHAR(16) NOT NULL DEFAULT 'modul',
+      title VARCHAR(200) NOT NULL DEFAULT '',
+      data MEDIUMTEXT NOT NULL,
+      created_ms BIGINT NOT NULL DEFAULT 0,
+      updated_ms BIGINT NOT NULL DEFAULT 0,
+      INDEX tu (tenant_id, user_id)
+    )$e",
     "CREATE TABLE IF NOT EXISTS login_fails (
       k VARCHAR(190) NOT NULL PRIMARY KEY,
       n INT NOT NULL DEFAULT 0,

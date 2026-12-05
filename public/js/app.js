@@ -304,6 +304,7 @@ B. VII B</pre></div></div></div>
     cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     medal: '<circle cx="12" cy="15" r="6"/><path d="M8.5 10L6 3h4l2 4 2-4h4l-2.5 7"/><path d="M12 12.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>',
+    sparkle: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
     megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>',
     family: '<circle cx="8" cy="6.5" r="3"/><circle cx="17" cy="8.5" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 20a4 4 0 0 1 8 0"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
@@ -319,7 +320,8 @@ B. VII B</pre></div></div></div>
     { href: 'data', ic: '🗂️', sv: 'users', label: 'Kelas, Murid & Mapel' },
     { href: 'lms', ic: '🏫', sv: 'monitor', label: 'Kelas Online', server: true },
     { href: 'kabar', ic: '📢', sv: 'megaphone', label: 'Pengumuman & Diskusi', server: true, get tag() { return kabarNew ? kabarNew + ' baru' : ''; } },
-    { href: 'juara', ic: '🏆', sv: 'medal', label: 'Poin & Papan Juara', server: true, tag: 'Baru' },
+    { href: 'juara', ic: '🏆', sv: 'medal', label: 'Poin & Papan Juara', server: true },
+    { href: 'ai', ic: '✨', sv: 'sparkle', label: 'AI Asisten Guru', server: true, tag: 'Baru' },
     { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
     { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
     { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true },
@@ -504,6 +506,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'ortu' && S.mode === 'server') out = viewOrtu();
       else if (r === 'kabar' && S.mode === 'server') out = viewKabar();
       else if (r === 'juara' && S.mode === 'server') out = viewJuara();
+      else if (r === 'ai' && S.mode === 'server') out = viewAI();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
@@ -1402,7 +1405,8 @@ B. VII B</pre></div></div></div>
     const manual = Object.assign({}, sub.manual || {});
     const render = () => {
       const res = P.grade(q.questions, sub.answers, manual);
-      return `<h2>Jawaban ${esc(stu ? stu.name : '')}</h2>
+      const hasUr = canRv && S.mode === 'server' && q.questions.some(x => x.type === 'uraian' && sub.answers[x.id] && String(sub.answers[x.id]).trim());
+      return `<h2>Jawaban ${esc(stu ? stu.name : '')}</h2>${hasUr ? '<div class="note small ai-rv"><span>✨ Bingung menilai uraian? Minta saran skor + umpan balik dari AI (tanpa nama murid).</span><button class="btn soft sm" id="rv-ai">✨ Saran Nilai AI</button></div>' : ''}
         <div class="btns" style="margin-bottom:12px"><span class="score-big" style="font-size:2.6rem">${fmt(res.score, 1)}</span><span class="muted">${fmt(res.earned)} / ${fmt(res.total)} poin · dikumpulkan ${new Date(sub.at).toLocaleString('id-ID')}</span></div>
         ${sub.auto === 'close' || sub.auto === 'time' ? `<div class="note warn" style="margin-bottom:12px">⏱ Jawaban ini <b>dikumpulkan otomatis</b> ${sub.auto === 'close' ? 'saat ujian ditutup guru' : 'karena waktu ujian habis'} — memakai jawaban terakhir yang tersimpan.</div>` : ''}
         ${sub.violations ? `<div class="note bad" style="margin-bottom:12px">⚠ Murid ini <b>${sub.violations}× keluar dari halaman ujian</b> (pindah aplikasi/tab).${sub.auto ? ' Jawaban <b>dikumpulkan otomatis</b> karena batas pelanggaran tercapai.' : ''}</div>` : ''}
@@ -1420,6 +1424,7 @@ B. VII B</pre></div></div></div>
     const m = modal(render(), { wide: true, noFocus: true });
     loadMedia(m);
     $$('[data-man]', m).forEach(inp => inp.addEventListener('change', () => { manual[inp.dataset.man] = inp.value; }));
+    if ($('#rv-ai', m)) $('#rv-ai', m).onclick = () => aiReviewSuggest(m, q, sub.answers);
     if (canRv) $('#rv-save', m).onclick = () => {
       $$('[data-man]', m).forEach(inp => { manual[inp.dataset.man] = inp.value; });
       sub.manual = manual;
@@ -1934,7 +1939,7 @@ B. VII B</pre></div></div></div>
       </div>
       <div class="grid" style="grid-template-columns: minmax(0,1fr) ${isDraft && (src.thumbs || src.raw) ? 'minmax(260px, 380px)' : ''}; align-items:start" id="ed-grid">
         <div>${w.questions.length ? '' : `<div class="card"><h3>Pilih jenis soal pertama</h3>${typeGallery('addq')}</div>`}${w.questions.map(qHtml).join('')}
-          <div class="btns"><button class="btn" data-act="addpick">＋ Tambah Soal (17 jenis)</button><button class="btn soft" data-act="addq" data-t="pg">+ Pilihan Ganda</button><button class="btn soft" data-act="addq" data-t="isian">+ Isian</button><button class="btn soft" data-act="addq" data-t="uraian">+ Uraian</button><button class="btn ghost" data-act="pts">⚖️ Atur Poin per Jenis</button></div></div>
+          <div class="btns"><button class="btn" data-act="addpick">＋ Tambah Soal (17 jenis)</button>${S.mode === 'server' ? '<button class="btn soft ai-btn" data-act="ai-add">✨ Buat dengan AI</button>' : ''}<button class="btn soft" data-act="addq" data-t="pg">+ Pilihan Ganda</button><button class="btn soft" data-act="addq" data-t="isian">+ Isian</button><button class="btn soft" data-act="addq" data-t="uraian">+ Uraian</button><button class="btn ghost" data-act="pts">⚖️ Atur Poin per Jenis</button></div></div>
         ${isDraft && (src.thumbs || src.raw) ? `<div class="card" style="position:sticky;top:12px;max-height:calc(100vh - 30px);overflow:auto">
           <div class="tabs"><button class="on" data-act="side" data-t="pdf">PDF Asli</button><button data-act="side" data-t="raw">Teks Terbaca</button></div>
           <div id="side-pdf">${(src.thumbs || []).map(t => `<img src="${t}" style="width:100%;border-radius:10px;border:1px solid var(--border);margin-bottom:8px">`).join('') || '<p class="small muted">Tidak ada pratinjau.</p>'}</div>
@@ -1966,6 +1971,7 @@ B. VII B</pre></div></div></div>
         delq: el => { w.questions.splice(+el.dataset.i, 1); keepScroll(); },
         up: el => { const i = +el.dataset.i; if (i > 0) { const t = w.questions[i]; w.questions[i] = w.questions[i - 1]; w.questions[i - 1] = t; keepScroll(); } },
         down: el => { const i = +el.dataset.i; if (i < w.questions.length - 1) { const t = w.questions[i]; w.questions[i] = w.questions[i + 1]; w.questions[i + 1] = t; keepScroll(); } },
+        'ai-add': () => aiSoalModal(w),
         addq: el => { const q = QT.blank(el.dataset.t, S.uid('q')); q.num = w.questions.length + 1; w.questions.push(q); route(); setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30); },
         guide: el => guideModal(el.dataset.t),
         'pass-add': el => passageModal(w, +el.dataset.i, keepScroll),
@@ -2628,6 +2634,20 @@ B. VII B</pre></div></div></div>
   const PAY_STATUS = { pending: ['warn', 'Menunggu verifikasi'], approved: ['ok', 'Disetujui'], rejected: ['bad', 'Ditolak'] };
 
   /** kartu pengaturan pembayaran otomatis (Panel Pemilik) — kunci rahasia tidak pernah ditampilkan kembali */
+  function drawAIOwner(r) {
+    const box = $('#ai-card'); if (!box) return; const a = r.ai, u = r.usage;
+    const KN = { soal: 'Buat soal', modul: 'Modul ajar', koreksi: 'Koreksi uraian', rapor: 'Deskripsi rapor' };
+    box.innerHTML = `<div class="card-head"><h3>✨ AI Asisten Guru</h3>${a.enabled && a.hasKey ? '<span class="pill ok">Aktif</span>' : '<span class="pill">Mati</span>'}</div>
+      <p class="small muted" style="margin-top:0">Guru dapat menyusun modul ajar, membuat soal, mendapat saran nilai uraian, dan menulis deskripsi rapor dengan AI Claude. Biaya pemakaian ditagihkan ke akun API Anda di <b>console.anthropic.com</b> (Settings → API Keys).</p>
+      <label class="switch-row"><input type="checkbox" id="ai-on" ${a.enabled ? 'checked' : ''}><span class="sw"></span><span>Aktifkan AI untuk semua sekolah/guru</span></label>
+      <div class="row"><label class="field"><span>Kunci API Claude ${a.hasKey ? `<small class="muted">(tersimpan ${esc(a.keyHint)})</small>` : ''}</span><input id="ai-key" type="password" autocomplete="new-password" placeholder="${a.hasKey ? '•••••••• tersimpan — isi untuk mengganti' : 'sk-ant-…'}"></label>
+        <label class="field"><span>Kuota per sekolah / bulan <small class="muted">(0 = tanpa batas)</small></span><input id="ai-quota" type="number" min="0" value="${a.quota}"></label></div>
+      <p class="small muted">🔒 Kunci disimpan di server dan tidak pernah dikirim ke browser guru. Jangan bagikan kunci di chat/WhatsApp. Nama murid tidak dikirim ke AI.</p>
+      <div class="btns"><button class="btn" data-act="ai-save">💾 Simpan Pengaturan AI</button>${a.hasKey ? '<button class="btn ghost sm" data-act="ai-clear">Hapus kunci</button>' : ''}</div>
+      <div class="ai-own-stats"><div><b>${u.total}</b><small>permintaan bulan ini</small></div><div><b>${(u.inTok / 1000).toFixed(1)}k / ${(u.outTok / 1000).toFixed(1)}k</b><small>token masuk / keluar</small></div>
+        ${u.kinds.map(k => `<div><b>${k.n}</b><small>${KN[k.kind] || esc(k.kind)}</small></div>`).join('')}</div>
+      ${u.top.length ? `<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Sekolah/guru teraktif</th><th class="num">Permintaan</th></tr></thead><tbody>${u.top.map(t => `<tr><td>${esc(t.name || '#' + t.tenant_id)}</td><td class="num">${t.n}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  }
   function drawGateway(g) {
     const box = $('#gw-card'); if (!box) return;
     const keyIn = (id, has, ph) => `<input id="${id}" type="password" autocomplete="new-password" placeholder="${has ? '•••••••• tersimpan — isi untuk mengganti' : esc(ph)}">`;
@@ -3716,6 +3736,332 @@ B. VII B</pre></div></div></div>
 
   /* ---------- Poin, lencana & papan juara ---------- */
   const ptState = { cls: '' };
+  /* ================= AI Asisten Guru (v5.36) ================= */
+  let aiState = { tab: 'modul', status: null, modul: null, edit: false, list: null, soal: null, rapor: {} };
+  const AI_LOAD = {
+    modul: ['Membaca capaian & karakteristik murid…', 'Merumuskan tujuan pembelajaran…', 'Merancang kegiatan setiap pertemuan…', 'Menyusun asesmen & rubrik…', 'Membuat LKPD & bahan bacaan…', 'Merapikan dokumen…'],
+    soal: ['Memahami topik & tujuan…', 'Menyusun stimulus & batang soal…', 'Membuat pilihan jawaban & kunci…', 'Menulis pembahasan…'],
+    koreksi: ['Membaca jawaban murid…', 'Mencocokkan dengan pedoman…', 'Menyusun saran skor & umpan balik…'],
+    rapor: ['Membaca capaian per TP…', 'Menulis deskripsi setiap murid…']
+  };
+  /** Jalankan permintaan AI dengan layar tunggu yang menjelaskan prosesnya. */
+  async function aiRun(kind, path, body) {
+    const steps = AI_LOAD[kind] || ['Memproses…'];
+    const ov = document.createElement('div'); ov.className = 'modal-bg ai-overlay';
+    ov.innerHTML = `<div class="modal"><div class="ai-wait"><div class="ai-orb"><i></i><i></i><i></i></div><h2>✨ AI sedang bekerja</h2><p class="muted small" id="ai-step">${steps[0]}</p>
+      <div class="ai-bar"><span></span></div><p class="small muted" style="margin-bottom:0">${kind === 'modul' ? 'Modul ajar lengkap biasanya selesai dalam 1–2 menit.' : 'Biasanya selesai dalam kurang dari 1 menit.'} Jangan tutup halaman ini.</p></div></div>`; document.body.appendChild(ov); const m = ov;
+    let i = 0; const t = setInterval(() => { i = Math.min(i + 1, steps.length - 1); const el = $('#ai-step', m); if (el) el.textContent = steps[i]; }, kind === 'modul' ? 12000 : 6000);
+    try { const r = await S.api(path, { body }); if (r.status) aiState.status = r.status; return r; }
+    finally { clearInterval(t); ov.remove(); }
+  }
+  const aiQuota = () => { const s = aiState.status; if (!s) return ''; return `<span class="pill ${s.quota && s.used >= s.quota ? 'bad' : 'pri'}" title="Jumlah permintaan AI sekolah Anda bulan ini">⚡ ${s.used}${s.quota ? ' / ' + s.quota : ''} permintaan bulan ini</span>`; };
+  function aiOffNote() {
+    return `<div class="note warn">🔌 <b>Fitur AI belum diaktifkan.</b> ${S.user && S.user.super ? 'Masukkan kunci API Claude di <a href="#/pemilik">Panel Pemilik → Pengaturan → AI Asisten Guru</a>.' : 'Hubungi pemilik aplikasi untuk mengaktifkannya.'}</div>`;
+  }
+  /** Ambil daftar nama mapel & kelas untuk isian form. */
+  function aiLists() {
+    const s = st();
+    return `<datalist id="ai-mapels">${s.subjects.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist>`;
+  }
+  const FASE_OF = k => { const n = parseInt(String(k).replace(/\D/g, ''), 10); if (!n) return ''; return n <= 2 ? 'A' : n <= 4 ? 'B' : n <= 6 ? 'C' : n <= 9 ? 'D' : n === 10 ? 'E' : 'F'; };
+
+  /* ---------- Modul Ajar: dokumen A4 rapi ---------- */
+  const MA_DIM_IC = { 'Keimanan dan Ketakwaan': '🕌', 'Kewargaan': '🤝', 'Penalaran Kritis': '🧠', 'Kreativitas': '🎨', 'Kolaborasi': '👥', 'Kemandirian': '🧭', 'Kesehatan': '💪', 'Komunikasi': '💬' };
+  const MA_TAHAP = { Pendahuluan: 'pd', Inti: 'in', Penutup: 'pt' };
+  function modulHTML(doc, opt) {
+    opt = opt || {};
+    const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    const m = doc.m || {}, inp = doc.input || {};
+    const E = (path, v, tag) => `<${tag || 'span'} class="ma-t" data-p="${path}">${esc(v == null ? '' : v)}</${tag || 'span'}>`;
+    const list = (path, arr, cls) => `<ol class="${cls || 'ma-ol'}">${(arr || []).map((x, i) => `<li>${E(path + '.' + i, x)}</li>`).join('')}</ol>`;
+    const sec = (no, title, body) => `<section class="ma-sec"><h2><span class="ma-no">${no}</span>${title}</h2>${body}</section>`;
+    const sub = t => `<h3 class="ma-h3">${t}</h3>`;
+    const totalMenit = (inp.jp || 0) * (inp.menitJp || 0);
+    const tanggal = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const idRows = [
+      ['Nama Sekolah', esc(s.settings.schoolName || '–')], ['Penyusun', esc(doc.guru || (S.user && S.user.name) || '–')],
+      ['Mata Pelajaran', E('input.mapel', inp.mapel)], ['Fase / Kelas', E('input.fase', inp.fase || '–') + ' / ' + E('input.kelas', inp.kelas || '–')],
+      ['Semester', E('input.semester', inp.semester || '–')], ['Topik / Materi', E('input.topik', inp.topik)],
+      ['Alokasi Waktu', `${inp.jp} JP × ${inp.menitJp} menit (${totalMenit} menit) · ${inp.pertemuan} pertemuan`], ['Model Pembelajaran', E('m.desain.modelPembelajaran', (m.desain || {}).modelPembelajaran)]
+    ];
+    const meet = (p, pi) => {
+      const groups = ['Pendahuluan', 'Inti', 'Penutup'].map(t => ({ t, rows: (p.kegiatan || []).map((k, ki) => ({ k, ki })).filter(x => x.k.tahap === t) })).filter(g => g.rows.length);
+      const sum = (p.kegiatan || []).reduce((n, k) => n + (+k.menit || 0), 0);
+      return `<div class="ma-meet"><table class="ma-steps"><thead><tr class="ma-meet-hr"><th colspan="3"><div class="ma-meet-h"><b>Pertemuan ${p.ke || pi + 1}</b><span>${E('m.pertemuan.' + pi + '.judul', p.judul)}</span><em>⏱ ${sum || p.durasiMenit} menit</em></div></th></tr><tr><th style="width:17%">Tahap</th><th>Kegiatan Pembelajaran</th><th style="width:11%">Waktu</th></tr></thead><tbody>
+        ${groups.map(g => g.rows.map((x, j) => `<tr class="ma-${MA_TAHAP[g.t]}">${j === 0 ? `<td class="ma-tahap" rowspan="${g.rows.length}"><b>${g.t}</b><small>${g.rows.reduce((n, y) => n + (+y.k.menit || 0), 0)} menit</small></td>` : ''}
+          <td><div class="ma-chips"><span class="ma-chip c-${esc((x.k.pengalaman || '').toLowerCase())}">${esc(x.k.pengalaman || '')}</span><span class="ma-chip c-p">${esc(x.k.prinsip || '')}</span></div>${E('m.pertemuan.' + pi + '.kegiatan.' + x.ki + '.langkah', x.k.langkah, 'div')}</td>
+          <td class="ma-min">${E('m.pertemuan.' + pi + '.kegiatan.' + x.ki + '.menit', x.k.menit)}′</td></tr>`).join('')).join('')}
+        </tbody></table></div>`;
+    };
+    const as = m.asesmen || {};
+    const asCard = (k, t, ic) => `<div class="ma-as"><div class="ma-as-h">${ic} ${t}</div><b>${E('m.asesmen.' + k + '.teknik', (as[k] || {}).teknik)}</b>${E('m.asesmen.' + k + '.deskripsi', (as[k] || {}).deskripsi, 'p')}</div>`;
+    const lk = m.lkpd || {};
+    return `<article class="ma-doc${opt.edit ? ' editing' : ''}">
+      <header class="ma-cover">
+        <div class="ma-kicker">MODUL AJAR · KURIKULUM MERDEKA</div>
+        <h1>${E('m.judul', m.judul)}</h1>
+        <div class="ma-meta">${esc(inp.mapel || '')}${inp.kelas ? ' · Kelas ' + esc(inp.kelas) : ''}${inp.fase ? ' · Fase ' + esc(inp.fase) : ''}${inp.semester ? ' · Semester ' + esc(inp.semester) : ''}</div>
+        ${m.ringkasan ? `<p class="ma-sum">${E('m.ringkasan', m.ringkasan)}</p>` : ''}
+      </header>
+      ${sec('A', 'Informasi Umum', `<table class="ma-id">${idRows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`)}
+      ${sec('B', 'Identifikasi', `<div class="ma-grid2"><div class="ma-box">${sub('👩‍🎓 Peserta Didik')}${E('m.identifikasi.pesertaDidik', (m.identifikasi || {}).pesertaDidik, 'p')}</div>
+        <div class="ma-box">${sub('📚 Karakteristik Materi')}${E('m.identifikasi.karakteristikMateri', (m.identifikasi || {}).karakteristikMateri, 'p')}</div></div>
+        ${sub('🌟 Dimensi Profil Lulusan')}<div class="ma-dims">${((m.identifikasi || {}).dimensiProfil || []).map((d, i) => `<div class="ma-dim"><span class="ma-dim-ic">${MA_DIM_IC[d.dimensi] || '⭐'}</span><div><b>${esc(d.dimensi)}</b>${E('m.identifikasi.dimensiProfil.' + i + '.wujud', d.wujud, 'p')}</div></div>`).join('')}</div>`)}
+      ${sec('C', 'Desain Pembelajaran', `${sub('🎯 Capaian Pembelajaran')}${E('m.capaianPembelajaran', m.capaianPembelajaran, 'p')}
+        ${sub('✅ Tujuan Pembelajaran')}<p class="ma-hint">Setelah mengikuti pembelajaran ini, murid dapat:</p>${list('m.tujuanPembelajaran', m.tujuanPembelajaran, 'ma-ol ma-tp')}
+        <div class="ma-grid2"><div class="ma-box ma-soft">${sub('💡 Pemahaman Bermakna')}${list('m.pemahamanBermakna', m.pemahamanBermakna, 'ma-ul')}</div>
+        <div class="ma-box ma-soft">${sub('❓ Pertanyaan Pemantik')}<div class="ma-qs">${(m.pertanyaanPemantik || []).map((x, i) => `<div class="ma-q">${E('m.pertanyaanPemantik.' + i, x)}</div>`).join('')}</div></div></div>
+        ${sub('🧩 Kerangka Pembelajaran')}<table class="ma-id ma-kv">${[['Model Pembelajaran', 'modelPembelajaran'], ['Lintas Disiplin Ilmu', 'lintasDisiplin'], ['Kemitraan Pembelajaran', 'kemitraan'], ['Lingkungan Belajar', 'lingkunganBelajar'], ['Pemanfaatan Digital', 'pemanfaatanDigital']].map(([l, k]) => `<tr><th>${l}</th><td>${E('m.desain.' + k, (m.desain || {})[k])}</td></tr>`).join('')}
+          <tr><th>Metode</th><td>${((m.desain || {}).metode || []).map((x, i) => E('m.desain.metode.' + i, x)).join(', ')}</td></tr></table>
+        ${sub('🧰 Media, Alat & Bahan')}<div class="ma-tags">${(m.sarana || []).map((x, i) => `<span>${E('m.sarana.' + i, x)}</span>`).join('')}</div>`)}
+      ${sec('D', 'Pengalaman Belajar', `<p class="ma-hint">Label <span class="ma-chip c-memahami">Memahami</span> <span class="ma-chip c-mengaplikasi">Mengaplikasi</span> <span class="ma-chip c-merefleksi">Merefleksi</span> menunjukkan pengalaman belajar, dan <span class="ma-chip c-p">prinsip</span> pembelajaran mendalam yang ditekankan.</p>${(m.pertemuan || []).map(meet).join('')}`)}
+      ${sec('E', 'Asesmen', `<div class="ma-as3">${asCard('awal', 'Asesmen Awal', '🔎')}${asCard('proses', 'Asesmen Proses', '🔄')}${asCard('akhir', 'Asesmen Akhir', '🏁')}</div>
+        ${(m.rubrik || []).length ? `${sub('📏 Rubrik Penilaian')}<table class="ma-rub"><thead><tr><th>Aspek</th><th>Sangat Baik (4)</th><th>Baik (3)</th><th>Cukup (2)</th><th>Perlu Bimbingan (1)</th></tr></thead><tbody>
+          ${m.rubrik.map((r, i) => `<tr><th>${E('m.rubrik.' + i + '.aspek', r.aspek)}</th>${['sangatBaik', 'baik', 'cukup', 'perluBimbingan'].map(k => `<td>${E('m.rubrik.' + i + '.' + k, r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}`)}
+      ${sec('F', 'Pengayaan & Remedial', `<div class="ma-grid2"><div class="ma-box ma-up">${sub('🚀 Pengayaan')}${E('m.diferensiasi.pengayaan', (m.diferensiasi || {}).pengayaan, 'p')}</div><div class="ma-box ma-help">${sub('🤝 Remedial')}${E('m.diferensiasi.remedial', (m.diferensiasi || {}).remedial, 'p')}</div></div>`)}
+      <div class="ma-keep">${sec('G', 'Refleksi', `<div class="ma-grid2"><div class="ma-box">${sub('🧑‍🏫 Refleksi Guru')}${list('m.refleksiGuru', m.refleksiGuru, 'ma-ul')}</div><div class="ma-box">${sub('🧒 Refleksi Murid')}${list('m.refleksiMurid', m.refleksiMurid, 'ma-ul')}</div></div>`)}
+      <div class="ma-ttd"><div>Mengetahui,<br>Kepala Sekolah<div class="ma-sign"></div><b>${esc(K.kepala || '..............................')}</b><br>NIP. ${esc(K.nip || '..............................')}</div>
+        <div>${esc(K.kota ? K.kota + ', ' : '')}${tanggal}<br>Guru Mata Pelajaran<div class="ma-sign"></div><b>${esc(doc.guru || (S.user && S.user.name) || '..............................')}</b><br>NIP. ${esc(doc.nip || '..............................')}</div></div></div>
+      <section class="ma-lamp"><div class="ma-lamp-tag">LAMPIRAN 1</div><h2 class="ma-lkpd-t">LEMBAR KERJA PESERTA DIDIK (LKPD)</h2><h3 class="ma-center">${E('m.lkpd.judul', lk.judul)}</h3>
+        <table class="ma-fill"><tr><td>Nama</td><td>: ..................................................</td><td>Kelas</td><td>: ...............</td></tr><tr><td>Kelompok</td><td>: ..................................................</td><td>Tanggal</td><td>: ...............</td></tr></table>
+        <div class="ma-box ma-soft">${sub('🎯 Tujuan')}${E('m.lkpd.tujuan', lk.tujuan, 'p')}</div>
+        ${sub('📋 Petunjuk')}${list('m.lkpd.petunjuk', lk.petunjuk, 'ma-ol')}
+        ${sub('✍️ Kegiatan')}${(lk.tugas || []).map((x, i) => `<div class="ma-task"><span class="ma-task-n">${i + 1}</span><div>${E('m.lkpd.tugas.' + i, x, 'div')}<div class="ma-lines"><i></i><i></i><i></i></div></div></div>`).join('')}</section>
+      ${(m.bahanBacaan || []).length ? `<section class="ma-lamp ma-lamp-soft"><div class="ma-lamp-tag">LAMPIRAN 2</div><h2 class="ma-lkpd-t">BAHAN BACAAN</h2>${m.bahanBacaan.map((x, i) => E('m.bahanBacaan.' + i, x, 'p')).join('')}</section>` : ''}
+      ${(m.glosarium || []).length ? `<section class="ma-lamp-soft"><div class="ma-lamp-tag">LAMPIRAN 3</div><h2 class="ma-lkpd-t">GLOSARIUM</h2><table class="ma-gl">${m.glosarium.map((g, i) => `<tr><th>${E('m.glosarium.' + i + '.istilah', g.istilah)}</th><td>${E('m.glosarium.' + i + '.arti', g.arti)}</td></tr>`).join('')}</table></section>` : ''}
+      ${(m.daftarPustaka || []).length ? `<section class="ma-lamp-soft"><div class="ma-lamp-tag">LAMPIRAN 4</div><h2 class="ma-lkpd-t">DAFTAR PUSTAKA</h2>${list('m.daftarPustaka', m.daftarPustaka, 'ma-ul ma-ref')}</section>` : ''}
+    </article>`;
+  }
+  /** Simpan perubahan teks dari mode sunting ke objek modul (berdasarkan data-p). */
+  function modulCollect(root, doc) {
+    $$('[data-p]', root).forEach(el => {
+      const path = el.dataset.p.split('.'); let o = doc;
+      for (let i = 0; i < path.length - 1; i++) { if (o[path[i]] == null) o[path[i]] = /^\d+$/.test(path[i + 1]) ? [] : {}; o = o[path[i]]; }
+      const k = path[path.length - 1]; let v = el.innerText.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      if (k === 'menit') v = Math.max(0, parseInt(v, 10) || 0);
+      o[k] = v;
+    });
+    return doc;
+  }
+  function modulWord(doc) {
+    const css = Array.from(document.styleSheets).map(sh => { try { return Array.from(sh.cssRules).map(r => r.cssText).filter(t => /\.ma-/.test(t) && !/@media/.test(t)).join('\n'); } catch (e) { return ''; } }).join('\n');
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc((doc.m || {}).judul || 'Modul Ajar')}</title><style>@page{size:21cm 29.7cm;margin:2cm}body{font-family:Calibri,Arial,sans-serif;font-size:11pt}${css}</style></head><body>${modulHTML(doc)}</body></html>`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/msword' }));
+    a.download = 'Modul Ajar - ' + String((doc.m || {}).judul || 'AI').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) + '.doc'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  function viewAI() {
+    setTitle('✨ AI Asisten Guru', 'Susun modul ajar, buat soal, bantu koreksi uraian, dan tulis deskripsi rapor — Anda tetap memeriksa & menyunting hasilnya');
+    renderCtx(false);
+    const s = st(), on = aiState.status ? aiState.status.on : true;
+    if (!aiState.status) S.api('ai/status').then(r => { aiState.status = r; if (/^#\/ai/.test(location.hash)) route(); }).catch(() => {});
+    const tabs = [['modul', '📘 Modul Ajar'], ['soal', '❓ Buat Soal'], ['koreksi', '📝 Bantu Koreksi'], ['rapor', '🗒️ Deskripsi Rapor']];
+    const head = `<div class="ai-hero card"><div class="ai-hero-ic">✨</div><div style="flex:1;min-width:220px"><h3 style="margin:0">Asisten pintar untuk pekerjaan administrasi guru</h3>
+      <p class="small muted" style="margin:4px 0 0">Hasil AI adalah <b>draf</b> — selalu baca dan sesuaikan dengan kondisi kelas Anda. Nama & data pribadi murid <b>tidak</b> dikirim ke AI.</p></div>${aiQuota()}</div>
+      ${on ? '' : aiOffNote()}
+      <div class="tabs ai-tabs">${tabs.map(([k, l]) => `<button class="${aiState.tab === k ? 'on' : ''}" data-act="ai-tab" data-t="${k}">${l}</button>`).join('')}</div>`;
+    let body = '', mount = () => {};
+    const actions = {
+      'ai-tab': el => { aiState.tab = el.dataset.t; aiState.modul = null; aiState.edit = false; route(); }
+    };
+    /* ---- Tab Modul Ajar ---- */
+    if (aiState.tab === 'modul' && aiState.modul) {
+      const D = aiState.modul;
+      body = `<div class="card ma-bar no-print"><button class="btn ghost sm" data-act="ma-back">← Daftar Modul</button>
+        <span class="ma-bar-t">${esc((D.doc.m || {}).judul || D.title)}</span>
+        <button class="btn ${aiState.edit ? 'ok' : 'soft'} sm" data-act="ma-edit">${aiState.edit ? '💾 Simpan Suntingan' : '✏️ Sunting Teks'}</button>
+        ${aiState.edit ? '<button class="btn ghost sm" data-act="ma-cancel">Batal</button>' : ''}
+        <button class="btn sm" data-act="ma-print">🖨 Cetak / PDF</button><button class="btn ghost sm" data-act="ma-word">⬇ Word</button><button class="btn ghost sm" data-act="ma-del">🗑</button></div>
+        ${aiState.edit ? '<div class="note small no-print">✏️ Klik teks mana pun di dokumen untuk mengubahnya, lalu tekan <b>Simpan Suntingan</b>.</div>' : ''}
+        <div class="ma-wrap">${modulHTML(D.doc, { edit: aiState.edit })}</div>`;
+      mount = v => { if (aiState.edit) $$('.ma-doc [data-p]', v).forEach(el => { el.contentEditable = 'true'; el.spellcheck = false; }); };
+      Object.assign(actions, {
+        'ma-back': () => { aiState.modul = null; aiState.edit = false; aiState.list = null; route(); },
+        'ma-edit': async () => {
+          if (!aiState.edit) { aiState.edit = true; route(); return; }
+          modulCollect($('.ma-doc'), D.doc);
+          try { await S.api('ai/modul/' + D.id, { method: 'PUT', body: { doc: D.doc } }); aiState.edit = false; toast('Suntingan modul tersimpan.'); route(); } catch (e) { toast(e.message, 'bad'); }
+        },
+        'ma-cancel': async () => { try { const r = await S.api('ai/modul/' + D.id); aiState.modul = r; } catch (e) { /* */ } aiState.edit = false; route(); },
+        'ma-print': () => printSheet(`<div class="ma-print">${modulHTML(D.doc)}</div>`),
+        'ma-word': () => modulWord(D.doc),
+        'ma-del': async () => { if (!await confirmBox('Hapus modul ajar <b>' + esc(D.title) + '</b>?', 'Hapus')) return; try { await S.api('ai/modul/' + D.id, { method: 'DELETE' }); aiState.modul = null; aiState.list = null; toast('Modul dihapus.'); route(); } catch (e) { toast(e.message, 'bad'); } }
+      });
+    } else if (aiState.tab === 'modul') {
+      if (!aiState.list) S.api('ai/modul').then(r => { aiState.list = r.items; if (/^#\/ai/.test(location.hash) && aiState.tab === 'modul' && !aiState.modul) route(); }).catch(() => { aiState.list = []; });
+      const cls = S.cls(s.ui.classId) || s.classes[0];
+      const subj = S.subj(s.ui.subjectId) || s.subjects[0];
+      const sem = s.settings.semester === 'genap' ? 'Genap' : 'Ganjil';
+      body = `${aiLists()}<div class="grid g2 ai-grid" style="align-items:start">
+        <div class="card"><h3>📘 Susun Modul Ajar Baru</h3>
+          <p class="small muted" style="margin-top:0">Format Kurikulum Merdeka dengan pendekatan <b>Pembelajaran Mendalam</b>: identifikasi, desain, langkah kegiatan per pertemuan lengkap dengan waktu, asesmen + rubrik, LKPD, bahan bacaan, dan glosarium.</p>
+          <div class="row"><label class="field"><span>Mata pelajaran *</span><input id="ma-mapel" list="ai-mapels" value="${esc(subj ? subj.name : '')}"></label>
+            <label class="field"><span>Kelas</span><input id="ma-kelas" value="${esc(cls ? cls.name : '')}" placeholder="mis. VII A / 4"></label></div>
+          <div class="row"><label class="field"><span>Fase</span><select id="ma-fase">${['', 'A', 'B', 'C', 'D', 'E', 'F'].map(f => `<option value="${f}" ${(cls && (cls.fase || FASE_OF(cls.name))) === f ? 'selected' : ''}>${f ? 'Fase ' + f : '— pilih —'}</option>`).join('')}</select></label>
+            <label class="field"><span>Semester</span><select id="ma-sem"><option ${sem === 'Ganjil' ? 'selected' : ''}>Ganjil</option><option ${sem === 'Genap' ? 'selected' : ''}>Genap</option></select></label></div>
+          <label class="field"><span>Topik / materi *</span><input id="ma-topik" placeholder="mis. Siklus air dan dampaknya bagi kehidupan"></label>
+          <div class="row"><label class="field"><span>Jumlah JP</span><input id="ma-jp" type="number" min="1" max="40" value="4"></label>
+            <label class="field"><span>Menit per JP</span><input id="ma-mjp" type="number" min="20" max="60" value="${/^(A|B|C)$/.test(cls && cls.fase || '') ? 35 : 40}"></label>
+            <label class="field"><span>Pertemuan</span><input id="ma-pert" type="number" min="1" max="6" value="2"></label></div>
+          <label class="field"><span>Model pembelajaran</span><select id="ma-model"><option value="">✨ Pilihkan yang paling cocok</option>${['Problem Based Learning', 'Project Based Learning', 'Discovery Learning', 'Inquiry Learning', 'Pembelajaran Kooperatif', 'Pembelajaran Berdiferensiasi'].map(x => `<option>${x}</option>`).join('')}</select></label>
+          ${subj && subj.tps && subj.tps.length ? `<details class="small"><summary><b>Pakai Tujuan Pembelajaran dari mapel ${esc(subj.name)}</b> (opsional)</summary><div class="ai-tps">${subj.tps.map(t => `<label><input type="checkbox" class="ma-tp" value="${esc(t.desc || t.code)}"> <b>${esc(t.code)}</b> ${esc(t.desc || '')}</label>`).join('')}</div></details>` : ''}
+          <label class="field"><span>Capaian Pembelajaran <small class="muted">(opsional — kosongkan agar AI merumuskan)</small></span><textarea id="ma-cp" rows="2"></textarea></label>
+          <label class="field"><span>Catatan kondisi kelas <small class="muted">(opsional)</small></span><textarea id="ma-note" rows="2" placeholder="mis. 28 murid, ada 3 murid butuh pendampingan membaca, tersedia proyektor"></textarea></label>
+          <button class="btn lg" data-act="ma-gen" ${on ? '' : 'disabled'}>✨ Susun Modul Ajar</button></div>
+        <div class="card"><h3>📂 Modul Saya</h3>${aiState.list === null ? '<p class="muted">Memuat…</p>' : aiState.list.length ? `<div class="ma-list">${aiState.list.map(x => `<button class="ma-item" data-act="ma-open" data-id="${x.id}"><span class="ma-item-ic">📘</span><span><b>${esc(x.title)}</b><small>${esc(x.mapel)}${x.kelas ? ' · ' + esc(x.kelas) : ''} · ${new Date(x.updated).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span><span>›</span></button>`).join('')}</div>` : '<div class="empty small">Belum ada modul. Isi formulir di samping untuk membuat modul pertama Anda.</div>'}
+          <div class="ma-preview"><div class="small muted"><b>Isi setiap modul:</b></div><ol class="small">${['Informasi umum & identitas', 'Identifikasi murid, materi & dimensi profil lulusan', 'Tujuan, pemahaman bermakna, pertanyaan pemantik', 'Langkah kegiatan per pertemuan (pendahuluan–inti–penutup) dengan waktu', 'Asesmen awal–proses–akhir & rubrik', 'Pengayaan, remedial & refleksi', 'Lampiran: LKPD siap cetak, bahan bacaan, glosarium, pustaka'].map(x => `<li>${x}</li>`).join('')}</ol></div></div></div>`;
+      mount = v => { const k = $('#ma-kelas', v); if (k) k.addEventListener('change', () => { const f = FASE_OF(k.value); if (f) $('#ma-fase', v).value = f; }); };
+      Object.assign(actions, {
+        'ma-open': async el => { try { aiState.modul = await S.api('ai/modul/' + el.dataset.id); aiState.edit = false; route(); window.scrollTo(0, 0); } catch (e) { toast(e.message, 'bad'); } },
+        'ma-gen': async () => {
+          const tp = $$('.ma-tp:checked').map(x => x.value).join('; ');
+          const body2 = { mapel: $('#ma-mapel').value.trim(), kelas: $('#ma-kelas').value.trim(), fase: $('#ma-fase').value, semester: $('#ma-sem').value, topik: $('#ma-topik').value.trim(), jp: +$('#ma-jp').value || 2, menitJp: +$('#ma-mjp').value || 35, pertemuan: +$('#ma-pert').value || 1, model: $('#ma-model').value, cp: $('#ma-cp').value.trim(), tp, catatan: $('#ma-note').value.trim() };
+          if (!body2.mapel || !body2.topik) return toast('Isi mata pelajaran dan topik.', 'bad');
+          try { const r = await aiRun('modul', 'ai/modul', body2); aiState.modul = { id: r.id, title: r.title, doc: r.doc }; aiState.list = null; toast('Modul ajar selesai disusun. Periksa dan sunting bila perlu.'); route(); window.scrollTo(0, 0); } catch (e) { toast(e.message, 'bad'); }
+        }
+      });
+    }
+    /* ---- Tab Buat Soal ---- */
+    if (aiState.tab === 'soal') {
+      const R = aiState.soal;
+      body = `${aiLists()}<div class="card"><h3>❓ Buat Soal Otomatis</h3>${aiSoalForm(on)}</div>
+        ${R ? `<div class="card"><div class="card-head"><h3>Hasil: ${R.length} soal</h3><div class="btns"><button class="btn ghost sm" data-act="as-all">☑ Pilih semua</button><button class="btn sm" data-act="as-new">💾 Simpan sebagai Paket Soal Baru</button>${s.questionSets.filter(canEditQset).length ? '<button class="btn soft sm" data-act="as-add">➕ Tambahkan ke Paket yang Ada</button>' : ''}</div></div>
+          <p class="small muted" style="margin-top:0">Centang soal yang ingin disimpan. Setelah disimpan, soal bisa disunting di editor Bank Soal seperti biasa.</p>
+          <div id="as-list">${aiSoalPreview(R)}</div></div>` : ''}`;
+      mount = v => { aiSoalBind(v); if (R) mountPreviews(v, R); };
+      Object.assign(actions, {
+        'as-gen': async () => { const b = aiSoalBody(); if (!b) return; try { const r = await aiRun('soal', 'ai/soal', b); aiState.soal = aiSoalConvert(r.questions); toast(r.questions.length + ' soal dibuat. Periksa sebelum disimpan.'); route(); } catch (e) { toast(e.message, 'bad'); } },
+        'as-all': () => { const cb = $$('.as-pick'); const all = cb.every(x => x.checked); cb.forEach(x => { x.checked = !all; }); },
+        'as-new': () => { const qs = aiPicked(R); if (!qs.length) return toast('Pilih minimal satu soal.', 'bad'); const t = ($('#as-topik') || {}).value || 'Soal AI'; importDraft = { id: S.uid('qs'), title: 'Soal ' + t.slice(0, 60), questions: qs.map((q, i) => Object.assign(q, { num: i + 1 })), created: Date.now(), source: 'AI Asisten Guru', warnings: [], isNew: true }; aiState.soal = null; location.hash = '#/bank-soal/draft'; },
+        'as-add': () => {
+          const qs = aiPicked(R); if (!qs.length) return toast('Pilih minimal satu soal.', 'bad');
+          const sets = st().questionSets.filter(canEditQset);
+          const m = modal(`<h2>Tambahkan ke paket soal</h2><label class="field"><span>Paket soal</span><select id="as-qs">${sets.map(q => `<option value="${q.id}">${esc(q.title)} (${q.questions.length} soal)</option>`).join('')}</select></label><div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="as-ok">Tambahkan ${qs.length} soal</button></div>`);
+          $('#as-ok', m).onclick = () => { const q = S.qset($('#as-qs', m).value); if (!q) return; qs.forEach(x => { x.num = q.questions.length + 1; q.questions.push(x); }); S.save(); closeModal(); aiState.soal = null; toast(qs.length + ' soal ditambahkan ke ' + q.title + '.'); location.hash = '#/bank-soal/' + q.id; };
+        }
+      });
+    }
+    /* ---- Tab Bantu Koreksi ---- */
+    if (aiState.tab === 'koreksi') {
+      body = `<div class="grid g2" style="align-items:start"><div class="card"><h3>📝 Cek Cepat Satu Jawaban Uraian</h3>
+          <label class="field"><span>Soal *</span><textarea id="ak-soal" rows="3"></textarea></label>
+          <label class="field"><span>Pedoman / kunci jawaban <small class="muted">(disarankan)</small></span><textarea id="ak-ped" rows="3" placeholder="Poin-poin jawaban yang diharapkan"></textarea></label>
+          <label class="field"><span>Jawaban murid *</span><textarea id="ak-jwb" rows="4"></textarea></label>
+          <div class="row"><label class="field"><span>Skor maksimal</span><input id="ak-max" type="number" min="1" max="100" step="0.5" value="4"></label></div>
+          <button class="btn" data-act="ak-go" ${on ? '' : 'disabled'}>✨ Minta Saran Nilai</button><div id="ak-out" style="margin-top:12px"></div></div>
+        <div class="card"><h3>💡 Koreksi langsung dari hasil ujian</h3><ol class="small" style="line-height:1.8;padding-left:18px"><li>Buka asesmen yang memakai soal online, lalu klik <b>📝 Koreksi</b> pada nama murid.</li><li>Tekan tombol <b>✨ Saran Nilai AI</b> di bagian atas jendela koreksi.</li><li>AI mengisi skor saran setiap soal uraian beserta alasan & umpan balik untuk murid.</li><li>Periksa, ubah bila perlu, lalu tekan <b>Simpan Koreksi</b>.</li></ol>
+          <div class="note small">🔒 Yang dikirim ke AI hanya teks soal, pedoman, dan jawaban — <b>tanpa nama murid</b>.</div></div></div>`;
+      Object.assign(actions, {
+        'ak-go': async () => {
+          const it = { soal: $('#ak-soal').value.trim(), pedoman: $('#ak-ped').value.trim(), jawaban: $('#ak-jwb').value.trim(), max: +$('#ak-max').value || 4 };
+          if (!it.soal || !it.jawaban) return toast('Isi soal dan jawaban murid.', 'bad');
+          try { const r = await aiRun('koreksi', 'ai/koreksi', { items: [it] }); const h = r.hasil[0]; $('#ak-out').innerHTML = h ? aiSugHTML(h, it.max) : '<div class="note warn">AI tidak memberi saran. Coba lagi.</div>'; } catch (e) { toast(e.message, 'bad'); }
+        }
+      });
+    }
+    /* ---- Tab Deskripsi Rapor ---- */
+    if (aiState.tab === 'rapor') {
+      if (!s.classes.length || !s.subjects.length) body = '<div class="card empty">Buat kelas, murid, dan mapel dulu.</div>';
+      else {
+        const R = aiState.rapor; const cls = S.cls(R.cls) || S.cls(s.ui.classId) || s.classes[0]; const sj = S.subj(R.sj) || S.subj(s.ui.subjectId) || s.subjects[0];
+        R.cls = cls.id; R.sj = sj.id;
+        const ctx = S.ctx(cls.id, sj.id); const draft = (R.draft && R.draft.key === cls.id + sj.id) ? R.draft.map : {};
+        const reps = cls.students.map(m => ({ m, r: C.studentReport(ctx, m.id, m.name) }));
+        body = `<div class="card"><div class="card-head"><h3>🗒️ Deskripsi Capaian Rapor dengan AI</h3></div>
+          <p class="small muted" style="margin-top:0">AI menulis deskripsi yang lebih alami dan bervariasi berdasarkan nilai per Tujuan Pembelajaran. Nama murid diganti kode anonim saat dikirim. Deskripsi yang Anda terapkan langsung dipakai di <b>Rekap Nilai</b>, <b>Cetak Rapor</b>, dan <b>e-Rapor</b> periode ${esc(S.periode())}.</p>
+          <div class="row"><label class="field"><span>Kelas</span><select id="ar-cls">${s.classes.map(c => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+            <label class="field"><span>Mata pelajaran</span><select id="ar-sj">${s.subjects.map(x => `<option value="${x.id}" ${x.id === sj.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+            <label class="field"><span>Gaya</span><select id="ar-gaya"><option value="singkat">Singkat (1–2 kalimat)</option><option value="lengkap" ${R.gaya === 'lengkap' ? 'selected' : ''}>Lengkap + saran tindak lanjut</option></select></label></div>
+          <div class="btns"><button class="btn" data-act="ar-go" ${on ? '' : 'disabled'}>✨ Tulis Deskripsi dengan AI</button>${Object.keys(draft).length ? '<button class="btn ok" data-act="ar-apply">✅ Terapkan ke Rapor</button>' : ''}<button class="btn ghost sm" data-act="ar-reset">↺ Kembalikan semua ke deskripsi otomatis</button></div></div>
+          ${reps.some(x => C.isNum(x.r.nilaiAkhir)) ? '' : `<div class="note warn">📭 Belum ada nilai akhir ${esc(sj.name)} untuk kelas ${esc(cls.name)}. Isi nilai asesmen sumatif (dan tandai TP-nya) dulu, lalu kembali ke sini.</div>`}
+          <div class="card"><div class="table-wrap"><table class="ar-table"><thead><tr><th>No</th><th>Nama</th><th class="num">Nilai</th><th>Deskripsi saat ini</th><th>Usulan AI <small class="muted">(bisa disunting)</small></th></tr></thead><tbody>
+          ${reps.map(({ m, r }, i) => `<tr><td>${i + 1}</td><td><b>${esc(m.name)}</b></td><td class="num">${fmt(r.nilaiAkhir)}</td><td class="small">${ctx.descOverride[m.id] ? '<span class="pill ok" style="margin-bottom:4px">✨ disunting</span><br>' : ''}${esc(r.deskripsi) || '<span class="muted">–</span>'}</td>
+            <td>${draft[m.id] !== undefined ? `<textarea class="ar-d" data-sid="${m.id}" rows="3">${esc(draft[m.id])}</textarea>` : '<span class="small muted">—</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+        mount = v => {
+          $('#ar-cls', v).onchange = e => { R.cls = e.target.value; route(); }; $('#ar-sj', v).onchange = e => { R.sj = e.target.value; route(); }; $('#ar-gaya', v).onchange = e => { R.gaya = e.target.value; };
+          $$('.ar-d', v).forEach(t => t.addEventListener('input', () => { R.draft.map[t.dataset.sid] = t.value; }));
+        };
+        const rx = () => { const per = S.periode(), xid = 'rx_' + cls.id + '_' + per.replace(/[^0-9a-z]/gi, ''); let X = st().raporx.find(x => x.id === xid); if (!X) { X = { id: xid, classId: cls.id, periode: per, wali: '', waliNip: '', tanggal: ymd(new Date()), students: {} }; st().raporx.push(X); } return X; };
+        Object.assign(actions, {
+          'ar-go': async () => {
+            const tpMap = {}; (sj.tps || []).forEach(t => { tpMap[t.id] = t; });
+            const murid = [], codes = {};
+            reps.forEach(({ m, r }, i) => {
+              if (!C.isNum(r.nilaiAkhir)) return;
+              const k = 'M' + (i + 1); codes[k] = m;
+              const av = {}; ctx.assessments.forEach(a => { const v = (ctx.scores[a.id] || {})[m.id]; const n = typeof v === 'object' && v ? (C.isNum(v.final) ? v.final : v.score) : v; if (!C.isNum(+n) || n === '' || n == null) return; (a.tpIds || []).forEach(id => { (av[id] = av[id] || []).push(+n); }); });
+              murid.push({ k, na: r.nilaiAkhir, tp: Object.keys(av).filter(id => tpMap[id]).map(id => ({ d: tpMap[id].desc || tpMap[id].code, v: C.mean(av[id]) })) });
+            });
+            if (!murid.length) return toast('Belum ada nilai akhir murid untuk mapel ini.', 'bad');
+            try {
+              const res = await aiRun('rapor', 'ai/rapor', { mapel: sj.name, kktp: s.settings.kktp, gaya: $('#ar-gaya').value, murid });
+              const map = {}; Object.keys(res.deskripsi || {}).forEach(k => { const m = codes[k]; if (m) map[m.id] = res.deskripsi[k].replace(/\{nama\}/g, 'Ananda ' + m.name.split(' ')[0]); });
+              R.draft = { key: cls.id + sj.id, map }; toast(Object.keys(map).length + ' deskripsi dibuat. Periksa lalu tekan Terapkan ke Rapor.'); route();
+            } catch (e) { toast(e.message, 'bad'); }
+          },
+          'ar-apply': () => { const X = rx(); let n = 0; Object.keys(draft).forEach(sid => { const t = String(draft[sid] || '').trim(); const o = X.students[sid] = X.students[sid] || {}; o.desc = o.desc || {}; if (t) { o.desc[sj.id] = t; n++; } else delete o.desc[sj.id]; }); S.save(); R.draft = null; toast(n + ' deskripsi diterapkan ke rapor.'); route(); },
+          'ar-reset': async () => { if (!await confirmBox('Kembalikan deskripsi ' + esc(sj.name) + ' kelas ' + esc(cls.name) + ' ke deskripsi otomatis?', 'Kembalikan')) return; const X = rx(); Object.values(X.students).forEach(o => { if (o && o.desc) delete o.desc[sj.id]; }); S.save(); toast('Deskripsi otomatis dipakai kembali.'); route(); }
+        });
+      }
+    }
+    return { html: head + body, mount, actions };
+  }
+  function aiSugHTML(h, max) {
+    return `<div class="ai-sug"><div class="ai-sug-h"><span class="ai-sug-sc">${fmt(h.skor, 1)}<small> / ${fmt(max, 1)}</small></span><b>✨ Saran AI</b></div><p><b>Alasan:</b> ${esc(h.alasan)}</p><p><b>Umpan balik untuk murid:</b> ${esc(h.umpanBalik)}</p></div>`;
+  }
+  /* ---- komponen Buat Soal (dipakai di tab AI & editor Bank Soal) ---- */
+  function aiSoalForm(on, compact) {
+    const s = st(), subj = S.subj(s.ui.subjectId) || s.subjects[0], cls = S.cls(s.ui.classId) || s.classes[0];
+    const n = (t, l, v) => `<label class="as-n"><span>${QT.TYPES[t].icon} ${l}</span><input type="number" min="0" max="30" data-n="${t}" value="${v}"></label>`;
+    return `${compact ? aiLists() : ''}<div class="row"><label class="field"><span>Mata pelajaran *</span><input id="as-mapel" list="ai-mapels" value="${esc(subj ? subj.name : '')}"></label><label class="field"><span>Kelas</span><input id="as-kelas" value="${esc(cls ? cls.name : '')}"></label></div>
+      <label class="field"><span>Topik / materi *</span><input id="as-topik" placeholder="mis. Pecahan senilai dan penyederhanaannya"></label>
+      ${subj && subj.tps && subj.tps.length ? `<label class="field"><span>Tujuan pembelajaran <small class="muted">(opsional)</small></span><select id="as-tp"><option value="">— tidak ditentukan —</option>${subj.tps.map(t => `<option value="${esc(t.desc || t.code)}">${esc(t.code)} · ${esc(t.desc || '')}</option>`).join('')}</select></label>` : ''}
+      <div class="as-ns">${n('pg', 'Pilihan Ganda', 5)}${n('pgk', 'PG Kompleks', 0)}${n('bs', 'Benar/Salah', 0)}${n('isian', 'Isian', 0)}${n('uraian', 'Uraian', 2)}</div>
+      <div class="row"><label class="field"><span>Tingkat kesulitan</span><select id="as-level"><option value="campur">Campuran (mudah–sedang–HOTS)</option><option value="mudah">Mudah</option><option value="sedang">Sedang</option><option value="hots">HOTS</option></select></label>
+        <label class="field"><span>Catatan <small class="muted">(opsional)</small></span><input id="as-note" placeholder="mis. pakai konteks pasar tradisional"></label></div>
+      <button class="btn" data-act="as-gen" ${on ? '' : 'disabled'}>✨ Buat Soal</button> <span class="small muted" id="as-tot"></span>`;
+  }
+  function aiSoalBind(v) { const upd = () => { const t = $$('[data-n]', v).reduce((a, x) => a + (+x.value || 0), 0); const el = $('#as-tot', v); if (el) el.textContent = 'Total ' + t + ' soal' + (t > 40 ? ' — maksimal 40' : ''); }; $$('[data-n]', v).forEach(x => x.addEventListener('input', upd)); upd(); }
+  function aiSoalBody() {
+    const jumlah = {}; $$('[data-n]').forEach(x => { jumlah[x.dataset.n] = +x.value || 0; });
+    const b = { mapel: $('#as-mapel').value.trim(), kelas: $('#as-kelas').value.trim(), topik: $('#as-topik').value.trim(), tp: ($('#as-tp') || {}).value || '', level: $('#as-level').value, catatan: $('#as-note').value.trim(), jumlah };
+    if (!b.mapel || !b.topik) { toast('Isi mata pelajaran dan topik.', 'bad'); return null; }
+    const t = Object.values(jumlah).reduce((a, x) => a + x, 0); if (!t || t > 40) { toast('Jumlah soal 1–40.', 'bad'); return null; }
+    return b;
+  }
+  function aiSoalConvert(list) { return list.map(x => Object.assign({ id: S.uid('q'), points: P.DEFAULT_POINTS[x.type] || 1 }, x)); }
+  function aiSoalPreview(R) {
+    const LV = { mudah: 'ok', sedang: 'pri', HOTS: 'warn' };
+    return R.map((x, i) => `<div class="as-row"><label class="as-chk"><input type="checkbox" class="as-pick" data-i="${i}" checked></label><div style="flex:1;min-width:0">${previewCard(x, i)}
+      <div class="as-meta">${x.level ? `<span class="pill ${LV[x.level] || ''}">${esc(x.level)}</span>` : ''}${x.expl ? `<span class="small"><b>Pembahasan:</b> ${esc(x.expl)}</span>` : ''}</div></div></div>`).join('');
+  }
+  function aiPicked(R) { return $$('.as-pick').filter(x => x.checked).map(x => JSON.parse(JSON.stringify(R[+x.dataset.i]))); }
+  /** Modal "Buat dengan AI" di editor Bank Soal: hasil langsung ditambahkan ke paket yang sedang disunting. */
+  async function aiSoalModal(w) {
+    if (!aiState.status) { try { aiState.status = await S.api('ai/status'); } catch (e) { return toast(e.message, 'bad'); } }
+    const m = modal(`<h2>✨ Buat Soal dengan AI</h2>${aiState.status.on ? '' : aiOffNote()}${aiSoalForm(aiState.status.on, true)}<div class="foot"><button class="btn ghost" data-close>Tutup</button></div>`, { wide: true });
+    aiSoalBind(m);
+    $('[data-act="as-gen"]', m).onclick = async () => {
+      const b = aiSoalBody(); if (!b) return;
+      try { const r = await aiRun('soal', 'ai/soal', b); closeModal(); const qs = aiSoalConvert(r.questions); qs.forEach(q => { q.num = w.questions.length + 1; w.questions.push(q); }); toast(qs.length + ' soal AI ditambahkan. Periksa lalu tekan 💾 Simpan.'); route(); setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 60); } catch (e) { toast(e.message, 'bad'); }
+    };
+  }
+  /** Saran nilai AI untuk semua soal uraian di jendela koreksi. */
+  async function aiReviewSuggest(m, qset, answers) {
+    const items = [], ids = [];
+    qset.questions.forEach(q => { if (q.type !== 'uraian') return; const a = answers[q.id]; if (!a || !String(a).trim()) return; items.push({ soal: q.text, pedoman: q.answer || '', jawaban: String(a), max: +q.points || 0 }); ids.push(q); });
+    if (!items.length) return toast('Tidak ada jawaban uraian yang terisi.', 'bad');
+    let r; try { r = await aiRun('koreksi', 'ai/koreksi', { items: items.slice(0, 20) }); } catch (e) { return toast(e.message, 'bad'); }
+    r.hasil.forEach((h, i) => {
+      if (!h) return; const q = ids[i];
+      const inp = document.querySelector(`[data-man="${CSS.escape(q.id)}"]`); if (!inp) return;
+      inp.value = h.skor; inp.dispatchEvent(new Event('change')); inp.classList.add('ai-filled');
+      const card = inp.closest('.q-card'); const old = card && card.querySelector('.ai-sug'); if (old) old.remove();
+      if (card) card.insertAdjacentHTML('beforeend', aiSugHTML(h, +q.points || 0));
+    });
+    toast('Saran nilai AI diisikan. Periksa lalu tekan Simpan Koreksi.');
+  }
+
   function viewJuara() {
     setTitle('🏆 Poin & Papan Juara', 'Poin & lencana otomatis dari tugas, materi, nilai, kehadiran & diskusi — memotivasi siswa belajar setiap hari');
     renderCtx(false);
@@ -3967,7 +4313,7 @@ B. VII B</pre></div></div></div>
       <p class="small muted no-print">Periode ${esc(per)} · kehadiran dihitung dari presensi ${tgl(from)} – ${tgl(to)}. Kepala sekolah, NIP, kota & logo diambil dari pengaturan <a href="#/kartu">Kartu Ujian</a>${K.kepala ? '' : ' <b style="color:var(--warn)">(nama kepala sekolah belum diisi)</b>'}.</p>`;
     let body;
     if (rpState.tab === 'data') {
-      body = `<div class="card"><div class="card-head"><h3>Data pelengkap rapor — ${esc(cls.name)}</h3><button class="btn soft sm" data-act="rx-auto">✨ Isi catatan wali kelas otomatis</button></div>
+      body = `<div class="card"><div class="card-head"><h3>Data pelengkap rapor — ${esc(cls.name)}</h3><div class="btns">${S.mode === 'server' ? '<a class="btn ghost sm" href="#/ai" data-act="rx-ai">✨ Deskripsi capaian dengan AI</a>' : ''}<button class="btn soft sm" data-act="rx-auto">✨ Isi catatan wali kelas otomatis</button></div></div>
         <div class="table-wrap"><table class="rx-table"><thead><tr><th>No</th><th>Nama</th><th class="num">Sakit</th><th class="num">Izin</th><th class="num">Alpa</th><th>Ekstrakurikuler <small class="muted">(nama: predikat; …)</small></th><th>Catatan wali kelas</th></tr></thead><tbody>
         ${cls.students.map((m, i) => { const o = xs(m.id), a = attendanceOf(cls.id, m.id, from, to); return `<tr><td>${i + 1}</td><td><b>${esc(m.name)}</b><div class="small muted">${esc(m.nis || '')}</div></td>
           ${['sakit', 'izin', 'alpa'].map((k, j) => `<td class="num"><input class="rx-n" type="number" min="0" data-rx="${m.id}" data-k="${k}" value="${o[k] !== undefined ? esc(o[k]) : ''}" placeholder="${a[['S', 'I', 'A'][j]]}" title="Kosongkan untuk memakai data presensi (${a[['S', 'I', 'A'][j]]})"></td>`).join('')}
@@ -4006,6 +4352,7 @@ B. VII B</pre></div></div></div>
       },
       actions: {
         'rx-tab': el => { rpState.tab = el.dataset.t; route(); },
+        'rx-ai': () => { aiState.tab = 'rapor'; aiState.modul = null; aiState.rapor.cls = cls.id; location.hash = '#/ai'; },
         'rx-auto': async () => { if (!await confirmBox('Isi catatan wali kelas otomatis untuk murid yang catatannya masih kosong (berdasarkan nilai rapor)?', 'Isi otomatis')) return; const x = ensureX(); let n = 0; cls.students.forEach(m => { const o = x.students[m.id] = x.students[m.id] || {}; if (!o.catatan) { const t = autoNote(m); if (t) { o.catatan = t; n++; } } }); S.save(); keepScroll(); toast(n + ' catatan terisi. Silakan disesuaikan.'); },
         'rx-print': () => printSheet(cls.students.map(m => window.__rxPage(m)).join('')),
         'rx-print1': el => { const m = cls.students.find(x => x.id === el.dataset.sid); if (m) printSheet(window.__rxPage(m)); }
@@ -5072,6 +5419,7 @@ B. VII B</pre></div></div></div>
         } else {
           const p = d.platform;
           setTimeout(() => S.api('owner/gateway').then(r => drawGateway(r.gateway)).catch(e => { const b = $('#gw-card'); if (b) b.innerHTML = esc(e.message); }), 0);
+          setTimeout(() => S.api('owner/ai').then(drawAIOwner).catch(e => { const b = $('#ai-card'); if (b) b.innerHTML = esc(e.message); }), 0);
           box.innerHTML = `<div class="grid g2" style="align-items:start">
             <div class="card"><h3>Identitas & Kontak</h3>
               <label class="field"><span>Nama layanan</span><input id="pf-brand" value="${esc(p.brand)}"></label>
@@ -5095,6 +5443,7 @@ B. VII B</pre></div></div></div>
               <p class="small muted" style="margin:0">Isi 0 untuk mematikan salah satu hadiah. Setiap guru mendapat kode & tautan ajakan di menu Langganan.</p></div></div>
             <div class="btns"><button class="btn lg" data-act="save-config">💾 Simpan Pengaturan</button></div>
             <div class="card" style="margin-top:18px" id="gw-card"><p class="muted">Memuat pengaturan pembayaran otomatis…</p></div>
+            <div class="card" style="margin-top:18px" id="ai-card"><p class="muted">Memuat pengaturan AI…</p></div>
             <div class="card" style="margin-top:18px"><div class="card-head"><h3>📧 Pengiriman Email (Lupa Password)</h3></div>
               <p class="small muted" style="margin-top:0">Tanpa SMTP, email dikirim dengan fungsi bawaan hosting dari <b>${esc(d.mail.defaultFrom)}</b> — sering masuk Spam. Lebih andal: buat akun email di <b>cPanel → Email Accounts</b> (mis. <span class="kbd">no-reply@${esc(d.mail.defaultFrom.split('@')[1])}</span>), lalu isi SMTP di bawah (lihat <b>Connect Devices</b> di cPanel untuk host & port).</p>
               <div class="row"><label class="field"><span>Nama pengirim</span><input id="ml-name" value="${esc(d.mail.fromName)}" placeholder="${esc(p.brand)}"></label><label class="field"><span>Email pengirim</span><input id="ml-from" value="${esc(d.mail.fromEmail)}" placeholder="${esc(d.mail.defaultFrom)}"></label></div>
@@ -5201,6 +5550,11 @@ B. VII B</pre></div></div></div>
             } catch (e) { toast(e.message, 'bad'); }
           };
         },
+        'ai-save': async () => {
+          const body = { enabled: $('#ai-on').checked, quota: Math.max(0, +$('#ai-quota').value || 0), apiKey: $('#ai-key').value.trim() };
+          try { await S.api('owner/ai', { method: 'PUT', body }); drawAIOwner(await S.api('owner/ai')); toast(body.enabled ? 'AI Asisten Guru aktif untuk semua sekolah.' : 'Pengaturan AI disimpan (AI nonaktif).'); } catch (e) { toast(e.message, 'bad'); }
+        },
+        'ai-clear': async () => { if (!await confirmBox('Hapus kunci API Claude dari server? Fitur AI akan nonaktif.', 'Hapus kunci')) return; try { await S.api('owner/ai', { method: 'PUT', body: { enabled: false, clearKey: true } }); drawAIOwner(await S.api('owner/ai')); toast('Kunci dihapus.'); } catch (e) { toast(e.message, 'bad'); } },
         'gw-save': async () => {
           const prov = $('#gw-prov').value, body = { provider: prov, mode: $('#gw-mode').value, midtransServerKey: $('#gw-mk').value.trim(), xenditSecretKey: $('#gw-xk').value.trim(), xenditCallbackToken: $('#gw-xt').value.trim() };
           try { const r = await S.api('owner/gateway', { method: 'PUT', body }); drawGateway(r.gateway); toast(prov === 'off' ? 'Pembayaran otomatis dimatikan.' : 'Pembayaran otomatis aktif. Jangan lupa pasang URL notifikasi di dasbor ' + (prov === 'midtrans' ? 'Midtrans' : 'Xendit') + '.'); } catch (e) { toast(e.message, 'bad'); }

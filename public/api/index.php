@@ -11,13 +11,14 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.35.0');
+define('APP_VERSION', '5.36.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/lms.php';
 require __DIR__ . '/poin.php';
 require __DIR__ . '/bayar.php';
+require __DIR__ . '/ai.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -41,7 +42,7 @@ try {
     $base = array('ok' => true, 'mode' => 'server', 'backend' => 'php', 'saas' => true, 'version' => APP_VERSION);
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
-      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code')) migrate();
+      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code') || !has_table(db(), 'ai_docs')) migrate();
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -75,6 +76,7 @@ try {
 
   /* ---------- pembayaran otomatis & referal ---------- */
   bayar_route($route, $seg, $method, $body);
+  ai_route($route, $seg, $method, $body);
 
   /* ---------- pemasangan pertama: akun pemilik platform ---------- */
   if ($route === 'setup' && $method === 'POST') {

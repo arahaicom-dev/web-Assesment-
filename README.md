@@ -136,6 +136,17 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## AI Asisten Guru (v5.36)
+
+Menu **✨ AI Asisten Guru** (versi server) memakai AI Claude untuk pekerjaan administrasi guru. Semua hasil AI adalah **draf** yang tetap diperiksa dan disunting guru.
+
+- **📘 Modul Ajar** — isi mapel, kelas/fase, topik, JP & jumlah pertemuan → modul lengkap format Kurikulum Merdeka + Pembelajaran Mendalam: informasi umum, identifikasi (murid, materi, dimensi profil lulusan), CP/TP, pemahaman bermakna, pertanyaan pemantik, kerangka pembelajaran, **langkah kegiatan per pertemuan dengan waktu** (pendahuluan–inti–penutup, label memahami/mengaplikasi/merefleksi), asesmen awal–proses–akhir, rubrik, pengayaan & remedial, refleksi, tanda tangan, dan lampiran **LKPD siap cetak**, bahan bacaan, glosarium, pustaka. Dokumen tampil sebagai halaman A4 rapi; bisa **disunting langsung** (klik teksnya), **dicetak/PDF**, dan **diunduh ke Word**. Modul tersimpan di "Modul Saya".
+- **❓ Buat Soal** — PG, PG kompleks, benar/salah, isian, uraian (maks. 40 soal) dengan kunci, pembahasan, dan level (mudah/sedang/HOTS). Simpan sebagai paket soal baru atau tambahkan ke paket yang ada. Di editor Bank Soal ada tombol **✨ Buat dengan AI**.
+- **📝 Bantu Koreksi** — tombol **✨ Saran Nilai AI** di jendela Koreksi jawaban ujian mengisi skor saran setiap soal uraian beserta alasan & umpan balik untuk murid. Ada juga cek cepat satu jawaban.
+- **🗒️ Deskripsi Rapor** — AI menulis deskripsi capaian per murid dari nilai per TP; setelah **Terapkan ke Rapor**, deskripsi dipakai di Rekap Nilai, Cetak Rapor, dan e-Rapor (bisa dikembalikan ke deskripsi otomatis).
+
+**Pengaturan (pemilik platform):** Panel Pemilik → Harga & Rekening → kartu **AI Asisten Guru**: aktifkan, masukkan kunci API Claude (dari console.anthropic.com), dan atur kuota permintaan per sekolah per bulan. Kunci disimpan di server dan tidak pernah dikirim ke browser. **Privasi:** nama/data pribadi murid tidak dikirim ke AI (koreksi hanya teks soal & jawaban; rapor memakai kode anonim). Tabel baru `ai_usage` dan `ai_docs` dibuat otomatis; data lama tidak diubah.
+
 ## Pembayaran otomatis + Ajak Teman (v5.35)
 
 - **Pembayaran otomatis** lewat **Midtrans (Snap)** atau **Xendit (Invoice)**: QRIS dinamis, Virtual Account bank, e-wallet, dan kartu. Langganan **langsung aktif** tanpa mengunggah bukti.

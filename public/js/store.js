@@ -261,7 +261,11 @@
     },
     ctx(classId, subjectId) {
       const subj = this.subj(subjectId);
-      return { assessments: this.assessmentsFor(classId, subjectId), scores: this.state.scores, settings: this.state.settings, tps: subj ? subj.tps : [] };
+      // deskripsi capaian yang ditulis/disunting guru (mis. dari AI Asisten) untuk periode ini — menggantikan deskripsi otomatis
+      const per = this.periode(), xid = 'rx_' + classId + '_' + String(per).replace(/[^0-9a-z]/gi, '');
+      const X = (this.state.raporx || []).find(x => x.id === xid), descOverride = {};
+      if (X && X.students) for (const sid in X.students) { const d = X.students[sid] && X.students[sid].desc; if (d && d[subjectId]) descOverride[sid] = d[subjectId]; }
+      return { assessments: this.assessmentsFor(classId, subjectId), scores: this.state.scores, settings: this.state.settings, tps: subj ? subj.tps : [], descOverride };
     },
 
     seedDemo() {
