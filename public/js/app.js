@@ -303,6 +303,7 @@ B. VII B</pre></div></div></div>
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>',
     family: '<circle cx="8" cy="6.5" r="3"/><circle cx="17" cy="8.5" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 20a4 4 0 0 1 8 0"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
   };
@@ -316,9 +317,10 @@ B. VII B</pre></div></div></div>
     { href: 'sekolah', ic: '📈', sv: 'chart', label: 'Dashboard Sekolah', tag: 'Kepsek', admin: true, team: true },
     { href: 'data', ic: '🗂️', sv: 'users', label: 'Kelas, Murid & Mapel' },
     { href: 'lms', ic: '🏫', sv: 'monitor', label: 'Kelas Online', server: true },
+    { href: 'kabar', ic: '📢', sv: 'megaphone', label: 'Pengumuman & Diskusi', server: true, get tag() { return kabarNew ? kabarNew + ' baru' : 'Baru'; } },
     { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
     { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
-    { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true, tag: 'Baru' },
+    { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true },
     { group: 'Asesmen' },
     ...C.TYPE_ORDER.map(k => ({ href: 'asesmen/' + k, ic: T[k].icon, sv: TYPE_SVG[k], label: T[k].name, tag: T[k].short })),
     { group: 'Ujian & Kuis' },
@@ -498,6 +500,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'presensi') out = viewPresensi();
       else if (r === 'jurnal') out = viewJurnal();
       else if (r === 'ortu' && S.mode === 'server') out = viewOrtu();
+      else if (r === 'kabar' && S.mode === 'server') out = viewKabar();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
       else if (r === 'asesmen' && T[parts[1]] && parts[2]) out = viewAssessment(parts[1], parts[2]);
@@ -528,6 +531,8 @@ B. VII B</pre></div></div></div>
       out = { html: `<div class="card"><h2>Terjadi kesalahan</h2><pre class="small">${esc(e.stack || e)}</pre></div>` };
     }
     if (monitorPoll && (!/^pantau/.test(hash) || /^pantau\/live/.test(hash))) { clearInterval(monitorPoll); monitorPoll = null; }
+    if (kabarPoll && !/^kabar/.test(hash)) { clearInterval(kabarPoll); kabarPoll = null; }
+    kabarCheck();
     if (livePoll && !/^pantau\/live/.test(hash)) { clearInterval(livePoll); livePoll = null; document.body.classList.remove('lb-full'); }
     if (gamePoll && !/^kuis\/\d+/.test(hash)) { clearInterval(gamePoll); gamePoll = null; document.body.classList.remove('fs-mode'); if (window.Music) Music.stop(); }
     current = out;
@@ -3517,6 +3522,109 @@ B. VII B</pre></div></div></div>
   const otState = { cls: '', tpl: 'rekap', asm: '', free: 'Yth. Bapak/Ibu orang tua/wali {nama},\n\n', links: {}, linksCls: '' };
   const waNum = v => { let d = String(v || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return d.length >= 10 ? d : ''; };
   const portalUrl = tok => location.origin + location.pathname.replace(/[^/]*$/, '') + 'ortu.html#' + tok;
+  /* ---------- Pengumuman & Diskusi kelas ---------- */
+  let kabarPoll = null, kabarNew = 0, kabarChecked = 0;
+  const kbState = { cls: '', filter: 'semua' };
+  const kbSeenKey = () => 'kabar-seen-' + ((S.user || {}).id || 0);
+  const kbSeen = () => { let o = null; try { o = JSON.parse(localStorage.getItem(kbSeenKey()) || 'null'); } catch (e) { /* */ } if (!o || typeof o !== 'object') { o = { '*': Date.now() }; localStorage.setItem(kbSeenKey(), JSON.stringify(o)); } return o; };
+  const kbBaru = () => S.api('lms/kabar/baru?seen=' + encodeURIComponent(JSON.stringify(kbSeen())));
+  const kbRich = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow">$1</a>').replace(/\n/g, '<br>');
+  const kbAgo = ms => { const d = (Date.now() - ms) / 60000; return d < 1 ? 'baru saja' : d < 60 ? Math.floor(d) + ' menit lalu' : d < 1440 ? Math.floor(d / 60) + ' jam lalu' : new Date(ms).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  /** cek tulisan siswa baru (paling sering tiap 90 detik) → lencana di menu */
+  async function kabarCheck(force) {
+    if (S.mode !== 'server' || !S.user || S.user.super) return;
+    if (!force && Date.now() - kabarChecked < 90000) return; kabarChecked = Date.now();
+    try { const r = await kbBaru(); const n = r.total || 0; if (n !== kabarNew) { kabarNew = n; renderNav(location.hash.replace(/^#\/?/, '')); } } catch (e) { /* abaikan */ }
+  }
+  function viewKabar() {
+    setTitle('📢 Pengumuman & Diskusi', 'Umumkan info ke kelas, jawab pertanyaan siswa, dan pantau diskusi — tampil di Kelas Online siswa & Portal Orang Tua');
+    renderCtx(false);
+    const s = st();
+    if (!s.classes.length) return { html: needSetup() };
+    if (!S.cls(kbState.cls)) kbState.cls = S.cls(s.ui.lmsClass) ? s.ui.lmsClass : s.classes[0].id;
+    const cls = S.cls(kbState.cls);
+    let data = { posts: [], me: '' }, byClass = {};
+    const html = `
+      <div class="card"><div class="field" style="margin:0"><span>Kelas</span><div class="pz-nums" id="kb-cls">${s.classes.map(c => `<button class="btn ${c.id === cls.id ? '' : 'soft'} sm" data-act="kb-cls" data-id="${c.id}">${esc(c.name)}<i class="kb-cnt" data-cnt="${c.id}"></i></button>`).join('')}</div></div></div>
+      <div class="kb-grid">
+        <div class="card kb-compose"><h3 style="margin:0 0 10px">✍️ Tulis untuk kelas</h3>
+          <div class="kb-seg kb-kind"><button class="on" data-kk="1">📢 Pengumuman</button><button data-kk="0">💬 Ajak diskusi</button></div>
+          <textarea id="kb-body" maxlength="3000" placeholder="mis. Besok, Senin 8 Desember, ulangan Bab 3. Jangan lupa bawa kalkulator 🙂"></textarea>
+          <div class="kb-tpl">${['📅 Besok ulangan ', '📝 Jangan lupa kumpulkan tugas ', '📚 Materi baru sudah terbit di Kelas Online: ', '🎉 Selamat! Nilai kelas kita bagus sekali '].map(t => `<button class="kb-chip" data-tpl="${esc(t)}">${esc(t.trim())}</button>`).join('')}</div>
+          <div class="field" style="margin:10px 0 6px"><span>Kirim ke kelas</span><div class="pz-nums">${s.classes.map(c => `<label class="pz-num"><input type="checkbox" value="${c.id}" data-kbc ${c.id === cls.id ? 'checked' : ''}><span style="padding:0 10px">${esc(c.name)}</span></label>`).join('')}</div></div>
+          <label class="small kb-chk"><input type="checkbox" id="kb-pin"> 📌 Sematkan di paling atas</label>
+          <label class="small kb-chk"><input type="checkbox" id="kb-wa"> 💬 Setelah terkirim, bagikan juga ke grup WhatsApp</label>
+          <div class="btns" style="margin-top:10px"><button class="btn" data-act="kb-send">📤 Kirim</button></div>
+          <label class="switch-row kb-set"><input type="checkbox" id="kb-open" ${cls.diskusiOff ? '' : 'checked'}><span class="sw"></span><span><b>Siswa ${esc(cls.name)} boleh bertanya & membalas</b><small>Matikan bila ingin pengumuman satu arah saja.</small></span></label>
+          <p class="small muted" style="margin:10px 0 0">📍 Pengumuman tampil di <b>Kelas Online siswa</b> dan <b>Portal Orang Tua</b>. Kata kasar otomatis disamarkan.</p>
+        </div>
+        <div class="card"><div class="card-head"><h3>🗂️ ${esc(cls.name)}</h3><div class="kb-seg" id="kb-f">${[['semua', 'Semua'], ['ann', '📢 Pengumuman'], ['siswa', '💬 Dari siswa'], ['item', '📘 Di materi/tugas']].map(([k, l]) => `<button class="${kbState.filter === k ? 'on' : ''}" data-kf="${k}">${l}</button>`).join('')}</div></div>
+          <div id="kb-feed" class="kb-list"><p class="muted">Memuat…</p></div></div>
+      </div>`;
+    let kind = 1;
+    const itemTitle = id => { const it = (s.lmsItems || []).find(x => x.id === id); return it ? (it.kind === 'tugas' ? '📝 ' : '📘 ') + it.title : '📘 Materi/tugas (dihapus)'; };
+    const canDel = p => p.by === 'siswa' || p.authorId === data.me || (S.user && S.user.role === 'admin');
+    const post = (p, child) => `<div class="kb-post ${child ? 'kb-rep' : ''} ${p.announce ? 'ann' : ''} ${p.pinned ? 'pin' : ''} ${p.hidden ? 'hid' : ''} ${p.by}">
+      <span class="kb-av ${p.by}">${p.by === 'guru' ? '👩‍🏫' : esc((p.name || '?').charAt(0).toUpperCase())}</span><div class="kb-b">
+      <div class="kb-h"><b>${esc(p.name)}</b>${p.by === 'guru' ? '<span class="kb-tag g">Guru</span>' : '<span class="kb-tag">Siswa</span>'}${p.pinned ? '<span class="kb-tag pin">📌 Disematkan</span>' : ''}${p.announce ? '<span class="kb-tag ann">📢 Pengumuman</span>' : ''}${p.hidden ? '<span class="kb-tag hid">🙈 Disembunyikan</span>' : ''}${!child && p.itemId ? `<span class="kb-tag">${esc(itemTitle(p.itemId))}</span>` : ''}<small>${kbAgo(p.at)}${p.edited ? ' · diubah' : ''}</small>
+        <span class="kb-tools">${!child ? `<button class="kb-x" data-kp="${p.pinned ? 'unpin' : 'pin'}" data-id="${p.id}" title="${p.pinned ? 'Lepas sematan' : 'Sematkan'}">📌</button>` : ''}${p.by === 'guru' && p.authorId === data.me ? `<button class="kb-x" data-ke="${p.id}" title="Ubah">✏️</button>` : ''}${p.by === 'siswa' ? `<button class="kb-x" data-kp="${p.hidden ? 'show' : 'hide'}" data-id="${p.id}" title="${p.hidden ? 'Tampilkan lagi' : 'Sembunyikan dari siswa'}">${p.hidden ? '👁' : '🙈'}</button>` : ''}${canDel(p) ? `<button class="kb-x" data-kp="hapus" data-id="${p.id}" title="Hapus">🗑</button>` : ''}</span></div>
+      <div class="kb-txt" data-txt="${p.id}">${kbRich(p.body)}</div>
+      ${!child ? `${(p.replies || []).map(r => post(r, true)).join('')}<button class="kb-reply" data-kr="${p.id}">↩ Balas${p.replies.length ? ' · ' + p.replies.length : ''}</button><form class="kb-rf hidden" data-krf="${p.id}"><textarea maxlength="3000" rows="2" placeholder="Tulis balasan…"></textarea><button class="btn sm">Kirim</button></form>` : ''}</div></div>`;
+    const drawFeed = () => {
+      const box = $('#kb-feed'); if (!box) return;
+      const f = kbState.filter;
+      const list = data.posts.filter(p => f === 'semua' ? true : f === 'ann' ? p.announce : f === 'siswa' ? (p.by === 'siswa' || p.replies.some(r => r.by === 'siswa')) && !p.itemId : !!p.itemId);
+      const waiting = data.posts.filter(p => p.by === 'siswa' && !p.hidden && !p.replies.some(r => r.by === 'guru')).length;
+      box.innerHTML = (waiting ? `<div class="note warn small" style="margin:0">❓ <b>${waiting} pertanyaan siswa</b> belum dibalas guru.</div>` : '') + (list.length ? list.map(p => post(p)).join('') : `<div class="empty" style="padding:26px 10px"><div style="font-size:2.4rem">💬</div><p>Belum ada ${f === 'ann' ? 'pengumuman' : f === 'item' ? 'tanya-jawab di materi/tugas' : 'tulisan'} di kelas ini.</p><p class="small muted">Tulis pengumuman pertama di sebelah kiri. Siswa membacanya di Kelas Online, orang tua di Portal Orang Tua.</p></div>`);
+      $$('[data-kr]', box).forEach(b => b.onclick = () => { const fm = $(`[data-krf="${b.dataset.kr}"]`, box); fm.classList.toggle('hidden'); $('textarea', fm).focus(); });
+      $$('[data-krf]', box).forEach(fm => fm.onsubmit = async e => {
+        e.preventDefault(); const body = $('textarea', fm).value.trim(); if (!body) return;
+        try { await S.api('lms/kabar', { body: { parentId: +fm.dataset.krf, body } }); toast('Balasan terkirim.'); load(); } catch (er) { toast(er.message, 'bad'); }
+      });
+      $$('[data-kp]', box).forEach(b => b.onclick = async () => {
+        if (b.dataset.kp === 'hapus' && !await confirmBox('Hapus tulisan ini beserta semua balasannya?', 'Hapus')) return;
+        try { await S.api('lms/kabar/' + b.dataset.id, { body: { act: b.dataset.kp } }); load(); } catch (er) { toast(er.message, 'bad'); }
+      });
+      $$('[data-ke]', box).forEach(b => b.onclick = async () => {
+        const p = data.posts.flatMap(x => [x].concat(x.replies)).find(x => x.id === +b.dataset.ke); if (!p) return;
+        const m = modal(`<h2>✏️ Ubah tulisan</h2><textarea id="kb-ed" style="min-height:140px;width:100%">${esc(p.body)}</textarea><div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="kb-ed-ok">💾 Simpan</button></div>`);
+        $('#kb-ed-ok', m).onclick = async () => { try { await S.api('lms/kabar/' + p.id, { body: { act: 'edit', body: $('#kb-ed', m).value } }); closeModal(); load(); } catch (er) { toast(er.message, 'bad'); } };
+      });
+    };
+    const drawCounts = () => $$('[data-cnt]').forEach(i => { const n = byClass[i.dataset.cnt] || 0; i.textContent = n ? n : ''; i.classList.toggle('on', !!n); });
+    async function load() {
+      try { data = await S.api('lms/kabar?classId=' + encodeURIComponent(cls.id)); drawFeed(); } catch (e) { const b = $('#kb-feed'); if (b) b.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+      try { const r = await kbBaru(); byClass = r.byClass || {}; drawCounts(); kabarNew = r.total || 0; renderNav(location.hash.replace(/^#\/?/, '')); } catch (e) { /* */ }
+    }
+    const markSeen = () => { const o = kbSeen(); o[cls.id] = data.now || Date.now(); localStorage.setItem(kbSeenKey(), JSON.stringify(o)); }; // kelas yang sedang dibuka dianggap sudah dibaca
+    return {
+      html,
+      async mount(v) {
+        $$('[data-kk]', v).forEach(b => b.onclick = () => { kind = +b.dataset.kk; $$('[data-kk]', v).forEach(x => x.classList.toggle('on', x === b)); $('#kb-body').placeholder = kind ? 'mis. Besok, Senin 8 Desember, ulangan Bab 3. Jangan lupa bawa kalkulator 🙂' : 'mis. Menurut kalian, apa manfaat fotosintesis bagi manusia? Tulis pendapatmu 👇'; });
+        $$('[data-tpl]', v).forEach(b => b.onclick = () => { const t = $('#kb-body'); t.value = b.dataset.tpl + t.value; t.focus(); });
+        $$('[data-kf]', v).forEach(b => b.onclick = () => { kbState.filter = b.dataset.kf; $$('[data-kf]', v).forEach(x => x.classList.toggle('on', x === b)); drawFeed(); });
+        $('#kb-open', v).onchange = e => { cls.diskusiOff = !e.target.checked; S.save(); toast(e.target.checked ? 'Siswa bisa bertanya & membalas.' : 'Diskusi ditutup — siswa hanya membaca.'); };
+        await load(); markSeen(); await load();
+        clearInterval(kabarPoll); kabarPoll = setInterval(async () => { if (!$('#kb-body') || document.hidden) return; if (!document.activeElement || document.activeElement.tagName !== 'TEXTAREA') { await load(); markSeen(); } }, 20000);
+      },
+      actions: {
+        'kb-cls': el => { kbState.cls = el.dataset.id; route(); },
+        'kb-send': async el => {
+          const body = $('#kb-body').value.trim(); if (!body) return toast('Tulis isinya dulu.', 'bad');
+          const classIds = $$('[data-kbc]:checked').map(x => x.value); if (!classIds.length) return toast('Centang minimal satu kelas.', 'bad');
+          el.disabled = true;
+          try {
+            await S.api('lms/kabar', { body: { classIds, body, announce: !!kind, pinned: $('#kb-pin').checked } });
+            toast(kind ? `Pengumuman terkirim ke ${classIds.length} kelas.` : 'Diskusi dimulai.');
+            if ($('#kb-wa').checked) window.open('https://wa.me/?text=' + encodeURIComponent((kind ? '📢 *Pengumuman*\n' : '💬 ') + body + '\n\n— ' + ((S.user || {}).name || '')), '_blank');
+            $('#kb-body').value = ''; $('#kb-pin').checked = false; load();
+          } catch (e) { toast(e.message, 'bad'); }
+          el.disabled = false;
+        }
+      }
+    };
+  }
+
   function viewOrtu() {
     setTitle('👨‍👩‍👧 Portal Orang Tua', 'Orang tua melihat nilai, kehadiran & tugas anaknya lewat tautan khusus — kirim lewat WhatsApp sekali klik');
     renderCtx(false);

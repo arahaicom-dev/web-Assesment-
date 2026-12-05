@@ -7,6 +7,7 @@
   const tgl = d => { if (!d) return ''; const x = new Date(String(d).replace(' ', 'T')); return isNaN(x) ? esc(d) : x.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
   const JENIS = { diagnostik: 'Asesmen Diagnostik', formatif: 'Formatif', slm: 'Sumatif Lingkup Materi', sts: 'Sumatif Tengah Semester', sas: 'Sumatif Akhir Semester', sat: 'Sumatif Akhir Tahun' };
   const KET = { S: ['Sakit', '🤒'], I: ['Izin', '📝'], A: ['Tanpa keterangan', '⚠️'] };
+  const rich = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow">$1</a>').replace(/\n/g, '<br>');
   const view = $('#view');
   const m = (location.hash.match(/[a-f0-9]{24}/) || location.search.match(/[a-f0-9]{24}/) || [])[0] || '';
   if (m) { try { localStorage.setItem('ortu-token', m); } catch (e) { /* */ } }
@@ -36,6 +37,7 @@
         ${tile('🗓️', pctHadir === null ? '–' : pctHadir + '%', 'Kehadiran', pctHadir === null ? '' : pctHadir >= 90 ? 'ok' : 'warn', hari ? h.H + ' dari ' + hari + ' hari' : 'belum ada data')}
         ${tile('📝', R.tugasBelum, 'Tugas belum dikerjakan', R.tugasBelum ? 'warn' : 'ok', R.tugasBelum ? 'ingatkan anak ya 🙏' : 'semua beres 👍')}
       </section>
+      ${(d.pengumuman || []).length ? `<section class="bl-card po-ann"><h2 class="po-h">📢 Pengumuman dari Guru</h2>${d.pengumuman.map(x => `<div class="po-ann-i ${x.pinned ? 'pin' : ''}"><div class="po-ann-h">${x.pinned ? '<span class="po-badge warn">📌 Penting</span>' : ''}<b>${esc(x.guru)}</b><small>${tgl(new Date(x.at).toISOString())}</small></div><p>${rich(x.isi)}</p></div>`).join('')}</section>` : ''}
       ${d.rapor.length ? `<section class="bl-card"><h2 class="po-h">🎓 Capaian Kompetensi</h2>${d.rapor.map(x => `<div class="po-rap"><div class="po-rap-h"><b>${esc(x.mapel)}</b><span class="po-badge ${x.nilai >= d.kktp ? 'ok' : 'warn'}">${fmt(x.nilai)}${x.predikat ? ' · ' + esc(x.predikat) : ''}</span></div>${x.deskripsi ? `<p>${esc(x.deskripsi)}</p>` : ''}</div>`).join('')}</section>` : ''}
       <section class="bl-card"><h2 class="po-h">📊 Nilai Penilaian <small>${d.nilai.length} nilai · KKTP ${fmt(d.kktp)}</small></h2>
         ${d.nilai.length ? `<div class="po-list">${d.nilai.map(x => `<div class="po-row"><div class="po-row-l"><b>${esc(x.judul)}</b><small>${esc(JENIS[x.jenis] || x.jenis)}${x.mapel ? ' · ' + esc(x.mapel) : ''}${x.tanggal ? ' · ' + tgl(x.tanggal) : ''}</small></div><div class="po-score ${x.tuntas ? 'ok' : 'warn'}"><b>${fmt(x.nilai)}</b><small>${x.tuntas ? 'Tuntas' : 'Perlu perbaikan'}</small></div></div>`).join('')}</div>` : '<p class="muted">Belum ada nilai yang diumumkan.</p>'}

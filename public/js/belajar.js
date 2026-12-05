@@ -93,6 +93,7 @@
     const tugas = items.filter(i => i.kind === 'tugas'), materi = items.filter(i => i.kind === 'materi');
     const todo = tugas.filter(i => !i.work.count), done = tugas.filter(i => i.work.count);
     const allTodo = h.items.filter(i => i.kind === 'tugas' && !i.work.count).length;
+    const kb = h.kabar || { pengumuman: [], terakhir: 0 }, unread = S.tab !== 'kelas' && kb.terakhir > (+localStorage.getItem(SEEN) || 0);
     const card = it => {
       const c = COLORS[subjIdx(it.subjectId) % COLORS.length], ic = it.kind === 'tugas' ? '📝' : SUBJ_IC[subjIdx(it.subjectId) % SUBJ_IC.length];
       let badge = '';
@@ -102,12 +103,42 @@
     };
     view.innerHTML = `<div class="bl-hello pop"><div><h2>Halo, ${esc(h.student.name.split(' ')[0])}! 👋</h2><p>${allTodo ? `Ada <b>${allTodo} tugas</b> yang menunggu.` : 'Semua tugas sudah beres. Mantap! 🎉'}</p></div><div class="bl-hello-ic">${allTodo ? '📝' : '🏆'}</div></div>
       ${h.subjects.length ? `<div class="bl-chips"><button class="bl-chip ${!S.subj ? 'on' : ''}" data-s="">Semua</button>${h.subjects.map((x, i) => `<button class="bl-chip ${S.subj === x.id ? 'on' : ''}" data-s="${esc(x.id)}" style="--c:${COLORS[i % COLORS.length]}">${SUBJ_IC[i % SUBJ_IC.length]} ${esc(x.name)}</button>`).join('')}</div>` : ''}
-      <div class="bl-tabs"><button class="${S.tab === 'tugas' ? 'on' : ''}" data-t="tugas">📝 Tugas <span>${todo.length}</span></button><button class="${S.tab === 'materi' ? 'on' : ''}" data-t="materi">📘 Materi <span>${materi.length}</span></button></div>
-      ${S.tab === 'tugas' ? `${todo.length ? `<h3 class="bl-h">Belum dikerjakan</h3><div class="bl-list">${todo.map(card).join('')}</div>` : ''}${done.length ? `<h3 class="bl-h">Sudah dikerjakan</h3><div class="bl-list">${done.map(card).join('')}</div>` : ''}${!tugas.length ? '<div class="bl-empty">🎈<p>Belum ada tugas.</p></div>' : ''}`
+      ${kb.pengumuman.length ? `<div class="kb-ann-list">${kb.pengumuman.map(p => `<button class="kb-ann ${p.pinned ? 'pin' : ''}" data-t="kelas"><span class="kb-ann-ic">${p.pinned ? '📌' : '📢'}</span><span class="kb-ann-t"><small>${esc(p.name)} · ${ago(p.at)}</small><span>${esc(p.body.length > 160 ? p.body.slice(0, 160) + '…' : p.body)}</span></span></button>`).join('')}</div>` : ''}
+      <div class="bl-tabs"><button class="${S.tab === 'tugas' ? 'on' : ''}" data-t="tugas">📝 Tugas <span>${todo.length}</span></button><button class="${S.tab === 'materi' ? 'on' : ''}" data-t="materi">📘 Materi <span>${materi.length}</span></button><button class="${S.tab === 'kelas' ? 'on' : ''}" data-t="kelas">💬 Kelas ${unread ? '<i class="kb-dot"></i>' : ''}</button></div>
+      ${S.tab === 'kelas' ? '<div id="kb-box" class="kb-box"><p class="muted small">Memuat…</p></div>' : S.tab === 'tugas' ? `${todo.length ? `<h3 class="bl-h">Belum dikerjakan</h3><div class="bl-list">${todo.map(card).join('')}</div>` : ''}${done.length ? `<h3 class="bl-h">Sudah dikerjakan</h3><div class="bl-list">${done.map(card).join('')}</div>` : ''}${!tugas.length ? '<div class="bl-empty">🎈<p>Belum ada tugas.</p></div>' : ''}`
         : (materi.length ? `<div class="bl-list">${materi.map(card).join('')}</div>` : '<div class="bl-empty">📚<p>Belum ada materi.</p></div>')}`;
     $$('[data-s]').forEach(b => b.onclick = () => { S.subj = b.dataset.s; drawHome(); });
     $$('[data-t]').forEach(b => b.onclick = () => { S.tab = b.dataset.t; drawHome(); });
     $$('[data-it]').forEach(b => b.onclick = () => openItem(b.dataset.it));
+    if (S.tab === 'kelas') thread($('#kb-box'), '');
+  }
+
+  /* ---------- Pengumuman & diskusi kelas ---------- */
+  const rich = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow">$1</a>').replace(/\n/g, '<br>');
+  const ago = ms => { const d = (Date.now() - ms) / 60000; return d < 1 ? 'baru saja' : d < 60 ? Math.floor(d) + ' mnt lalu' : d < 1440 ? Math.floor(d / 60) + ' jam lalu' : new Date(ms).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); };
+  const SEEN = 'lms-kabar-seen';
+  async function thread(box, itemId) {
+    if (!box) return;
+    const q = itemId ? '?item=' + encodeURIComponent(itemId) : '';
+    let d; try { d = await api('kabar' + q); } catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
+    if (!itemId) { try { localStorage.setItem(SEEN, String(d.now || Date.now())); } catch (e) { /* */ } }
+    const av = p => `<span class="kb-av ${p.by}">${p.by === 'guru' ? '👩‍🏫' : esc((p.name || '?').charAt(0).toUpperCase())}</span>`;
+    const one = (p, child) => `<div class="kb-post ${child ? 'kb-rep' : ''} ${p.announce ? 'ann' : ''} ${p.pinned ? 'pin' : ''} ${p.by}">${av(p)}<div class="kb-b">
+      <div class="kb-h"><b>${esc(p.name)}</b>${p.by === 'guru' ? '<span class="kb-tag g">Guru</span>' : p.mine ? '<span class="kb-tag">Kamu</span>' : ''}${p.pinned ? '<span class="kb-tag pin">📌 Disematkan</span>' : ''}${p.announce ? '<span class="kb-tag ann">📢 Pengumuman</span>' : ''}<small>${ago(p.at)}${p.edited ? ' · diubah' : ''}</small>${p.mine ? `<button class="kb-x" data-del="${p.id}" title="Hapus">🗑</button>` : ''}</div>
+      <div class="kb-txt">${rich(p.body)}</div>
+      ${!child ? `${(p.replies || []).map(r => one(r, true)).join('')}${d.open ? `<button class="kb-reply" data-rep="${p.id}">↩ Balas${p.replies && p.replies.length ? ' · ' + p.replies.length + ' balasan' : ''}</button><form class="kb-rf hidden" data-rf="${p.id}"><textarea maxlength="1000" rows="2" placeholder="Tulis balasan…"></textarea><button class="btn sm">Kirim</button></form>` : ''}` : ''}</div></div>`;
+    box.innerHTML = `${d.open ? `<form class="kb-new" id="kb-new"><textarea maxlength="1000" rows="2" placeholder="${itemId ? 'Ada yang belum paham? Tanyakan di sini…' : 'Tulis pertanyaan atau pesan untuk kelas…'}"></textarea><div class="kb-new-f"><small class="muted">Sopan & saling menghargai ya 🙂 Guru bisa melihat semua tulisan.</small><button class="btn sm bl-go">Kirim ➤</button></div></form>`
+      : '<div class="note">🔒 Diskusi kelas sedang ditutup guru. Kamu tetap bisa membaca pengumuman.</div>'}
+      <div class="kb-list">${d.posts.length ? d.posts.map(p => one(p)).join('') : `<div class="bl-empty">💬<p>${itemId ? 'Belum ada pertanyaan di sini.' : 'Belum ada pengumuman atau diskusi.'}</p></div>`}</div>`;
+    const send = async (ta, extra) => {
+      const body = ta.value.trim(); if (!body) return toast('Tulis pesannya dulu.', 'bad');
+      const btn = ta.form.querySelector('button'); btn.disabled = true;
+      try { await api('kabar', Object.assign({ body, itemId: itemId || '' }, extra || {})); toast('Terkirim ✔'); thread(box, itemId); } catch (e) { btn.disabled = false; toast(e.message, 'bad'); }
+    };
+    const nf = $('#kb-new', box); if (nf) nf.onsubmit = e => { e.preventDefault(); send(nf.querySelector('textarea')); };
+    $$('[data-rep]', box).forEach(b => b.onclick = () => { const f = $(`[data-rf="${b.dataset.rep}"]`, box); f.classList.toggle('hidden'); f.querySelector('textarea').focus(); });
+    $$('[data-rf]', box).forEach(f => f.onsubmit = e => { e.preventDefault(); send(f.querySelector('textarea'), { parentId: +f.dataset.rf }); });
+    $$('[data-del]', box).forEach(b => b.onclick = async () => { if (!await confirmBox('Hapus tulisanmu ini?', 'Hapus')) return; try { await api('kabar/' + b.dataset.del + '/hapus', {}); thread(box, itemId); } catch (e) { toast(e.message, 'bad'); } });
   }
 
   /* ---------- 3. Materi & tugas ---------- */
@@ -123,7 +154,9 @@
         <div class="bl-text">${String(d.body || '').split(/\n{2,}/).map(p => `<div class="bl-p">${QT.rich(p)}</div>`).join('')}</div>
         ${(d.images || []).map(r => `<figure class="bl-fig" data-media="${esc(r)}">🖼 memuat gambar…</figure>`).join('')}
         ${(d.links || []).length ? `<div class="bl-links">${d.links.map(l => `<a class="btn soft" target="_blank" rel="noopener" href="${esc(l.u)}">🔗 ${esc(l.t || l.u)}</a>`).join('')}</div>` : ''}
-        <button class="btn lg bl-go" id="done" ${d.done ? 'disabled' : ''}>${d.done ? '✔ Sudah dipelajari' : '✔ Saya sudah mempelajari ini'}</button></article>`;
+        <button class="btn lg bl-go" id="done" ${d.done ? 'disabled' : ''}>${d.done ? '✔ Sudah dipelajari' : '✔ Saya sudah mempelajari ini'}</button></article>
+        <section class="bl-card kb-box"><h3 class="bl-h" style="margin-top:0">💬 Tanya-jawab materi ini</h3><div id="kb-item"></div></section>`;
+      thread($('#kb-item'), id);
       fillMedia(view);
       $('#done').onclick = async () => { try { await api('item/' + encodeURIComponent(id) + '/selesai', {}); toast('Hebat! Materi ditandai selesai. ⭐'); home(); } catch (e) { toast(e.message, 'bad'); } };
     } else {
@@ -135,7 +168,9 @@
         ${w.done.length ? `<h3 class="bl-h">Riwayat</h3><div class="bl-att">${w.done.map(x => `<div><span>Percobaan ${x.attempt}</span><small>${esc(tglJam(x.at))}</small><b>${x.score === null ? '✔ Terkirim' : fmtN(x.score)}</b>${x.needsReview ? '<small>menunggu koreksi guru</small>' : ''}</div>`).join('')}</div>` : ''}
         <div class="btns" style="margin-top:16px">${canStart ? `<button class="btn lg bl-go" id="start">${w.open !== null ? '▶ Lanjutkan Mengerjakan' : w.done.length ? '🔁 Kerjakan Lagi' : '🚀 Mulai Mengerjakan'}</button>` : '<div class="note">Kesempatan mengerjakan sudah habis.</div>'}
           ${d.canReview ? '<button class="btn soft lg" id="rev">💡 Lihat Pembahasan</button>' : ''}</div>
-        ${left !== null && w.open === null && left > 0 && w.done.length ? `<p class="small muted">Sisa ${left} kesempatan. Nilai yang dipakai adalah nilai terbaikmu.</p>` : ''}</div>`;
+        ${left !== null && w.open === null && left > 0 && w.done.length ? `<p class="small muted">Sisa ${left} kesempatan. Nilai yang dipakai adalah nilai terbaikmu.</p>` : ''}</div>
+        <section class="bl-card kb-box"><h3 class="bl-h" style="margin-top:0">💬 Tanya guru tentang tugas ini</h3><div id="kb-item"></div></section>`;
+      thread($('#kb-item'), id);
       if ($('#start')) $('#start').onclick = () => startTask(d);
       if ($('#rev')) $('#rev').onclick = () => review(d);
     }

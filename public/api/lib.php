@@ -209,6 +209,24 @@ function schema() {
       views INT NOT NULL DEFAULT 0,
       UNIQUE KEY tcs (tenant_id, class_id, student_id)
     )$e",
+    "CREATE TABLE IF NOT EXISTS class_posts (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      tenant_id INT UNSIGNED NOT NULL,
+      class_id VARCHAR(64) NOT NULL,
+      item_id VARCHAR(64) NOT NULL DEFAULT '',
+      parent_id INT UNSIGNED NOT NULL DEFAULT 0,
+      author_type VARCHAR(8) NOT NULL,
+      author_id VARCHAR(64) NOT NULL,
+      author_name VARCHAR(120) NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      announce TINYINT NOT NULL DEFAULT 0,
+      pinned TINYINT NOT NULL DEFAULT 0,
+      hidden TINYINT NOT NULL DEFAULT 0,
+      at_ms BIGINT NOT NULL DEFAULT 0,
+      edited_ms BIGINT NOT NULL DEFAULT 0,
+      INDEX tc (tenant_id, class_id, at_ms),
+      INDEX par (parent_id)
+    )$e",
     "CREATE TABLE IF NOT EXISTS login_fails (
       k VARCHAR(190) NOT NULL PRIMARY KEY,
       n INT NOT NULL DEFAULT 0,

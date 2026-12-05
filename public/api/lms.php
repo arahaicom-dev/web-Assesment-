@@ -137,6 +137,48 @@ function lms_questions($tid, $it) {
   return array($out, $qs);
 }
 
+/* ---------- Pengumuman & Diskusi kelas ---------- */
+function kabar_ready() { if (!has_table(db(), 'class_posts')) migrate(); }
+/** bersihkan teks kiriman: buang karakter kontrol, batasi panjang, samarkan kata kasar */
+function kabar_clean($s, $max = 1500) {
+  $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace("\r", '', (string)$s));
+  $s = trim(preg_replace("/\n{4,}/", "\n\n\n", $s));
+  if (function_exists('mb_substr')) $s = mb_substr($s, 0, $max, 'UTF-8'); else $s = substr($s, 0, $max);
+  $bad = 'anjing|anjir|bangsat|babi|kontol|memek|goblok|goblog|tolol|bego|kampret|brengsek|jancok|jancuk|cok|asu|ngentot|entot|bajingan|keparat|setan|sialan|idiot|tai|taik|pepek|lonte|pelacur|bencong';
+  return preg_replace_callback('/(?<![\p{L}\p{N}])(' . $bad . ')(?![\p{L}\p{N}])/iu', function ($m) { preg_match('/^./u', $m[1], $f); return $f[0] . str_repeat('*', max(2, preg_match_all('/./u', $m[1]) - 1)); }, $s);
+}
+function kabar_row($r, $sid = null) {
+  return array('id' => (int)$r['id'], 'itemId' => $r['item_id'], 'parentId' => (int)$r['parent_id'], 'by' => $r['author_type'], 'authorId' => $r['author_id'], 'name' => $r['author_name'],
+    'body' => $r['body'], 'announce' => (bool)$r['announce'], 'pinned' => (bool)$r['pinned'], 'hidden' => (bool)$r['hidden'], 'at' => (int)$r['at_ms'], 'edited' => (int)$r['edited_ms'],
+    'mine' => $sid !== null && $r['author_type'] === 'siswa' && (string)$r['author_id'] === (string)$sid);
+}
+/** daftar utas (utama + balasan). $item: null = semua, '' = hanya utas kelas, 'id' = utas di satu materi/tugas */
+function kabar_list($tid, $cid, $item, $student = null, $limit = 80) {
+  kabar_ready();
+  $w = 'tenant_id = ? AND class_id = ? AND parent_id = 0'; $a = array($tid, $cid);
+  if ($item !== null) { $w .= ' AND item_id = ?'; $a[] = $item; }
+  if ($student !== null) $w .= ' AND hidden = 0';
+  $roots = rows("SELECT * FROM class_posts WHERE $w ORDER BY pinned DESC, at_ms DESC LIMIT " . (int)$limit, $a);
+  if (!$roots) return array();
+  $ids = array_map(function ($r) { return (int)$r['id']; }, $roots);
+  $rep = array(); $ph = implode(',', array_fill(0, count($ids), '?'));
+  foreach (rows("SELECT * FROM class_posts WHERE tenant_id = ? AND parent_id IN ($ph)" . ($student !== null ? ' AND hidden = 0' : '') . ' ORDER BY at_ms ASC', array_merge(array($tid), $ids)) as $r) $rep[(int)$r['parent_id']][] = kabar_row($r, $student);
+  $out = array();
+  foreach ($roots as $r) { $o = kabar_row($r, $student); $o['replies'] = isset($rep[$o['id']]) ? array_slice($rep[$o['id']], -60) : array(); $out[] = $o; }
+  return $out;
+}
+function kabar_add($tid, $cid, $item, $parent, $type, $aid, $name, $body, $announce = 0, $pinned = 0) {
+  q('INSERT INTO class_posts (tenant_id, class_id, item_id, parent_id, author_type, author_id, author_name, body, announce, pinned, at_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    array($tid, $cid, (string)$item, (int)$parent, $type, (string)$aid, str_cut($name, 120), $body, $announce ? 1 : 0, $pinned ? 1 : 0, now_ms()));
+  return (int)db()->lastInsertId();
+}
+/** pengumuman terbaru suatu kelas (untuk beranda siswa & portal orang tua) */
+function kabar_announcements($tid, $cid, $n = 3) {
+  if (!has_table(db(), 'class_posts')) return array();
+  $o = array(); foreach (rows("SELECT * FROM class_posts WHERE tenant_id = ? AND class_id = ? AND parent_id = 0 AND announce = 1 AND hidden = 0 AND item_id = '' ORDER BY pinned DESC, at_ms DESC LIMIT " . (int)$n, array($tid, $cid)) as $r) $o[] = kabar_row($r);
+  return $o;
+}
+
 function lms_route($route, $seg, $method, $body) {
   if (!$seg || ($seg[0] !== 'siswa' && $seg[0] !== 'lms')) return;
   if (!has_table(db(), 'lms_work') || !has_table(db(), 'lms_views')) lms_migrate();
@@ -185,7 +227,9 @@ function lms_route($route, $seg, $method, $body) {
       usort($items, function ($a, $b) { return strcmp((string)$b['created'], (string)$a['created']); });
       $subjects = array(); foreach ($used as $id => $_) if (isset($subs[$id])) $subjects[] = array('id' => $id, 'name' => $subs[$id]);
       out(array('student' => array('name' => prop($me['st'], 'name', ''), 'nis' => prop($me['st'], 'nis', '')), 'className' => prop($me['cls'], 'name', ''),
-        'schoolName' => $set ? prop($set, 'schoolName', '') : '', 'subjects' => $subjects, 'items' => $items));
+        'schoolName' => $set ? prop($set, 'schoolName', '') : '', 'subjects' => $subjects, 'items' => $items,
+        'kabar' => array('pengumuman' => kabar_announcements($tid, $me['cid'], 3), 'open' => !prop($me['cls'], 'diskusiOff'),
+          'terakhir' => has_table(db(), 'class_posts') ? (int)(one("SELECT MAX(at_ms) t FROM class_posts WHERE tenant_id = ? AND class_id = ? AND item_id = '' AND hidden = 0 AND NOT (author_type = 'siswa' AND author_id = ?)", array($tid, $me['cid'], $me['sid']))['t']) : 0)));
     }
     // gambar di materi
     if ($act === 'media' && isset($seg[2]) && $method === 'GET') {
@@ -194,6 +238,39 @@ function lms_route($route, $seg, $method, $body) {
       if (!$ok) bad(404, 'Gambar tidak ditemukan.');
       $m = media_get($tid, $id); if (!$m) bad(404, 'Gambar tidak ditemukan.');
       out(array('data' => $m['data']));
+    }
+    // Pengumuman & diskusi kelas
+    if ($act === 'kabar') {
+      $open = !prop($me['cls'], 'diskusiOff');
+      $sub = isset($seg[2]) ? $seg[2] : '';
+      if ($sub === '' && $method === 'GET') {
+        $item = (string)clean_id(isset($_GET['item']) ? $_GET['item'] : '');
+        if ($item !== '' && !lms_item_visible(lms_doc($tid, 'lmsItems', $item), $me['cid'], $me['sid'])) bad(404, 'Tidak ditemukan.');
+        out(array('posts' => kabar_list($tid, $me['cid'], $item, $me['sid'], 60), 'open' => $open, 'now' => now_ms()));
+      }
+      if ($sub === '' && $method === 'POST') {
+        if (!$open) bad(403, 'Guru sedang menutup diskusi kelas ini.');
+        kabar_ready();
+        $txt = kabar_clean(prop($body, 'body', ''), 1000); if ($txt === '') bad(400, 'Tulis pesannya dulu.');
+        $n = one('SELECT COUNT(*) n FROM class_posts WHERE tenant_id = ? AND author_type = ? AND author_id = ? AND at_ms > ?', array($tid, 'siswa', $me['sid'], now_ms() - 600000));
+        if ((int)$n['n'] >= 15) bad(429, 'Kamu terlalu sering mengirim. Tunggu sebentar ya.');
+        $item = (string)clean_id(prop($body, 'itemId', '')); $par = (int)prop($body, 'parentId', 0);
+        if ($par) {
+          $p = one('SELECT id, item_id, hidden, parent_id FROM class_posts WHERE tenant_id = ? AND class_id = ? AND id = ?', array($tid, $me['cid'], $par));
+          if (!$p || (int)$p['hidden'] || (int)$p['parent_id']) bad(404, 'Utas tidak ditemukan.');
+          $item = $p['item_id'];
+        } elseif ($item !== '' && !lms_item_visible(lms_doc($tid, 'lmsItems', $item), $me['cid'], $me['sid'])) bad(404, 'Materi tidak ditemukan.');
+        $id = kabar_add($tid, $me['cid'], $item, $par, 'siswa', $me['sid'], prop($me['st'], 'name', 'Siswa'), $txt);
+        out(array('ok' => true, 'id' => $id));
+      }
+      if ($sub !== '' && isset($seg[3]) && $seg[3] === 'hapus' && $method === 'POST') {
+        kabar_ready();
+        $r = one('SELECT id, author_type, author_id FROM class_posts WHERE tenant_id = ? AND class_id = ? AND id = ?', array($tid, $me['cid'], (int)$sub));
+        if (!$r || $r['author_type'] !== 'siswa' || (string)$r['author_id'] !== (string)$me['sid']) bad(403, 'Kamu hanya bisa menghapus tulisanmu sendiri.');
+        q('DELETE FROM class_posts WHERE tenant_id = ? AND (id = ? OR parent_id = ?)', array($tid, (int)$sub, (int)$sub));
+        out(array('ok' => true));
+      }
+      bad(404, 'Tidak ditemukan.');
     }
     if ($act === 'item' && isset($seg[2])) {
       $it = lms_doc($tid, 'lmsItems', clean_id($seg[2]));
@@ -279,6 +356,61 @@ function lms_route($route, $seg, $method, $body) {
   $u = auth(); $tid = tenant_of($u);
   $act = isset($seg[1]) ? $seg[1] : '';
   $canItem = function ($it) use ($u) { return $u['role'] === 'admin' || !prop($it, 'ownerId') || (int)prop($it, 'ownerId') === (int)$u['id']; };
+  // Pengumuman & diskusi (guru)
+  if ($act === 'kabar') {
+    kabar_ready();
+    $sub = isset($seg[2]) ? $seg[2] : '';
+    $clsOk = function ($cid) use ($tid) { return (bool)lms_doc($tid, 'classes', $cid); };
+    if ($sub === '' && $method === 'GET') {
+      $cid = clean_id(isset($_GET['classId']) ? $_GET['classId'] : ''); if (!$clsOk($cid)) bad(404, 'Kelas tidak ditemukan.');
+      out(array('posts' => kabar_list($tid, $cid, null, null, 120), 'me' => (string)$u['id'], 'now' => now_ms()));
+    }
+    // jumlah tulisan siswa baru sejak waktu tertentu, per kelas
+    if ($sub === 'baru' && $method === 'GET') {
+      // seen = {"*": ms, "<kelas>": ms} → waktu terakhir guru membuka diskusi tiap kelas
+      $seen = json_decode(isset($_GET['seen']) ? (string)$_GET['seen'] : '', true); if (!is_array($seen)) $seen = array('*' => isset($_GET['since']) ? (int)$_GET['since'] : 0);
+      $def = isset($seen['*']) ? (int)$seen['*'] : 0; $min = $def; foreach ($seen as $v) $min = min($min, (int)$v);
+      $by = array(); $tot = 0;
+      foreach (rows("SELECT class_id, at_ms FROM class_posts WHERE tenant_id = ? AND author_type = 'siswa' AND hidden = 0 AND at_ms > ? ORDER BY at_ms DESC LIMIT 2000", array($tid, $min)) as $r) {
+        $lim = isset($seen[$r['class_id']]) ? (int)$seen[$r['class_id']] : $def; if ((int)$r['at_ms'] <= $lim) continue;
+        $by[$r['class_id']] = (isset($by[$r['class_id']]) ? $by[$r['class_id']] : 0) + 1; $tot++;
+      }
+      out(array('total' => $tot, 'byClass' => (object)$by, 'now' => now_ms()));
+    }
+    if ($sub === '' && $method === 'POST') {
+      require_active($u);
+      $txt = kabar_clean(prop($body, 'body', ''), 3000); if ($txt === '') bad(400, 'Tulis isinya dulu.');
+      $par = (int)prop($body, 'parentId', 0); $made = array();
+      if ($par) {
+        $p = one('SELECT * FROM class_posts WHERE tenant_id = ? AND id = ? AND parent_id = 0', array($tid, $par)); if (!$p) bad(404, 'Utas tidak ditemukan.');
+        $made[] = kabar_add($tid, $p['class_id'], $p['item_id'], $par, 'guru', $u['id'], $u['name'], $txt);
+      } else {
+        $cids = array_values(array_unique(array_map('clean_id', (array)prop($body, 'classIds', array()))));
+        if (!$cids) bad(400, 'Pilih minimal satu kelas.'); if (count($cids) > 40) $cids = array_slice($cids, 0, 40);
+        foreach ($cids as $cid) if ($clsOk($cid)) $made[] = kabar_add($tid, $cid, '', 0, 'guru', $u['id'], $u['name'], $txt, prop($body, 'announce') ? 1 : 0, prop($body, 'pinned') ? 1 : 0);
+        if (!$made) bad(404, 'Kelas tidak ditemukan.');
+      }
+      out(array('ok' => true, 'ids' => $made));
+    }
+    if ($sub !== '' && $method === 'POST') {
+      require_active($u);
+      $r = one('SELECT * FROM class_posts WHERE tenant_id = ? AND id = ?', array($tid, (int)$sub)); if (!$r) bad(404, 'Tulisan tidak ditemukan.');
+      $mineOrStudent = $r['author_type'] === 'siswa' || (string)$r['author_id'] === (string)$u['id'] || $u['role'] === 'admin';
+      $a = (string)prop($body, 'act', '');
+      if ($a === 'pin' || $a === 'unpin') { if ((int)$r['parent_id']) bad(400, 'Hanya utas utama yang bisa disematkan.'); q('UPDATE class_posts SET pinned = ? WHERE id = ?', array($a === 'pin' ? 1 : 0, $r['id'])); }
+      elseif ($a === 'hide' || $a === 'show') q('UPDATE class_posts SET hidden = ? WHERE id = ?', array($a === 'hide' ? 1 : 0, $r['id']));
+      elseif ($a === 'edit') {
+        if ($r['author_type'] !== 'guru' || (string)$r['author_id'] !== (string)$u['id']) bad(403, 'Hanya penulisnya yang bisa mengubah.');
+        $txt = kabar_clean(prop($body, 'body', ''), 3000); if ($txt === '') bad(400, 'Isi tidak boleh kosong.');
+        q('UPDATE class_posts SET body = ?, edited_ms = ? WHERE id = ?', array($txt, now_ms(), $r['id']));
+      } elseif ($a === 'hapus') {
+        if (!$mineOrStudent) bad(403, 'Tulisan guru lain hanya bisa dihapus oleh admin sekolah.');
+        q('DELETE FROM class_posts WHERE tenant_id = ? AND (id = ? OR parent_id = ?)', array($tid, $r['id'], $r['id']));
+      } else bad(400, 'Aksi tidak dikenal.');
+      out(array('ok' => true));
+    }
+    bad(404, 'Tidak ditemukan.');
+  }
   // kode kelas untuk siswa
   if ($act === 'kode-kelas' && $method === 'POST') {
     require_active($u);

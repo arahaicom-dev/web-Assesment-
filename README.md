@@ -136,6 +136,14 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Pengumuman & Diskusi kelas (v5.33)
+
+- Menu baru **Utama → Pengumuman & Diskusi**. Guru menulis **📢 pengumuman** (bisa ke beberapa kelas sekaligus, bisa **📌 disematkan**) atau **💬 mengajak diskusi**, lengkap dengan templat cepat dan opsi langsung **membagikan ke grup WhatsApp**.
+- Siswa melihat pengumuman di atas beranda **Kelas Online**, plus tab baru **💬 Kelas** (titik merah bila ada tulisan baru) untuk bertanya dan membalas. Di setiap materi/tugas ada kolom **Tanya-jawab** khusus.
+- Guru melihat semua tulisan per kelas (filter: pengumuman, dari siswa, di materi/tugas), peringatan **"pertanyaan belum dibalas"**, lencana **"N baru"** di menu, dan jumlah tulisan baru di tiap tombol kelas. Halaman memperbarui diri tiap 20 detik.
+- Moderasi: sembunyikan/tampilkan tulisan siswa, hapus, ubah tulisan sendiri, dan sakelar **"Siswa boleh bertanya & membalas"** per kelas. Kata kasar otomatis disamarkan, siswa dibatasi 15 kiriman per 10 menit dan hanya bisa menghapus tulisannya sendiri.
+- Pengumuman juga tampil di **Portal Orang Tua**. Saat data sekolah dipisah per guru, pengumuman & diskusi kelasnya ikut disalin.
+
 ## Portal Orang Tua + kirim lewat WhatsApp (v5.32)
 
 - Menu baru **Utama → Portal Orang Tua**. Setiap murid otomatis punya **tautan rahasia** (`ortu.html#…`) — orang tua tidak perlu login dan hanya bisa melihat data anaknya (hanya-baca).

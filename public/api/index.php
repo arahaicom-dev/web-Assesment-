@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.32.0');
+define('APP_VERSION', '5.33.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -39,7 +39,7 @@ try {
     $base = array('ok' => true, 'mode' => 'server', 'backend' => 'php', 'saas' => true, 'version' => APP_VERSION);
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
-      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links')) migrate();
+      if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts')) migrate();
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -706,6 +706,14 @@ try {
             $wc = has_column($pdo, 'lms_work', 'violations') ? ', violations' : '';
             q("INSERT INTO lms_work (tenant_id, item_id, student_id, attempt, answers, result, score, started_ms, submitted_at$wc) SELECT ?, item_id, student_id, attempt, answers, result, score, started_ms, submitted_at$wc FROM lms_work WHERE tenant_id = ? AND item_id IN ($ph)", array_merge(array($nt, $id), $lids));
             q("INSERT INTO lms_views (tenant_id, item_id, student_id, viewed_at, done) SELECT ?, item_id, student_id, viewed_at, done FROM lms_views WHERE tenant_id = ? AND item_id IN ($ph)", array_merge(array($nt, $id), $lids)); }
+          if ($clsIds && has_table($pdo, 'class_posts')) { // pengumuman & diskusi kelas ikut disalin (id baru, balasan tetap tersambung)
+            $ph = implode(',', array_fill(0, count($clsIds), '?')); $map = array();
+            foreach (rows("SELECT * FROM class_posts WHERE tenant_id = ? AND class_id IN ($ph) ORDER BY parent_id ASC, id ASC", array_merge(array($id), $clsIds)) as $cp) {
+              $par = (int)$cp['parent_id']; if ($par && !isset($map[$par])) continue;
+              q('INSERT INTO class_posts (tenant_id, class_id, item_id, parent_id, author_type, author_id, author_name, body, announce, pinned, hidden, at_ms, edited_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                array($nt, $cp['class_id'], $cp['item_id'], $par ? $map[$par] : 0, $cp['author_type'], $cp['author_id'], $cp['author_name'], $cp['body'], $cp['announce'], $cp['pinned'], $cp['hidden'], $cp['at_ms'], $cp['edited_ms']));
+              if (!$par) $map[(int)$cp['id']] = (int)$pdo->lastInsertId();
+            } }
           if (has_table($pdo, 'games')) q('UPDATE games SET tenant_id = ? WHERE tenant_id = ? AND created_by = ?', array($nt, $id, $uid)); // riwayat kuis ikut guru pembuatnya
           // mapel akun = mapel pilihan + mapel dari data sisa yang ikut
           $acc = $sids; foreach (array_keys($pick['subjects']) as $sj) if (!in_array($sj, $acc, true) && $leftTo === $uid) $acc[] = $sj;
@@ -1003,7 +1011,7 @@ try {
       'tahunAjaran' => prop($set, 'tahunAjaran', ''), 'semester' => prop($set, 'semester', ''), 'kktp' => $kktp,
       'ringkas' => array('rata' => $vals ? round(array_sum($vals) / count($vals), 1) : null, 'jumlahNilai' => count($vals), 'tuntas' => count(array_filter($nilai, function ($x) { return $x['tuntas']; })),
         'hadir' => $hadir, 'tugasBelum' => count(array_filter($tugas, function ($x) { return !$x['selesai']; }))),
-      'nilai' => array_slice($nilai, 0, 60), 'absen' => array_slice($absen, 0, 20), 'tugas' => array_slice($tugas, 0, 40), 'rapor' => $rapor, 'diperbarui' => date('c')));
+      'nilai' => array_slice($nilai, 0, 60), 'absen' => array_slice($absen, 0, 20), 'tugas' => array_slice($tugas, 0, 40), 'rapor' => $rapor, 'pengumuman' => array_map(function ($x) { return array('isi' => $x['body'], 'guru' => $x['name'], 'at' => $x['at'], 'pinned' => $x['pinned']); }, kabar_announcements($tid, $cid, 8)), 'diperbarui' => date('c')));
   }
 
   /* ---------- Murid: status ujian setelah ditutup (tanpa token) ---------- */
