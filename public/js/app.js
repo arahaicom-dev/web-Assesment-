@@ -275,6 +275,7 @@ B. VII B</pre></div></div></div>
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
     archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
     sprout: '<path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 14c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/>',
@@ -354,6 +355,7 @@ B. VII B</pre></div></div></div>
     { href: 'arsip', ic: '🗄️', sv: 'archive', label: 'Arsip & Naik Kelas', tag: 'Baru', admin: true },
     { group: 'Akun & Pengaturan' },
     { href: 'akun', ic: '👤', sv: 'user', label: 'Akun Saya', server: true },
+    { href: 'riwayat', ic: '🕘', sv: 'history', label: 'Riwayat Perubahan', server: true, tag: 'Baru' },
     { href: 'langganan', ic: '💳', sv: 'card', label: 'Langganan', saas: true },
     { href: 'pengaturan', ic: '🎨', sv: 'sliders', label: 'Pengaturan & Tema' },
     { href: 'istilah', ic: '📖', sv: 'swap', label: 'Istilah Lama → Baru' },
@@ -537,6 +539,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'panduan-soal') out = viewGuide(parts[1]);
       else if (r === 'pengaturan') out = viewSettings();
       else if (r === 'akun' && S.mode === 'server') out = viewAccount();
+      else if (r === 'riwayat' && S.mode === 'server') out = viewRiwayat(parts[1] || '');
       else if ((r === 'langganan' || /^langganan\?/.test(r)) && S.saas) out = viewBilling();
       else if (r === 'kuis') out = parts[1] ? viewGameHost(parts[1]) : viewGames();
       else if (r === 'pantau' && parts[1] === 'live' && parts[2] && S.mode === 'server') out = viewLiveBoard(parts[2]);
@@ -1169,7 +1172,7 @@ B. VII B</pre></div></div></div>
       <div class="grid" style="grid-template-columns: minmax(0,1.6fr) minmax(280px,1fr); align-items:start" id="asm-grid">
         <div class="card">
           <div class="card-head"><h3>Daftar Nilai</h3>
-            <div class="btns no-print">${nonKog || !can ? '' : '<button class="btn soft sm" data-act="paste">📋 Tempel dari Excel</button><button class="btn ghost sm" data-act="fill">Isi Semua</button>'}<button class="btn soft sm" data-act="xls">⬇ Excel</button><button class="btn ghost sm" data-act="print">🖨</button></div></div>
+            <div class="btns no-print">${S.mode === 'server' ? `<a class="btn ghost sm" href="#/riwayat/${a.id}" title="Siapa mengubah nilai & kapan">🕘 Riwayat</a>` : ''}${nonKog || !can ? '' : '<button class="btn soft sm" data-act="paste">📋 Tempel dari Excel</button><button class="btn ghost sm" data-act="fill">Isi Semua</button>'}<button class="btn soft sm" data-act="xls">⬇ Excel</button><button class="btn ghost sm" data-act="print">🖨</button></div></div>
           ${cls.students.length ? `<div class="table-wrap"><table id="score-table"><thead><tr><th class="num">No</th><th>NIS</th><th class="sticky-col">Nama Murid</th>${head}${q ? '<th>Online</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
           <p class="small muted no-print">Nilai tersimpan otomatis. Tekan <span class="kbd">Enter</span> untuk pindah ke murid berikutnya. ${showRemed ? `Nilai remedial dibatasi maksimal KKTP (${s.settings.kktp}) — bisa diubah di Pengaturan.` : ''}</p>` : '<div class="empty">Kelas ini belum memiliki murid. <a href="#/data">Tambah murid</a>.</div>'}
         </div>
@@ -2297,12 +2300,14 @@ B. VII B</pre></div></div></div>
           <div class="btns"><button class="btn soft sm" data-act="onb-show">🚀 Tampilkan Langkah Awal</button><a class="btn ghost sm" href="privasi.html" target="_blank" rel="noopener">🔒 Kebijakan Privasi</a></div></div>
         <div class="card"><h2>💾 Data</h2>
           <p class="small muted">${S.mode === 'server' ? 'Data tersimpan di <b>database MySQL</b> server dan bisa dibuka dari perangkat mana pun setelah login. Tetap ekspor cadangan secara berkala.' : 'Semua data tersimpan di browser perangkat ini. Ekspor cadangan secara berkala atau untuk memindahkan ke perangkat lain.'}</p>
-          <div class="btns"><button class="btn" data-act="export">⬇ Ekspor Cadangan (.json)</button>${isAdmin() ? '<button class="btn soft" data-act="import">⬆ Pulihkan dari Cadangan</button>' : ''}<button class="btn ghost" data-act="demo">Muat Data Contoh</button>${isAdmin() ? '<button class="btn danger" data-act="reset">Hapus Semua Data</button>' : ''}</div>
+          <div class="btns"><button class="btn" data-act="zip">📦 Ekspor Data Lengkap (ZIP + Excel)</button><button class="btn soft" data-act="export">⬇ Ekspor Cadangan (.json)</button>${isAdmin() ? '<button class="btn soft" data-act="import">⬆ Pulihkan dari Cadangan</button>' : ''}<button class="btn ghost" data-act="demo">Muat Data Contoh</button>${isAdmin() ? '<button class="btn danger" data-act="reset">Hapus Semua Data</button>' : ''}</div>
+          ${S.mode === 'server' && isAdmin() ? '<div id="bk-box" class="bk-box"></div>' : ''}
           ${S.mode === 'server' && localData() && isAdmin() ? `<div class="note" style="margin-top:12px">Ditemukan data lama yang tersimpan di browser ini (${localData().classes.length} kelas, ${localData().assessments.length} asesmen). <button class="btn sm" data-act="migrate">⬆ Pindahkan ke Server</button></div>` : ''}
         </div>
       </div></div>`,
       mount(v) {
         if (window.innerWidth < 1000) $('#set-grid', v).style.gridTemplateColumns = '1fr';
+        if ($('#bk-box', v)) drawBackups($('#bk-box', v));
         if (window.MenuFx) {
           const upd = () => { const pr = MenuFx.prefs(); pr.anim = $('#fx-anim', v).checked; pr.sound = $('#fx-sound', v).checked; pr.vol = +$('#fx-vol', v).value; MenuFx.save(pr); };
           $('#fx-anim', v).onchange = upd; $('#fx-sound', v).onchange = upd; $('#fx-vol', v).onchange = () => { upd(); MenuFx.chime('coba'); };
@@ -2327,6 +2332,7 @@ B. VII B</pre></div></div></div>
         'fx-try': () => window.MenuFx && MenuFx.play('pengaturan-' + Date.now(), '✨', 'Efek Menu'),
         preset: el => { const p = S.PRESETS.find(x => x.id === el.dataset.id); Object.assign(t, { preset: p.id, h: p.h, s: p.s }, p.mode ? { mode: p.mode } : {}); applyTheme(); S.save(); keepScroll(); },
         export: () => download('asesmen-merdeka-cadangan-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(s, (k, v) => k && k[0] === '_' ? undefined : v, 1), 'application/json'),
+        zip: () => exportZip(),
         import: async () => {
           const f = await pickFile('.json,application/json'); if (!f) return;
           try {
@@ -2404,6 +2410,7 @@ B. VII B</pre></div></div></div>
           <div id="user-list" class="muted small">Memuat…</div></div>` : `<div class="card"><h2>Langganan Pribadi</h2>
           <p class="small" style="margin-top:0">Akun ini untuk <b>Anda sendiri</b>${(me.mapel || []).length ? ` dengan mapel <b>${esc((me.mapel || []).map(id => (S.subj(id) || {}).name).filter(Boolean).join(', ') || '—')}</b>` : ''}. Data kelas, soal, dan nilai Anda terpisah dari guru lain.</p>
           <p class="small muted">🔐 Satu akun bisa dipakai di <b>maksimal 2 perangkat</b> (mis. HP dan laptop). Masuk di perangkat ketiga otomatis mengeluarkan perangkat terlama.</p></div>`}
+<div class="card" style="grid-column:1/-1" id="sec-card"><p class="muted small">Memuat pengaturan keamanan…</p></div>
         ${me.role === 'admin' ? `<div class="card" style="grid-column:1/-1"><div class="card-head"><h2>🔗 Integrasi e-Rapor</h2><span class="pill" id="er-state">memeriksa…</span></div>
           <p class="small" style="margin-top:0">Aplikasi e-Rapor dapat mengambil <b>data kelas & murid</b>, <b>nilai akhir + deskripsi capaian</b>, dan <b>kehadiran</b> dari akun ini memakai <b>Kunci API</b>. Hanya-baca: e-Rapor tidak bisa mengubah data di sini.</p>
           <div class="btns"><button class="btn" data-act="er-key">🔑 Buat Kunci API baru</button><button class="btn soft" data-act="er-push">🔄 Kirim nilai semua kelas sekarang</button><button class="btn ghost" data-act="er-off">Matikan kunci</button></div>
@@ -2418,6 +2425,7 @@ B. VII B</pre></div></div></div>
       </div>`,
       async mount(v) {
         if (window.innerWidth < 1000) $('#acc-grid', v).style.gridTemplateColumns = '1fr';
+        const sc = $('#sec-card', v); if (sc) drawSecurity(sc);
         const es = $('#er-state', v); if (es) S.api('erapor-key').then(r => { es.textContent = r.has ? '✅ Kunci aktif' : 'Belum ada kunci'; es.className = 'pill ' + (r.has ? 'ok' : ''); }).catch(() => { es.textContent = '–'; });
         const list = $('#user-list', v); if (!list) return;
         try {
@@ -2635,13 +2643,47 @@ B. VII B</pre></div></div></div>
       try {
         if (mode === 'setup') await S.setup({ schoolName: val('#au-school'), name: val('#au-name'), username: val('#au-user'), password: $('#au-pw', el).value });
         else if (mode === 'register') { const mp = $('#au-mapel', el).value === '__lain' ? val('#au-mapel2') : $('#au-mapel', el).value; if (!mp) throw new Error('Pilih mata pelajaran yang Anda ampu.'); await S.register({ schoolName: val('#au-school'), name: val('#au-name'), mapel: mp, email: val('#au-user'), phone: val('#au-phone'), password: $('#au-pw', el).value, ref: (() => { try { return localStorage.getItem('ref-code') || ''; } catch (e) { return ''; } })() }); try { localStorage.removeItem('ref-code'); } catch (e) { /* */ } }
-        else await S.login(val('#au-user'), $('#au-pw', el).value);
+        else {
+          const r = await S.login(val('#au-user'), $('#au-pw', el).value);
+          if (r && r.need2fa) { btn.disabled = false; return mfaStep(el, val('#au-user'), r); }
+        }
         el.remove(); document.body.classList.remove('auth-mode');
         if (/^#(daftar|masuk)$/.test(location.hash)) history.replaceState(null, '', '#/beranda');
         startApp();
         if (mode === 'register') toast('Selamat datang! Masa coba gratis Anda sudah aktif.');
       } catch (err) { btn.disabled = false; toast(err.message, 'bad'); }
     };
+  }
+
+  /** Langkah kedua login: kode 6 angka dari aplikasi autentikator (atau kode cadangan). */
+  function mfaStep(el, username, r) {
+    const card = $('#auth-form', el); if (!card) return;
+    const box = document.createElement('div'); box.className = 'mfa-step pop';
+    box.innerHTML = `<div class="mfa-ic">🔐</div><h2 style="margin:4px 0">Verifikasi dua langkah</h2>
+      <p class="small muted" style="margin:0 0 12px">Halo <b>${esc(r.name || '')}</b>. Buka aplikasi autentikator (Google Authenticator, Microsoft Authenticator, dll.) dan masukkan kode 6 angka untuk akun ini.</p>
+      <label class="field"><span id="mfa-lbl">Kode verifikasi</span><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="123 456" class="mfa-code"></label>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="mfa-rem"> Percayai perangkat ini selama 30 hari</label>
+      <button class="btn lg" id="mfa-go" style="width:100%">✔ Verifikasi & Masuk</button>
+      <div class="btns" style="justify-content:space-between;margin-top:10px"><a href="#" class="au-chip" id="mfa-bk">🧾 Pakai kode cadangan</a><a href="#" class="au-chip ghost" id="mfa-back">← Kembali</a></div>
+      <p class="small muted" style="margin-top:10px">HP hilang dan kode cadangan tidak ada? Hubungi pemilik aplikasi untuk mengatur ulang verifikasi dua langkah.</p>`;
+    card.style.display = 'none'; card.parentNode.insertBefore(box, card);
+    const fg = $('.au-forgot', el); if (fg) fg.style.display = 'none';
+    const inp = $('#mfa-code', box); inp.focus();
+    $('#mfa-bk', box).onclick = e => { e.preventDefault(); $('#mfa-lbl', box).textContent = 'Kode cadangan (8 karakter, mis. AB12-CD34)'; inp.removeAttribute('inputmode'); inp.placeholder = 'XXXX-XXXX'; inp.value = ''; inp.focus(); };
+    $('#mfa-back', box).onclick = e => { e.preventDefault(); box.remove(); card.style.display = ''; if (fg) fg.style.display = ''; };
+    const go = async () => {
+      const b = $('#mfa-go', box); if (b.disabled) return; b.disabled = true;
+      try {
+        const x = await S.login2fa(username, r.ticket, inp.value.trim(), $('#mfa-rem', box).checked);
+        el.remove(); document.body.classList.remove('auth-mode');
+        if (/^#(daftar|masuk)$/.test(location.hash)) history.replaceState(null, '', '#/beranda');
+        startApp();
+        if (x.backupLeft !== undefined) toast(`Masuk dengan kode cadangan. Sisa ${x.backupLeft} kode — buat kode baru di Akun Saya bila hampir habis.`, x.backupLeft < 3 ? 'bad' : '');
+      } catch (err) { b.disabled = false; toast(err.message, 'bad'); if (err.status === 410) { box.remove(); card.style.display = ''; } else { inp.select(); } }
+    };
+    $('#mfa-go', box).onclick = go;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    inp.oninput = () => { const d = inp.value.replace(/\D/g, ''); if (/^\d{6}$/.test(d) && !/[A-Za-z]/.test(inp.value)) go(); };
   }
 
   /* ================= Langganan (SaaS) ================= */
@@ -4682,6 +4724,230 @@ B. VII B</pre></div></div></div>
     });
   }
 
+  /* ---------- Riwayat perubahan, cadangan server & keamanan akun (v5.42) ---------- */
+  const RW_KIND = { nilai: ['📝', 'Nilai'], presensi: ['🗓️', 'Presensi'], rapor: ['📘', 'Data rapor'], data: ['👥', 'Data'], keamanan: ['🔐', 'Keamanan'], cadangan: ['💾', 'Cadangan'] };
+  const RW_PR = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa', T: 'Terlambat' };
+  const RW_DOC = { assessments: 'asesmen', classes: 'kelas', subjects: 'mapel', questionSets: 'paket soal', lmsItems: 'materi/tugas', presensi: 'presensi', jurnal: 'jurnal', raporx: 'data rapor', jadwal: 'jadwal', projek: 'projek', arsip: 'arsip', perangkat: 'perangkat ajar' };
+  const rwTime = ms => new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const rwDay = ms => new Date(ms).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const rwWhen = ms => ms ? new Date(ms).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+  function rwField(f) {
+    if (!f) return '';
+    if (f === 'ket') return 'keterangan';
+    const m = /^desc:(.+)$/.exec(f); if (m) { const sj = S.subj(m[1]); return 'deskripsi ' + (sj ? sj.name : 'mapel'); }
+    const n = f.split(':'); const lab = { wali: 'wali kelas', waliNip: 'NIP wali', tanggal: 'tanggal rapor', kepsek: 'kepala sekolah', sikap: 'sikap', ekskul: 'ekstrakurikuler', catatan: 'catatan wali', nis: 'NIS', nisn: 'NISN', name: 'nama' }[n[0]];
+    return (lab || n[0]) + (n[1] ? ' · ' + n[1] : '');
+  }
+  function rwVal(x, kind) {
+    if (x === null || x === undefined || x === '') return '<span class="muted">—</span>';
+    if (kind === 'presensi' && RW_PR[x]) return `<span class="pill ${(PR[x] || [])[1] || ''}">${RW_PR[x]}</span>`;
+    return esc(typeof x === 'number' ? fmtNum(x) : String(x));
+  }
+  const fmtNum = n => (Math.round(n * 100) / 100).toLocaleString('id-ID');
+  /** kalimat ringkas satu catatan */
+  function rwSentence(it) {
+    const who = `<b>${esc(it.user || 'Sistem')}</b>`, n = it.n;
+    if (it.kind === 'keamanan') return `${who} — ${esc(it.label)}`;
+    if (it.kind === 'cadangan') return `${who} — ${esc(it.label)}`;
+    if (it.act === 'hapus' && it.kind === 'data') { const x = it.extra || {}; return `${who} <span class="rw-del">menghapus ${esc(RW_DOC[x.jenis] || 'data')}</span> <b>${esc(it.label || '(tanpa judul)')}</b>${x.murid ? ` (${x.murid} murid)` : ''}`; }
+    if (it.act === 'hapus' && it.kind === 'nilai') return `${who} <span class="rw-del">menghapus semua nilai (${n} murid)</span> pada <b>${esc(it.label)}</b>`;
+    if (it.kind === 'nilai') return `${who} mengubah <b>${n} nilai</b> pada <b>${esc(it.label)}</b>`;
+    if (it.kind === 'presensi') return `${who} mengubah <b>${n} catatan presensi</b> — ${esc(it.label)}`;
+    if (it.kind === 'rapor') return `${who} mengubah <b>${n} isian</b> ${esc(it.label)}`;
+    if (it.kind === 'data') return `${who} mengubah <b>${n} data</b> kelas/murid`;
+    return `${who} — ${esc(it.label)}`;
+  }
+  function rwItem(it) {
+    const K = RW_KIND[it.kind] || ['•', it.kind];
+    const ch = it.changes || [];
+    return `<div class="rw-it ${it.act === 'hapus' ? 'del' : ''}" data-rw="${it.id}"><div class="rw-ic">${K[0]}</div><div class="rw-b">
+        <div class="rw-t">${rwSentence(it)}${it.cls ? ` <span class="pill">${esc(it.cls)}</span>` : ''}</div>
+        <div class="rw-m small muted">${rwTime(it.at)} · ${esc(it.dev || '')}${it.ip ? ' · IP ' + esc(it.ip) : ''}</div>
+        ${ch.length ? `<details class="rw-d"><summary>Lihat ${ch.length} perubahan</summary><div class="table-wrap"><table class="rw-tb"><thead><tr><th>Murid / isian</th><th>Sebelum</th><th></th><th>Sesudah</th></tr></thead><tbody>
+          ${ch.map(c => `<tr><td>${c.n ? esc(c.n) : c.s ? '<span class="muted">(murid terhapus)</span>' : ''}${c.f ? ` <small class="muted">${esc(rwField(c.f))}</small>` : ''}</td><td>${rwVal(c.o, it.kind)}</td><td class="muted">→</td><td>${rwVal(c.v, it.kind)}</td></tr>`).join('')}
+        </tbody></table></div></details>` : ''}</div></div>`;
+  }
+  function viewRiwayat(target) {
+    setTitle('🕘 Riwayat Perubahan', 'Siapa mengubah nilai, presensi, rapor, dan data — kapan dan dari perangkat apa');
+    renderCtx(false);
+    const f = { kind: '', user: '', from: '', to: '', q: '', target: target || '', page: 0 };
+    let items = [], total = 0, users = [], V = null;
+    const admin = S.user && S.user.role === 'admin';
+    const qs = extra => { const p = new URLSearchParams(); Object.entries(Object.assign({}, f, extra || {})).forEach(([k, v]) => { if (v !== '' && v !== null && v !== undefined) p.set(k, v); }); return 'riwayat?' + p.toString(); };
+    const draw = v => {
+      const box = $('#rw-list', v); if (!box) return;
+      if (!items.length) { box.innerHTML = `<div class="empty"><div class="em">🕘</div><p>Belum ada catatan${f.kind || f.q || f.from || f.user ? ' yang cocok dengan saringan' : ''}.</p><p class="small muted">Perubahan nilai, presensi, data rapor, murid, dan penghapusan data dicatat otomatis mulai versi 5.42.</p></div>`; $('#rw-more', v).classList.add('hidden'); return; }
+      let day = '', html = '';
+      items.forEach(it => { const d = rwDay(it.at); if (d !== day) { day = d; html += `<div class="rw-day">${esc(d)}</div>`; } html += rwItem(it); });
+      box.innerHTML = html;
+      $('#rw-count', v).textContent = `${total} catatan`;
+      $('#rw-more', v).classList.toggle('hidden', items.length >= total);
+    };
+    const load = async (v, more) => {
+      if (!more) { f.page = 0; items = []; }
+      try { const r = await S.api(qs()); total = r.total; items = items.concat(r.items); if (r.users && r.users.length) users = r.users; }
+      catch (e) { $('#rw-list', v).innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+      const us = $('#rw-user', v); if (us && users.length && us.options.length <= 1) us.innerHTML = '<option value="">Semua guru</option>' + users.map(u => `<option value="${u.id}">${esc(u.name || '(sistem)')}</option>`).join('');
+      draw(v);
+    };
+    const tl = target ? (S.asm(target) || {}).title : '';
+    return {
+      html: `${target ? `<div class="note" style="margin-bottom:12px">Menampilkan riwayat untuk <b>${esc(tl || 'data terpilih')}</b>. <a href="#/riwayat">Tampilkan semua</a></div>` : ''}
+        <div class="card rw-filter">
+          <div class="seg rw-kinds">${[['', 'Semua'], ['nilai', '📝 Nilai'], ['presensi', '🗓️ Presensi'], ['rapor', '📘 Rapor'], ['data', '👥 Kelas & murid'], ['hapus', '🗑 Dihapus'], ['keamanan', '🔐 Keamanan'], ['cadangan', '💾 Cadangan']].map(([k, l]) => `<button class="${f.kind === k ? 'on' : ''}" data-act="rw-k" data-k="${k}">${l}</button>`).join('')}</div>
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <label class="field" style="flex:2;min-width:180px"><span>Cari (judul, kelas, nama murid)</span><input id="rw-q" placeholder="mis. Sumatif, VII A, Dewi…"></label>
+            ${admin ? '<label class="field" style="flex:1;min-width:150px"><span>Guru</span><select id="rw-user"><option value="">Semua guru</option></select></label>' : ''}
+            <label class="field" style="flex:1;min-width:130px"><span>Dari tanggal</span><input type="date" id="rw-from"></label>
+            <label class="field" style="flex:1;min-width:130px"><span>Sampai</span><input type="date" id="rw-to"></label>
+            <button class="btn soft" data-act="rw-csv" style="margin-bottom:12px">⬇ Unduh (Excel)</button>
+          </div>
+          <p class="small muted" style="margin:0"><span id="rw-count"></span> · Catatan disimpan 2 tahun dan tidak bisa diubah atau dihapus oleh guru.</p>
+        </div>
+        <div id="rw-list" class="rw-list"><p class="muted">Memuat…</p></div>
+        <div style="text-align:center;margin:14px 0"><button class="btn ghost hidden" id="rw-more">Muat lebih banyak</button></div>`,
+      mount(v) {
+        load(v);
+        let tm; $('#rw-q', v).oninput = e => { clearTimeout(tm); tm = setTimeout(() => { f.q = e.target.value.trim(); load(v); }, 350); };
+        if ($('#rw-user', v)) $('#rw-user', v).onchange = e => { f.user = e.target.value; load(v); };
+        $('#rw-from', v).onchange = e => { f.from = e.target.value; load(v); };
+        $('#rw-to', v).onchange = e => { f.to = e.target.value; load(v); };
+        $('#rw-more', v).onclick = () => { f.page++; load(v, true); };
+        V = v;
+      },
+      actions: {
+        'rw-k': el => { f.kind = el.dataset.k; $$('.rw-kinds button', V).forEach(b => b.classList.toggle('on', b === el)); load(V); },
+        'rw-csv': async () => {
+          let r; try { r = await S.api(qs({ all: 1, page: 0 })); } catch (e) { return toast(e.message, 'bad'); }
+          const rows = [['Waktu', 'Guru', 'Jenis', 'Tindakan', 'Data', 'Kelas', 'Murid / isian', 'Sebelum', 'Sesudah', 'Perangkat', 'IP']];
+          const plain = x => x === null || x === undefined ? '' : (RW_PR[x] && typeof x === 'string' && x.length === 1 ? RW_PR[x] : String(x));
+          r.items.forEach(it => {
+            const base = [new Date(it.at).toLocaleString('id-ID'), it.user, (RW_KIND[it.kind] || ['', it.kind])[1], it.act, it.label, it.cls];
+            if (!it.changes.length) rows.push(base.concat(['', '', '', it.dev, it.ip]));
+            it.changes.forEach(c => rows.push(base.concat([(c.n || '') + (c.f ? ' (' + rwField(c.f) + ')' : ''), plain(c.o), plain(c.v), it.dev, it.ip])));
+          });
+          download('riwayat-perubahan-' + ymd(new Date()) + '.csv', '﻿' + rows.map(x => x.map(csvCell).join(';')).join('\r\n'), 'text/csv');
+        }
+      }
+    };
+  }
+  const csvCell = v => { const s = String(v === null || v === undefined ? '' : v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+  /* ----- ekspor data lengkap: ZIP (JSON cadangan + tabel Excel/CSV) ----- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  /** ZIP sederhana (tanpa kompresi) — terbuka di Windows, Mac, Android tanpa aplikasi tambahan. */
+  function makeZip(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    files.forEach(f => {
+      const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    const csz = central.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
+  }
+  function exportZip() {
+    const s = st(), g = s.settings || {}, tbl = rows => '﻿' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+    const cname = id => (S.cls(id) || {}).name || '', sname = id => (S.subj(id) || {}).name || '';
+    const murid = [['Kelas', 'No', 'NIS', 'NISN', 'Nama', 'L/P']];
+    s.classes.forEach(c => (c.students || []).forEach((m, i) => murid.push([c.name, i + 1, m.nis || '', m.nisn || '', m.name, m.jk || m.gender || ''])));
+    const nilai = [['Periode', 'Kelas', 'Mapel', 'Jenis', 'Asesmen', 'Tanggal', 'NIS', 'Nama', 'Nilai', 'Remedial', 'Catatan']];
+    s.assessments.forEach(a => { const c = S.cls(a.classId); const sc = s.scores[a.id] || {}; (c ? c.students : []).forEach(m => { const v = sc[m.id]; if (v === undefined || v === null || v === '') return; const o = typeof v === 'object' ? v : { score: v }; nilai.push([a.periode || '', cname(a.classId), sname(a.subjectId), (T[a.type] || {}).name || a.type, a.title, a.date || '', m.nis || '', m.name, o.score === undefined ? (o.cat || '') : o.score, o.remedial === undefined ? '' : o.remedial, o.note || '']); }); });
+    const pres = [['Tanggal', 'Kelas', 'NIS', 'Nama', 'Status', 'Keterangan']];
+    s.presensi.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach(d => { const c = S.cls(d.classId); (c ? c.students : []).forEach(m => { const k = (d.marks || {})[m.id]; if (!k) return; pres.push([d.date, c.name, m.nis || '', m.name, RW_PR[k] || k, (d.notes || {})[m.id] || '']); }); });
+    const json = JSON.stringify(s, (k, v) => k && k[0] === '_' ? undefined : v, 1);
+    const tglx = ymd(new Date());
+    const readme = `Ekspor data lengkap — ${g.schoolName || 'Asesmen Merdeka'}\r\nDibuat: ${new Date().toLocaleString('id-ID')}\r\n\r\nIsi:\r\n- cadangan-lengkap.json : seluruh data (kelas, murid, asesmen, nilai, bank soal, presensi, jurnal, rapor, arsip). Bisa dipulihkan lewat Pengaturan > Data > Pulihkan dari Cadangan.\r\n- murid.csv, nilai.csv, presensi.csv : tabel untuk dibuka di Microsoft Excel / Google Sheets (pemisah titik koma).\r\n\r\nSimpan file ini di tempat aman (Google Drive, flashdisk). File berisi data pribadi murid.\r\n`;
+    const blob = makeZip([{ name: 'cadangan-lengkap.json', data: json }, { name: 'murid.csv', data: tbl(murid) }, { name: 'nilai.csv', data: tbl(nilai) }, { name: 'presensi.csv', data: tbl(pres) }, { name: 'BACA-SAYA.txt', data: readme }]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'data-lengkap-' + String(g.schoolName || 'sekolah').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '') + '-' + tglx + '.zip';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast(`Ekspor selesai: ${murid.length - 1} murid, ${nilai.length - 1} nilai, ${pres.length - 1} presensi.`);
+  }
+
+  /* ----- cadangan di server (Pengaturan → Data) ----- */
+  const BK_KIND = { auto: ['🔄', 'Otomatis mingguan'], manual: ['💾', 'Manual'], pulih: ['🛟', 'Pengaman sebelum pemulihan'], naik: ['🎓', 'Sebelum naik kelas'] };
+  const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  async function drawBackups(box) {
+    box.innerHTML = '<p class="small muted">Memuat cadangan server…</p>';
+    let r; try { r = await S.api('cadangan'); } catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
+    box.innerHTML = `<div class="bk-head"><h3 style="margin:0">☁️ Cadangan di Server</h3><button class="btn sm" id="bk-new">+ Buat Cadangan Sekarang</button></div>
+      <p class="small muted" style="margin:4px 0 10px">Server menyimpan cadangan <b>otomatis setiap minggu</b> (6 terakhir), cadangan manual (10 terakhir), dan cadangan pengaman <b>sebelum setiap pemulihan</b>. Pulihkan kapan saja bila data terhapus atau salah ubah.</p>
+      ${r.items.length ? `<div class="bk-list">${r.items.map(b => { const K = BK_KIND[b.kind] || ['💾', b.kind]; return `<div class="bk-it"><span class="bk-ic">${K[0]}</span><div class="bk-b"><b>${esc(rwWhen(b.at))}</b> <span class="pill">${K[1]}</span><div class="small muted">${esc(b.label)} · ${b.docs} data · ${b.scores} nilai · ${kb(b.size)}${b.by ? ' · oleh ' + esc(b.by) : ''}</div></div>
+        <div class="btns"><button class="btn ghost sm" data-bk-dl="${b.id}" title="Unduh">⬇</button><button class="btn soft sm" data-bk-rs="${b.id}" data-at="${b.at}">↩ Pulihkan</button>${b.kind === 'manual' ? `<button class="btn ghost sm" data-bk-rm="${b.id}" title="Hapus">🗑</button>` : ''}</div></div>`; }).join('')}</div>` : '<p class="small muted">Belum ada cadangan. Cadangan otomatis pertama dibuat saat aplikasi dibuka berikutnya, atau tekan tombol di atas.</p>'}`;
+    $('#bk-new', box).onclick = async e => { e.target.disabled = true; try { await S.flush(); await S.api('cadangan', { body: { label: 'Cadangan manual' } }); toast('Cadangan dibuat di server.'); drawBackups(box); } catch (er) { e.target.disabled = false; toast(er.message, 'bad'); } };
+    $$('[data-bk-dl]', box).forEach(b => b.onclick = async () => { try { const d = await S.api('cadangan/' + b.dataset.bkDl + '/unduh'); download('cadangan-server-' + b.dataset.bkDl + '.json', JSON.stringify(d, null, 1), 'application/json'); } catch (e) { toast(e.message, 'bad'); } });
+    $$('[data-bk-rm]', box).forEach(b => b.onclick = async () => { if (!await confirmBox('Hapus cadangan manual ini?', 'Hapus')) return; try { await S.api('cadangan/' + b.dataset.bkRm, { method: 'DELETE' }); drawBackups(box); } catch (e) { toast(e.message, 'bad'); } });
+    $$('[data-bk-rs]', box).forEach(b => b.onclick = () => {
+      const m = modal(`<h2>↩ Pulihkan Data</h2><p>Seluruh data sekarang (kelas, murid, asesmen, nilai, soal, presensi, jurnal, rapor) akan <b>diganti</b> dengan isi cadangan tanggal <b>${esc(rwWhen(+b.dataset.at))}</b>.</p>
+        <div class="note ok small">🛟 Sebelum memulihkan, server otomatis menyimpan cadangan pengaman dari data saat ini — jadi langkah ini <b>bisa dibatalkan</b> dengan memulihkan cadangan pengaman tersebut.</div>
+        <label class="field" style="margin-top:12px"><span>Ketik <b>PULIHKAN</b> untuk melanjutkan</span><input id="bk-cf" autocomplete="off" autocapitalize="characters"></label>
+        <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn danger" id="bk-go" disabled>↩ Pulihkan</button></div>`);
+      $('#bk-cf', m).oninput = e => { $('#bk-go', m).disabled = e.target.value.trim().toUpperCase() !== 'PULIHKAN'; };
+      $('#bk-go', m).onclick = async () => { $('#bk-go', m).disabled = true; try { await S.flush(); await S.api('cadangan/' + b.dataset.bkRs + '/pulihkan', { body: { konfirmasi: 'PULIHKAN' } }); closeModal(); await S.pull(true); applyTheme(); route(); toast('Data berhasil dipulihkan. Cadangan pengaman data sebelumnya tersimpan di daftar.'); } catch (e) { $('#bk-go', m).disabled = false; toast(e.message, 'bad'); } };
+    });
+  }
+
+  /* ----- keamanan akun (Akun Saya) ----- */
+  async function drawSecurity(box) {
+    let r; try { r = await S.api('keamanan'); } catch (e) { box.innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
+    box.innerHTML = `<div class="card-head"><h2>🔐 Keamanan Akun</h2><a class="btn ghost sm" href="#/riwayat">🕘 Riwayat Perubahan</a></div>
+      <div class="sec-grid">
+        <div class="sec-box ${r.mfa ? 'on' : ''}"><div class="sec-h"><span class="sec-ic">${r.mfa ? '🛡️' : '🔓'}</span><div><b>Verifikasi dua langkah</b><div class="small ${r.mfa ? 'ok-t' : 'muted'}">${r.mfa ? `Aktif · sisa ${r.backupLeft} kode cadangan` : 'Belum aktif'}</div></div></div>
+          <p class="small muted">Selain password, masuk memerlukan kode 6 angka dari aplikasi <b>Google Authenticator</b> / <b>Microsoft Authenticator</b> di HP Anda. Akun tetap aman walau password bocor.</p>
+          <div class="btns">${r.mfa ? '<button class="btn ghost sm" id="mf-codes">🧾 Buat ulang kode cadangan</button><button class="btn ghost sm danger-t" id="mf-off">Matikan</button>' : '<button class="btn" id="mf-on">🛡️ Aktifkan</button>'}</div></div>
+        <div class="sec-box"><div class="sec-h"><span class="sec-ic">📱</span><div><b>Perangkat yang sedang masuk</b><div class="small muted">${r.devices.length} dari maks. ${r.maxDevices} perangkat</div></div></div>
+          <div class="dev-list">${r.devices.map(d => `<div class="dev-it"><div><b>${esc(d.device)}</b>${d.current ? ' <span class="pill ok">perangkat ini</span>' : ''}<div class="small muted">${d.ip ? 'IP ' + esc(d.ip) + ' · ' : ''}masuk ${esc(rwWhen(d.created))} · aktif ${esc(rwWhen(d.last))}</div></div>${d.current ? '' : `<button class="btn ghost sm" data-dev="${d.id}">Keluarkan</button>`}</div>`).join('')}</div>
+          ${r.devices.length > 1 ? '<button class="btn soft sm" id="dev-all" style="margin-top:8px">⎋ Keluarkan semua perangkat lain</button>' : ''}</div>
+      </div>
+      <h3 style="margin:16px 0 6px">Aktivitas keamanan terakhir</h3>
+      ${r.events.length ? `<div class="sec-ev">${r.events.map(e => `<div class="${/gagal|salah/i.test(e.label) ? 'bad' : /baru/.test(e.label) ? 'warn' : ''}"><span>${esc(rwWhen(e.at))}</span><b>${esc(e.label)}</b><small class="muted">${esc(e.dev || '')}${e.ip ? ' · IP ' + esc(e.ip) : ''}</small></div>`).join('')}</div>` : '<p class="small muted">Belum ada catatan.</p>'}
+      <p class="small muted" style="margin-top:8px">Ada yang tidak Anda kenali? Segera ganti password (perangkat lain otomatis keluar) dan aktifkan verifikasi dua langkah.</p>`;
+    const reload = () => drawSecurity(box);
+    $$('[data-dev]', box).forEach(b => b.onclick = async () => { try { await S.api('keamanan/perangkat', { body: { id: b.dataset.dev } }); toast('Perangkat dikeluarkan.'); reload(); } catch (e) { toast(e.message, 'bad'); } });
+    if ($('#dev-all', box)) $('#dev-all', box).onclick = async () => { if (!await confirmBox('Keluarkan semua perangkat lain dari akun ini? Perangkat ini tetap masuk.', 'Keluarkan')) return; try { const x = await S.api('keamanan/perangkat', { body: { all: true } }); toast(x.removed + ' perangkat dikeluarkan.'); reload(); } catch (e) { toast(e.message, 'bad'); } };
+    const showCodes = codes => {
+      const txt = `Kode cadangan verifikasi dua langkah — ${S.user.name} (${S.user.email || S.user.username})\r\nSetiap kode hanya bisa dipakai sekali.\r\n\r\n` + codes.join('\r\n');
+      const m = modal(`<h2>🧾 Kode Cadangan</h2><p class="small" style="margin-top:0">Pakai salah satu kode ini untuk masuk bila HP Anda hilang atau rusak. <b>Setiap kode hanya berlaku sekali.</b> Simpan di tempat aman (cetak / simpan di Google Drive) — kode ini <b>tidak ditampilkan lagi</b>.</p>
+        <div class="mfa-codes">${codes.map(c => `<code>${esc(c)}</code>`).join('')}</div>
+        <div class="foot"><button class="btn ghost" id="mc-dl">⬇ Unduh .txt</button><button class="btn ghost" id="mc-cp">📋 Salin</button><button class="btn" data-close>Sudah saya simpan</button></div>`);
+      $('#mc-dl', m).onclick = () => download('kode-cadangan-' + ymd(new Date()) + '.txt', txt, 'text/plain');
+      $('#mc-cp', m).onclick = () => { navigator.clipboard && navigator.clipboard.writeText(txt); toast('Kode disalin.'); };
+      m.addEventListener('click', e => { if (e.target.closest('[data-close]')) reload(); });
+    };
+    if ($('#mf-on', box)) $('#mf-on', box).onclick = async () => {
+      let x; try { x = await S.api('keamanan/2fa/mulai', { body: {} }); } catch (e) { return toast(e.message, 'bad'); }
+      let qr = ''; try { await loadQR(); qr = qrSVG(x.uri); } catch (e) { /* tampilkan kode manual saja */ }
+      const m = modal(`<h2>🛡️ Aktifkan Verifikasi Dua Langkah</h2>
+        <ol class="mfa-steps"><li>Pasang aplikasi <b>Google Authenticator</b> atau <b>Microsoft Authenticator</b> di HP (gratis di Play Store / App Store).</li>
+          <li>Di aplikasi, pilih <b>Tambah akun → Pindai kode QR</b>, lalu pindai kode di bawah.${qr ? '' : ' (Atau masukkan kode manual.)'}</li>
+          <li>Ketik kode 6 angka yang muncul di aplikasi.</li></ol>
+        <div class="mfa-qr">${qr ? `<div class="mfa-qrbox">${qr}</div>` : ''}<div><small class="muted">Tidak bisa memindai? Masukkan kode ini secara manual:</small><div class="mfa-secret">${esc(x.secret.replace(/(.{4})/g, '$1 ').trim())}</div><small class="muted">Jenis: berbasis waktu · 6 angka</small></div></div>
+        <label class="field" style="margin-top:12px"><span>Kode 6 angka dari aplikasi</span><input id="mf-code" inputmode="numeric" maxlength="7" autocomplete="one-time-code" class="mfa-code" placeholder="123456"></label>
+        <p class="small muted">Setelah aktif, perangkat lain yang sedang masuk akan dikeluarkan dan harus masuk ulang dengan kode.</p>
+        <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="mf-ok">✔ Aktifkan</button></div>`, { noFocus: true });
+      $('#mf-code', m).focus();
+      $('#mf-ok', m).onclick = async () => { try { const y = await S.api('keamanan/2fa/aktifkan', { body: { code: $('#mf-code', m).value } }); toast('Verifikasi dua langkah aktif.'); showCodes(y.codes); } catch (e) { toast(e.message, 'bad'); } };
+      $('#mf-code', m).onkeydown = e => { if (e.key === 'Enter') $('#mf-ok', m).click(); };
+    };
+    const askPw = (title, btn, cb) => {
+      const m = modal(`<h2>${title}</h2><label class="field"><span>Password akun</span><input type="password" id="ap-pw" autocomplete="current-password"></label><div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="ap-ok">${btn}</button></div>`);
+      $('#ap-ok', m).onclick = async () => { try { await cb($('#ap-pw', m).value); } catch (e) { toast(e.message, 'bad'); } };
+      $('#ap-pw', m).onkeydown = e => { if (e.key === 'Enter') $('#ap-ok', m).click(); };
+    };
+    if ($('#mf-off', box)) $('#mf-off', box).onclick = () => askPw('Matikan verifikasi dua langkah?', 'Matikan', async pw => { await S.api('keamanan/2fa/matikan', { body: { password: pw } }); closeModal(); toast('Verifikasi dua langkah dimatikan.'); reload(); });
+    if ($('#mf-codes', box)) $('#mf-codes', box).onclick = () => askPw('Buat ulang kode cadangan', 'Buat kode baru', async pw => { const y = await S.api('keamanan/2fa/kode-baru', { body: { password: pw } }); showCodes(y.codes); });
+  }
+
   /* ---------- Langkah awal guru baru (v5.39) ---------- */
   function onbSteps() {
     const s = st(), K = s.settings.kartu || {}, sv = S.mode === 'server';
@@ -6694,7 +6960,7 @@ B. VII B</pre></div></div></div>
             ${d.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.super ? ' <span class="pill pri">Pemilik</span>' : ''}<div class="small muted">${esc(u.email || u.username)}</div></td>
               <td>${u.super ? '<span class="muted small">semua</span>' : `<select data-um="${u.id}" multiple size="${Math.min(4, Math.max(2, d.subjects.length))}" style="min-width:180px">${subOpts(u.mapel)}</select><div class="small muted">${u.usedSubjects.length ? 'dipakai: ' + esc(u.usedSubjects.map(id => (d.subjects.find(x => x.id === id) || {}).name || '?').join(', ')) : ''}</div>`}</td>
               <td class="num">${u.assessments}</td><td class="num">${u.questionSets}</td><td class="num">${u.devices}/2</td>
-              <td class="btns">${u.super ? '' : `<button class="btn soft sm" data-save-um="${u.id}">💾 Mapel</button><button class="btn ghost sm" data-new-um="${u.id}" title="Tambah mapel baru">＋</button>`}</td></tr>`).join('')}
+              <td class="btns">${u.super ? '' : `<button class="btn soft sm" data-save-um="${u.id}">💾 Mapel</button><button class="btn ghost sm" data-new-um="${u.id}" title="Tambah mapel baru">＋</button>`}${u.mfa ? `<button class="btn ghost sm" data-mfa-rs="${u.id}" data-n="${esc(u.name)}" title="Atur ulang verifikasi dua langkah (HP guru hilang)">🔐 Reset 2FA</button>` : ''}</td></tr>`).join('')}
             </tbody></table></div>
             <p class="small muted">Tahan Ctrl/⌘ untuk memilih lebih dari satu mapel. Kosongkan pilihan = akun tidak dibatasi mapel (perilaku lama).</p>
             ${multi ? `<div class="note warn" style="margin-top:12px"><b>✂ Pisahkan jadi akun guru</b><br><span class="small">Setiap guru di bawah mendapat <b>ruang kerja & langganan sendiri</b> (masa aktif sama dengan sekolah ini) berisi salinan kelas & murid, asesmen + nilai + jawaban ujian, paket soal, tugas Kelas Online, dan jurnal untuk mapel yang dipilih. <b>Data asli sekolah tidak dihapus</b> — disimpan sebagai arsip. Gambar & foto lama tetap tampil. Kode Kelas Online perlu dibuat ulang oleh guru.</span>
@@ -6707,6 +6973,7 @@ B. VII B</pre></div></div></div>
             ${!multi && !single && d.tenant.kind !== 'guru' && d.tenant.kind !== 'arsip' && !teachers.length ? '<p class="small muted">Belum ada akun guru di data sekolah ini.</p>' : ''}
             <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { wide: true, noFocus: true });
           const vals = sel => [...sel.selectedOptions].map(o => o.value);
+          $$('[data-mfa-rs]', m).forEach(b => b.onclick = async () => { if (!await confirmBox(`Matikan verifikasi dua langkah untuk <b>${esc(b.dataset.n)}</b>? Lakukan hanya bila guru tersebut sudah dipastikan identitasnya (mis. HP hilang). Guru bisa mengaktifkannya lagi di Akun Saya.`, 'Atur ulang')) return; try { await S.api('owner/users/' + b.dataset.mfaRs + '/reset-2fa', { body: {} }); toast('Verifikasi dua langkah guru diatur ulang.'); b.remove(); } catch (e) { toast(e.message, 'bad'); } });
           $$('[data-save-um]', m).forEach(b => b.onclick = async () => { try { await S.api('owner/users/' + b.dataset.saveUm + '/mapel', { method: 'PUT', body: { subjectIds: vals($(`[data-um="${b.dataset.saveUm}"]`, m)) } }); toast('Mapel akun disimpan. Berlaku saat guru memuat ulang aplikasi.'); } catch (e) { toast(e.message, 'bad'); } });
           $$('[data-new-um]', m).forEach(b => b.onclick = async () => { const nm = prompt('Nama mapel baru untuk akun ini:'); if (!nm) return; try { await S.api('owner/users/' + b.dataset.newUm + '/mapel', { method: 'PUT', body: { subjectIds: vals($(`[data-um="${b.dataset.newUm}"]`, m)), newName: nm } }); closeModal(); toast('Mapel ditambahkan.'); out.actions.people(el); } catch (e) { toast(e.message, 'bad'); } });
           const tg = $('#tg-go', m);
@@ -6883,6 +7150,8 @@ B. VII B</pre></div></div></div>
       setInterval(tick, 20000);
       window.addEventListener('focus', tick);
       window.addEventListener('beforeunload', e => { if (S.pending()) { S.flush(); e.preventDefault(); e.returnValue = ''; } });
+      // v5.42: cadangan otomatis mingguan di server (dibuat diam-diam bila sudah lebih dari 7 hari)
+      if (S.user && S.user.role === 'admin') setTimeout(() => { S.api('cadangan/auto', { body: {} }).catch(() => {}); }, 8000);
     }
   }
 

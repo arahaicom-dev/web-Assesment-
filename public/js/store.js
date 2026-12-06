@@ -144,10 +144,21 @@
       try { await this.pull(true); return { ok: true }; }
       catch (e) { if (e.status === 401) return { needLogin: true }; throw e; }
     },
+    /** Masuk. Bila akun memakai verifikasi dua langkah, kembalikan { need2fa, ticket } untuk langkah kedua. */
     async login(username, password) {
-      const r = await api('login', { body: { username, password }, noAuthEvent: true });
+      let trust = ''; try { trust = (JSON.parse(localStorage.getItem('mfa-trust') || '{}'))[String(username).trim().toLowerCase()] || ''; } catch (e) { /* */ }
+      const r = await api('login', { body: { username, password, trust }, noAuthEvent: true });
+      if (r.need2fa) return r;
       localStorage.setItem(TOKEN_KEY, r.token); this.user = r.user;
       await this.pull(true);
+      return r;
+    },
+    async login2fa(username, ticket, code, remember) {
+      const r = await api('login/2fa', { body: { ticket, code, remember: !!remember }, noAuthEvent: true });
+      if (r.trust) { try { const m = JSON.parse(localStorage.getItem('mfa-trust') || '{}'); m[String(username).trim().toLowerCase()] = r.trust; localStorage.setItem('mfa-trust', JSON.stringify(m)); } catch (e) { /* */ } }
+      localStorage.setItem(TOKEN_KEY, r.token); this.user = r.user;
+      await this.pull(true);
+      return r;
     },
     async installConfig(body) { return api('install', { body, noAuthEvent: true }); },
     async register(body) {

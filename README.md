@@ -136,6 +136,24 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Riwayat Perubahan, Cadangan Server & Keamanan Login (v5.42)
+
+**Riwayat Perubahan** (menu Akun & Pengaturan → 🕘 Riwayat Perubahan; tombol 🕘 Riwayat di setiap halaman nilai)
+- Dicatat otomatis: perubahan nilai (sebelum → sesudah, per murid), presensi & keterangan, isian data rapor (wali, deskripsi, catatan), murid ditambah/dikeluarkan/diubah, penghapusan asesmen/kelas/paket soal/dll beserta nilai yang ikut terhapus, pembuatan & pemulihan cadangan, serta aktivitas login.
+- Setiap catatan berisi nama guru, waktu, perangkat, dan alamat IP. Perubahan beruntun ≤10 menit pada data yang sama digabung agar ringkas.
+- Saring per jenis, guru, tanggal, atau cari nama murid/judul; unduh ke Excel (CSV). Disimpan 2 tahun dan tidak bisa diubah guru.
+
+**Cadangan & Ekspor** (Pengaturan → Data)
+- 📦 Ekspor Data Lengkap (ZIP): `cadangan-lengkap.json` + `murid.csv`, `nilai.csv`, `presensi.csv` siap dibuka di Excel.
+- ☁️ Cadangan di server: otomatis mingguan (6 terakhir), manual (10 terakhir), dan cadangan pengaman otomatis sebelum setiap pemulihan/impor. Bisa diunduh atau dipulihkan satu klik (ketik PULIHKAN).
+
+**Keamanan Login** (Akun Saya → 🔐 Keamanan Akun)
+- Verifikasi dua langkah dengan Google/Microsoft Authenticator (TOTP) + 8 kode cadangan sekali pakai; opsi "percayai perangkat ini 30 hari".
+- Daftar perangkat yang sedang masuk (perangkat, IP, waktu masuk & aktif terakhir), keluarkan satu atau semua perangkat lain.
+- Email pemberitahuan saat login dari perangkat baru (bila email akun terisi); aktivitas keamanan tercatat.
+- Pemilik platform dapat mengatur ulang verifikasi dua langkah guru yang kehilangan HP (Panel Pemilik → 👥).
+- Tabel baru `audit_log`, `backups`, `mfa_tickets`, `mfa_trust` serta kolom tambahan pada `sessions` dan `users` dibuat otomatis; data lama tidak diubah.
+
 ## Bank Soal Komunitas & Latihan Adaptif (v5.41)
 
 **Bank Soal Komunitas** (menu Soal → 🌐 Bank Soal Komunitas, mode server)

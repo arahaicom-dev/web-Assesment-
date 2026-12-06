@@ -8,7 +8,10 @@ if (!defined('APP_VERSION')) exit;
 /* ================= util ================= */
 function out($data, $code = 200) {
   http_response_code($code);
-  echo is_string($data) ? $data : json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  $s = is_string($data) ? $data : json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  // panjang jawaban diketahui → peramban tidak menunggu tugas latar (mis. kirim email) selesai
+  if (!headers_sent() && !ob_get_level()) header('Content-Length: ' . strlen($s));
+  echo $s;
   exit;
 }
 function bad($code, $msg, $extra = null) { $o = array('error' => $msg); if ($extra) $o = array_merge($o, $extra); out($o, $code); }
@@ -430,6 +433,7 @@ function new_session($uid) {
   // satu akun untuk satu guru: maksimal MAX_DEVICES perangkat; perangkat terlama otomatis keluar
   $keep = rows('SELECT token FROM sessions WHERE user_id = ? ORDER BY expires_at DESC LIMIT ' . (defined('MAX_DEVICES') ? (int)MAX_DEVICES : 2), array($uid));
   if ($keep) { $ph = implode(',', array_fill(0, count($keep), '?')); q("DELETE FROM sessions WHERE user_id = ? AND token NOT IN ($ph)", array_merge(array($uid), array_map(function ($r) { return $r['token']; }, $keep))); }
+  if (function_exists('sec_session_meta')) sec_session_meta($token);
   return $token;
 }
 function bearer_token() {
@@ -453,6 +457,8 @@ function auth() {
     $ph = implode(',', array_fill(0, count($tok), '?')); q("DELETE FROM sessions WHERE user_id = ? AND token NOT IN ($ph)", array_merge(array($u['id']), $tok));
   }
   $GLOBALS['TOKEN'] = $t;
+  // v5.42: waktu terakhir aktif per perangkat (diperbarui paling sering 5 menit sekali)
+  try { $nm = now_ms(); q('UPDATE sessions SET last_ms = ? WHERE token = ? AND last_ms < ?', array($nm, $t, $nm - 300000)); } catch (Exception $e) { /* kolom belum ada */ }
   return $u;
 }
 function admin_only($u) { if ($u['role'] !== 'admin') bad(403, 'Hanya admin sekolah.'); }

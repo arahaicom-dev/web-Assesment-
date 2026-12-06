@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.41.0');
+define('APP_VERSION', '5.42.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -23,6 +23,7 @@ require __DIR__ . '/sertifikat.php';
 require __DIR__ . '/sekolah.php';
 require __DIR__ . '/statistik.php';
 require __DIR__ . '/komunitas.php';
+require __DIR__ . '/keamanan.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -47,6 +48,7 @@ try {
     if (!$CFG) out(array_merge($base, array('needsConfig' => true)));
     try {
       if (!has_table(db(), 'users') || !has_table(db(), 'tenants') || !has_table(db(), 'payments') || !has_table(db(), 'game_players') || !has_column(db(), 'game_players', 'violations') || !has_column(db(), 'users', 'tenant_id') || !has_table(db(), 'media') || !has_table(db(), 'pw_resets') || !has_column(db(), 'users', 'email') || !has_column(db(), 'users', 'mapel') || !has_table(db(), 'exam_drafts') || !has_table(db(), 'parent_links') || !has_table(db(), 'class_posts') || !has_table(db(), 'student_points') || !has_column(db(), 'payments', 'method') || !has_column(db(), 'tenants', 'ref_code') || !has_table(db(), 'ai_docs') || !has_table(db(), 'certificates') || !has_table(db(), 'school_groups') || !has_column(db(), 'tenants', 'group_id') || !has_column(db(), 'payments', 'seats')) migrate();
+      try { sec_ready(); } catch (Exception $e) { log_error('sec_ready: ' . $e->getMessage()); }
       $n = (int)one('SELECT COUNT(*) AS n FROM users')['n'];
       out(array_merge($base, array('needsSetup' => $n === 0)));
     } catch (PDOException $e) {
@@ -85,6 +87,7 @@ try {
   grup_route($route, $seg, $method, $body);
   stat_route($route, $seg, $method, $body);
   kom_route($route, $seg, $method, $body);
+  sec_route($route, $seg, $method, $body);
 
   /* ---------- pemasangan pertama: akun pemilik platform ---------- */
   if ($route === 'setup' && $method === 'POST') {
@@ -148,9 +151,12 @@ try {
     if (!$u && strpos($username, '@') !== false) $u = one('SELECT * FROM users WHERE LOWER(email) = ? ORDER BY id LIMIT 1', array(strtolower($username)));
     // toleransi spasi tak sengaja di awal/akhir password (sering terjadi di HP)
     $okPw = $u && (password_verify($password, $u['pass_hash']) || (trim($password) !== $password && password_verify(trim($password), $u['pass_hash'])));
-    if (!$okPw) { add_fail($k); bad(401, $u ? 'Password salah. Periksa huruf besar/kecil, atau minta admin mengatur ulang password.' : 'Email/username tidak terdaftar.'); }
+    if (!$okPw) { add_fail($k); if ($u) aud_sec($u, 'Percobaan masuk gagal (password salah)'); bad(401, $u ? 'Password salah. Periksa huruf besar/kecil, atau minta admin mengatur ulang password.' : 'Email/username tidak terdaftar.'); }
     clear_fail($k);
-    out(array('token' => new_session((int)$u['id']), 'user' => public_user($u)));
+    // verifikasi dua langkah (bila diaktifkan pengguna): minta kode dari aplikasi autentikator
+    if (mfa_needed($u, prop($body, 'trust'))) out(array('need2fa' => true, 'ticket' => mfa_ticket($u), 'name' => $u['name']));
+    $tok = new_session((int)$u['id']); sec_login_ok($u);
+    out(array('token' => $tok, 'user' => public_user($u)));
   }
 
   /* ---------- lupa password: tautan atur ulang lewat email ---------- */
@@ -197,7 +203,7 @@ try {
     q('DELETE FROM pw_resets WHERE user_id = ?', array($r['user_id']));
     q('DELETE FROM sessions WHERE user_id = ?', array($r['user_id']));
     $u = one('SELECT * FROM users WHERE id = ?', array($r['user_id']));
-    notify_password_changed($u, 'lewat tautan lupa password');
+    notify_password_changed($u, 'lewat tautan lupa password'); aud_sec($u, 'Password diatur ulang lewat tautan lupa password');
     out(array('ok' => true, 'username' => $u['username']));
   }
 
@@ -211,7 +217,7 @@ try {
     if (!valid_password($np)) bad(400, 'Password baru minimal 6 karakter.');
     q('UPDATE users SET pass_hash = ? WHERE id = ?', array(password_hash($np, PASSWORD_DEFAULT), $u['id']));
     q('DELETE FROM sessions WHERE user_id = ? AND token <> ?', array($u['id'], $GLOBALS['TOKEN']));
-    notify_password_changed($u, 'dari menu Akun Guru');
+    notify_password_changed($u, 'dari menu Akun Guru'); aud_sec($u, 'Password diganti (perangkat lain dikeluarkan)');
     out(array('ok' => true));
   }
   if ($route === 'me/email' && $method === 'PUT') {
@@ -330,6 +336,13 @@ try {
     $theme = prop($body, 'theme');
     $onlyTheme = !prop($body, 'docs') && !prop($body, 'delDocs') && !prop($body, 'scores') && !prop($body, 'delScores') && !prop($body, 'subs') && !prop($body, 'delSubs');
     if (!$onlyTheme) require_active($u);
+    // v5.42: kumpulkan perubahan untuk Riwayat Perubahan (ditulis setelah data tersimpan)
+    $aud = array(); $audDelAsm = array();
+    $audPut = function ($kind, $act, $target, $label, $cls, $changes, $extra = null) use (&$aud) {
+      $k = $kind . '|' . $act . '|' . $target;
+      if (!isset($aud[$k])) $aud[$k] = array('kind' => $kind, 'act' => $act, 'target' => $target, 'label' => $label, 'cls' => $cls, 'c' => array(), 'x' => $extra);
+      foreach ($changes as $c) $aud[$k]['c'][] = $c;
+    };
     $pdo = db(); $pdo->beginTransaction();
     try {
       foreach ((array)prop($body, 'docs', array()) as $d) {
@@ -365,9 +378,15 @@ try {
           else { $data->ownerId = $owner; if (!prop($data, 'ownerName')) { $on = one('SELECT name FROM users WHERE id = ?', array($owner)); $data->ownerName = $on ? $on['name'] : ''; } }
           $asmCache[$id] = (int)$data->ownerId;
         }
+        $audOld = in_array($kind, array('presensi', 'raporx', 'classes'), true) ? one('SELECT data FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id)) : null;
         q('INSERT INTO docs (tenant_id, kind, id, data, exam_code, updated_by) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE data = VALUES(data), exam_code = VALUES(exam_code), updated_by = VALUES(updated_by)',
           array($tid, $kind, $id, jenc($data), $exam_code_of($kind, $data), $uid));
         $n++;
+        if (in_array($kind, array('presensi', 'raporx'), true) || ($kind === 'classes' && $audOld)) {
+          try { list($ch, $lb, $cn) = aud_doc_diff($tid, $kind, $audOld ? json_decode($audOld['data']) : null, $data);
+            if ($ch) $audPut($kind === 'raporx' ? 'rapor' : ($kind === 'classes' ? 'data' : 'presensi'), 'ubah', $id, $kind === 'classes' ? 'Data kelas & murid' : ($kind === 'raporx' ? 'Data rapor ' . $lb : 'Presensi ' . $lb), $cn, $ch);
+          } catch (Exception $e) { log_error('audit-diff: ' . $e->getMessage()); }
+        }
       }
       foreach ((array)prop($body, 'delDocs', array()) as $d) {
         $kind = prop($d, 'kind'); $id = clean_id(prop($d, 'id'));
@@ -378,18 +397,31 @@ try {
         if ($kind === 'jurnal' && !$isAdmin) { $owner = $docOwner('jurnal', $id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
         if ($kind === 'assessments' && !$canAsm($id)) { $rejected++; continue; }
         if (($kind === 'classes' || $kind === 'subjects' || $kind === 'arsip') && !$isAdmin) { $rejected++; continue; }
+        $audOld = one('SELECT data FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id));
+        if ($audOld) {
+          if ($kind === 'assessments') { aud_asm($tid, $id); $audDelAsm[$id] = true; } // simpan judul & nama murid sebelum terhapus
+          $oo = json_decode($audOld['data']); $cn = '';
+          if ($oo && prop($oo, 'classId')) { $cc = aud_class($tid, (string)$oo->classId); $cn = $cc['name']; }
+          $audPut('data', 'hapus', $id, aud_doc_title($kind, $oo), $kind === 'classes' ? (string)prop($oo, 'name', '') : $cn, array(), array('jenis' => $kind, 'murid' => $kind === 'classes' ? count((array)prop($oo, 'students', array())) : null));
+        }
         q('DELETE FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id)); $n++;
       }
       foreach ((array)prop($body, 'scores', array()) as $s) {
         $a = clean_id(prop($s, 'a')); $st = clean_id(prop($s, 's'));
         if (!$a || !$st) continue;
         if (!$canAsm($a)) { $rejected++; continue; }
+        $ov = one('SELECT value FROM scores WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a, $st));
+        $o1 = $ov ? aud_val(json_decode($ov['value'])) : null; $v1 = aud_val(prop($s, 'v'));
+        if (jenc($o1) !== jenc($v1)) { $ax = aud_asm($tid, $a); $audPut('nilai', 'ubah', $a, $ax['title'], $ax['cls'], array(array('s' => $st, 'n' => isset($ax['names'][$st]) ? $ax['names'][$st] : '', 'o' => $o1, 'v' => $v1))); }
         q('INSERT INTO scores (tenant_id, assessment_id, student_id, value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', array($tid, $a, $st, jenc(prop($s, 'v')))); $n++;
       }
       foreach ((array)prop($body, 'delScores', array()) as $s) {
         $a = clean_id(prop($s, 'a')); $st = prop($s, 's');
         if (!$a) continue;
         if (!$canAsm($a)) { $rejected++; continue; }
+        $ax = aud_asm($tid, $a); $ch = array();
+        foreach (rows('SELECT student_id, value FROM scores WHERE tenant_id = ? AND assessment_id = ?' . ($st === '*' ? '' : ' AND student_id = ?'), $st === '*' ? array($tid, $a) : array($tid, $a, (string)$st)) as $r) { $o1 = aud_val(json_decode($r['value'])); if ($o1 !== null) $ch[] = array('s' => $r['student_id'], 'n' => isset($ax['names'][$r['student_id']]) ? $ax['names'][$r['student_id']] : '', 'o' => $o1, 'v' => null); }
+        if ($ch) $audPut('nilai', $st === '*' || isset($audDelAsm[$a]) ? 'hapus' : 'ubah', $a, $ax['title'], $ax['cls'], $ch);
         if ($st === '*') q('DELETE FROM scores WHERE tenant_id = ? AND assessment_id = ?', array($tid, $a));
         elseif (clean_id($st)) q('DELETE FROM scores WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?', array($tid, $a, $st));
         $n++;
@@ -411,6 +443,7 @@ try {
       if (is_object($theme)) { q('UPDATE users SET theme = ? WHERE id = ?', array(jenc($theme), $uid)); $n++; }
       $pdo->commit();
     } catch (Exception $e) { $pdo->rollBack(); throw $e; }
+    foreach ($aud as $x) aud_add($tid, $u, $x['kind'], $x['act'], $x['target'], $x['label'], $x['cls'], $x['c'], $x['x']);
     out(array('ok' => true, 'applied' => $n, 'rejected' => $rejected));
   }
 
@@ -418,29 +451,10 @@ try {
     $u = auth(); admin_only($u); require_active($u); $tid = tenant_of($u);
     $d = prop($body, 'state');
     if (!is_object($d) || !is_array(prop($d, 'classes'))) bad(400, 'Format cadangan tidak dikenali.');
-    $pdo = db(); $pdo->beginTransaction();
-    try {
-      foreach (array('docs', 'scores', 'submissions') as $t) q("DELETE FROM `$t` WHERE tenant_id = ?", array($tid));
-      if (is_object(prop($d, 'settings'))) q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'settings', 'main', jenc($d->settings)));
-      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek', 'arsip', 'perangkat') as $kind) {
-        foreach ((array)prop($d, $kind, array()) as $it) {
-          if (is_object($it) && clean_id(prop($it, 'id'))) q('INSERT INTO docs (tenant_id, kind, id, data, exam_code) VALUES (?,?,?,?,?)', array($tid, $kind, $it->id, jenc($it), $exam_code_of($kind, $it)));
-        }
-      }
-      foreach (array('scores', 'submissions') as $k) {
-        $m = prop($d, $k);
-        if (!is_object($m)) continue;
-        foreach (get_object_vars($m) as $a => $bys) {
-          if (!clean_id($a) || !is_object($bys)) continue;
-          foreach (get_object_vars($bys) as $s => $v) {
-            if (!clean_id($s)) continue;
-            if ($k === 'scores') q('INSERT INTO scores (tenant_id, assessment_id, student_id, value) VALUES (?,?,?,?)', array($tid, $a, $s, jenc($v)));
-            else q('INSERT INTO submissions (tenant_id, assessment_id, student_id, data) VALUES (?,?,?,?)', array($tid, $a, $s, jenc($v)));
-          }
-        }
-      }
-      $pdo->commit();
-    } catch (Exception $e) { $pdo->rollBack(); throw $e; }
+    // v5.42: simpan cadangan pengaman di server sebelum data diganti
+    try { bk_make($tid, 'pulih', $u, 'Otomatis sebelum memulihkan dari file ' . date('d-m-Y H:i')); } catch (Exception $e) { log_error('cadangan-import: ' . $e->getMessage()); }
+    bk_import($tid, $d);
+    aud_add($tid, $u, 'cadangan', 'pulih', 'file', 'Data dipulihkan dari file cadangan (.json)', '', array());
     out(array('ok' => true));
   }
 
@@ -610,7 +624,7 @@ try {
         $c = isset($cnt[(int)$x['id']]) ? $cnt[(int)$x['id']] : array('assessments' => 0, 'questionSets' => 0, 'lmsItems' => 0, 'subjects' => array());
         $users[] = array('id' => (int)$x['id'], 'name' => $x['name'], 'username' => $x['username'], 'email' => $x['email'], 'role' => $x['role'], 'super' => !empty($x['is_super']),
           'mapel' => user_mapel(array_merge($x, array('is_super' => 0))), 'usedSubjects' => array_keys($c['subjects']), 'assessments' => $c['assessments'], 'questionSets' => $c['questionSets'], 'lmsItems' => $c['lmsItems'],
-          'devices' => (int)one('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND expires_at > NOW()', array($x['id']))['n']);
+          'devices' => (int)one('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND expires_at > NOW()', array($x['id']))['n'], 'mfa' => !empty($x['totp_on']));
       }
       out(array('tenant' => tenant_info($t), 'subjects' => $subs, 'users' => $users));
     }
