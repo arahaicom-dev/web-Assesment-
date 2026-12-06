@@ -1008,8 +1008,12 @@ function new_uid($p) { return $p . base_convert((string)round(microtime(true) * 
 /** Dokumen boleh dilihat/diubah akun dengan daftar mapel $allowed? (kelas, presensi, rapor: selalu boleh — milik ruang kerja guru) */
 function mapel_ok($allowed, $kind, $id, $data) {
   if (!$allowed) return true;
+  if ($kind === 'arsip') { // arsip berisi nilai beberapa mapel: hanya terlihat/boleh ditulis bila semua mapelnya diizinkan
+    foreach ((array)prop($data, 'subjects', array()) as $sj) if (!in_array((string)prop($sj, 'id', ''), $allowed, true)) return false;
+    return true;
+  }
   if ($kind === 'subjects') return in_array((string)$id, $allowed, true);
-  if (in_array($kind, array('assessments', 'lmsItems', 'jurnal', 'questionSets'), true)) {
+  if (in_array($kind, array('assessments', 'lmsItems', 'jurnal', 'questionSets', 'perangkat'), true)) {
     $sj = (string)prop($data, 'subjectId', '');
     if ($sj === '') return $kind === 'questionSets' || $kind === 'jurnal';
     return in_array($sj, $allowed, true);

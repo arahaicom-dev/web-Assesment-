@@ -274,6 +274,8 @@ B. VII B</pre></div></div></div>
   const ICO = {
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
     sprout: '<path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 14c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6a5 5 0 0 1 5 5.4"/>',
     monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5l4 1.5-4 1.5z"/>',
@@ -325,6 +327,7 @@ B. VII B</pre></div></div></div>
     { href: 'ai', ic: '✨', sv: 'sparkle', label: 'AI Asisten Guru', server: true },
     { href: 'presensi', ic: '🗓️', sv: 'calendar', label: 'Presensi Harian' },
     { href: 'jurnal', ic: '📓', sv: 'journal', label: 'Jurnal Mengajar' },
+    { href: 'perangkat', ic: '🧾', sv: 'folder', label: 'Perangkat Ajar Lengkap', tag: 'Baru' },
     { href: 'ortu', ic: '👨‍👩‍👧', sv: 'family', label: 'Portal Orang Tua', server: true },
     { group: 'Asesmen' },
     ...C.TYPE_ORDER.map(k => ({ href: 'asesmen/' + k, ic: T[k].icon, sv: TYPE_SVG[k], label: T[k].name, tag: T[k].short })),
@@ -346,6 +349,7 @@ B. VII B</pre></div></div></div>
     { href: 'leger', ic: '🏆', sv: 'trophy', label: 'Leger Nilai' },
     { href: 'projek', ic: '🌱', sv: 'sprout', label: 'Projek P5 & Kokurikuler', tag: 'Baru' },
     { href: 'rapor', ic: '📘', sv: 'file', label: 'Cetak Rapor' },
+    { href: 'arsip', ic: '🗄️', sv: 'archive', label: 'Arsip & Naik Kelas', tag: 'Baru', admin: true },
     { group: 'Akun & Pengaturan' },
     { href: 'akun', ic: '👤', sv: 'user', label: 'Akun Saya', server: true },
     { href: 'langganan', ic: '💳', sv: 'card', label: 'Langganan', saas: true },
@@ -514,6 +518,8 @@ B. VII B</pre></div></div></div>
       else if (r === 'ai' && S.mode === 'server') out = viewAI();
       else if (r === 'jadwal') out = viewJadwal();
       else if (r === 'projek') out = viewProjek(parts[1] || '');
+      else if (r === 'arsip' && isAdminUser()) out = viewArsip();
+      else if (r === 'perangkat') out = viewPerangkat();
       else if (r === 'sertifikat' && S.mode === 'server') out = viewSertifikat();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
@@ -2253,7 +2259,7 @@ B. VII B</pre></div></div></div>
           <label class="field"><span>Nama guru</span><input data-g="teacherName" value="${esc(g.teacherName)}"></label>
           <div class="row"><label class="field"><span>Tahun ajaran</span><input data-g="tahunAjaran" value="${esc(g.tahunAjaran)}" placeholder="2026/2027"></label>
           <label class="field"><span>Semester</span><select data-g="semester"><option value="ganjil" ${g.semester === 'ganjil' ? 'selected' : ''}>Ganjil (pakai SAS)</option><option value="genap" ${g.semester === 'genap' ? 'selected' : ''}>Genap (pakai SAT)</option></select></label></div>
-          <p class="small muted" style="margin:0">Asesmen disimpan per tahun ajaran & semester. Mengganti periode akan menampilkan asesmen periode tersebut.</p>
+          <p class="small muted" style="margin:0">Asesmen disimpan per tahun ajaran & semester. Mengganti periode akan menampilkan asesmen periode tersebut.${isAdminUser() ? ' Untuk pindah semester/tahun ajaran baru dengan aman (nilai diarsipkan & murid naik kelas), pakai <a href="#/arsip">🗄️ Arsip & Naik Kelas</a>.' : ''}</p>
         </div>
       </div>
       <div>
@@ -4076,6 +4082,442 @@ B. VII B</pre></div></div></div>
       if (!c.students.length) return toast('Kelas ini belum memiliki murid.', 'bad');
       closeModal(); printSheet(`<div class="pj-print">${pages}</div>`);
     };
+  }
+
+  /* ---------- Arsip semester & naik kelas (v5.40) ---------- */
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  /** Tingkat kelas dari nama kelas: "VII A" → 7, "4B" → 4, "X IPA 1" → 10. */
+  function gradeOf(name) {
+    const n = String(name || '');
+    const rm = n.match(/(^|[^A-Za-z])(XII|XI|IX|X|VIII|VII|VI|IV|V|III|II|I)(?![A-Za-z])/), dm = n.match(/\d+/);
+    const ri = rm ? rm.index + rm[1].length : -1, di = dm ? dm.index : -1;
+    if (rm && (di < 0 || ri < di)) return { g: ROMAN.indexOf(rm[2]), at: ri, len: rm[2].length, roman: true };
+    if (dm && +dm[0] >= 1 && +dm[0] <= 12) return { g: +dm[0], at: di, len: dm[0].length, roman: false };
+    return null;
+  }
+  function nextClassName(name) {
+    const x = gradeOf(name); if (!x || x.g >= 12) return name;
+    return name.slice(0, x.at) + (x.roman ? ROMAN[x.g + 1] : String(x.g + 1)) + name.slice(x.at + x.len);
+  }
+  const nextTA = ta => { const y = parseInt(String(ta || '').slice(0, 4), 10) || new Date().getFullYear(); return (y + 1) + '/' + (y + 2); };
+  const perLabel = (ta, sem) => 'TA ' + ta + ' · Semester ' + (sem === 'genap' ? 'Genap' : 'Ganjil');
+  const arsipId = (cid, per) => 'ar_' + cid + '_' + String(per).replace(/[^0-9a-z]/gi, '');
+  /** Potret nilai akhir, deskripsi, kehadiran & catatan satu kelas pada periode aktif. */
+  function buildArsip(cls) {
+    const s = st(), per = S.periode(), [from, to] = semRange(s.settings);
+    const X = s.raporx.find(x => x.id === 'rx_' + cls.id + '_' + per.replace(/[^0-9a-z]/gi, ''));
+    const subs = s.subjects.filter(sj => S.assessmentsFor(cls.id, sj.id).length);
+    const nilai = {}, hadir = {}, cat = {};
+    cls.students.forEach(m => {
+      const n = nilai[m.id] = {};
+      subs.forEach(sj => { const r = C.studentReport(S.ctx(cls.id, sj.id), m.id, m.name); if (C.isNum(r.nilaiAkhir) || r.deskripsi) n[sj.id] = [r.nilaiAkhir, r.predikat ? r.predikat.label : '', r.deskripsi || '']; });
+      const a = attendanceOf(cls.id, m.id, from, to), o = (X && X.students && X.students[m.id]) || {};
+      const pick = (k, d) => o[k] !== undefined && o[k] !== '' ? +o[k] || 0 : d;
+      hadir[m.id] = [pick('sakit', a.S), pick('izin', a.I), pick('alpa', a.A)];
+      if (o.catatan || o.ekskul) cat[m.id] = { c: o.catatan || '', e: o.ekskul || '' };
+    });
+    return { id: arsipId(cls.id, per), classId: cls.id, className: cls.name, fase: cls.fase || '', periode: per, tahunAjaran: s.settings.tahunAjaran, semester: s.settings.semester,
+      kktp: s.settings.kktp, wali: X ? X.wali || '' : '', created: Date.now(), by: (S.user && S.user.name) || s.settings.teacherName || '',
+      subjects: subs.map(x => ({ id: x.id, name: x.name })), students: cls.students.map(m => ({ id: m.id, nis: m.nis || '', nisn: m.nisn || '', name: m.name })), nilai, hadir, cat };
+  }
+  function saveArsip(a) { const s = st(); s.arsip = s.arsip || []; const i = s.arsip.findIndex(x => x.id === a.id); if (i >= 0) s.arsip[i] = a; else s.arsip.push(a); }
+  function arsipRows(A) {
+    const rows = A.students.map(m => {
+      const n = (A.nilai || {})[m.id] || {}, vals = A.subjects.map(sj => n[sj.id] ? n[sj.id][0] : null), nums = vals.filter(C.isNum);
+      return { m, vals, avg: nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length * 10) / 10 : null, h: (A.hadir || {})[m.id] || [0, 0, 0] };
+    });
+    const sorted = rows.filter(r => C.isNum(r.avg)).sort((a, b) => b.avg - a.avg);
+    rows.forEach(r => { r.rank = C.isNum(r.avg) ? sorted.findIndex(x => x.avg === r.avg) + 1 : null; });
+    return rows;
+  }
+  const perOrder = a => (parseInt(String(a.tahunAjaran || '').slice(0, 4), 10) || 0) * 2 + (a.semester === 'genap' ? 1 : 0);
+  function arsipLegerHTML(A, print) {
+    const rows = arsipRows(A), kk = A.kktp || 75;
+    const cell = v => C.isNum(v) ? `<td class="num${v < kk ? ' ar-low' : ''}">${v}</td>` : '<td class="num muted">–</td>';
+    return `<table class="${print ? 'ar-ptable' : 'ar-table'}"><thead><tr><th>No</th><th>NIS</th><th class="ar-nm">Nama Murid</th>${A.subjects.map(sj => `<th class="num" title="${esc(sj.name)}">${esc(sj.name)}</th>`).join('')}<th class="num">Rata-rata</th><th class="num">Rank</th><th class="num">S</th><th class="num">I</th><th class="num">A</th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.m.nis || '')}</td><td class="ar-nm">${print ? esc(r.m.name) : `<a href="#" data-act="ar-stu" data-s="${r.m.id}">${esc(r.m.name)}</a>`}</td>${r.vals.map(cell).join('')}<td class="num"><b>${C.isNum(r.avg) ? r.avg : '–'}</b></td><td class="num">${r.rank || '–'}</td>${r.h.map(x => `<td class="num">${x || 0}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  function arsipPrint(A) {
+    const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {});
+    printSheet(`<div class="ar-print">${kopHTML('LEGER NILAI AKHIR — ARSIP', 'Kelas ' + esc(A.className) + (A.fase ? ' · Fase ' + esc(A.fase) : '') + ' · ' + esc(perLabel(A.tahunAjaran, A.semester)))}
+      <p style="margin:3mm 0 2mm;font-size:9pt">KKTP: ${A.kktp || 75} · Diarsipkan ${new Date(A.created).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}${A.by ? ' oleh ' + esc(A.by) : ''} · S = sakit, I = izin, A = tanpa keterangan</p>
+      ${arsipLegerHTML(A, true)}
+      <div class="rx-ttd" style="margin-top:6mm"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><b>${esc(K.kepala || '.............................')}</b><br>${K.nip ? 'NIP ' + esc(K.nip) : ''}</div><div>${esc(K.kota || '')}${K.kota ? ', ' : ''}${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>Wali Kelas<br><br><br><br><b>${esc(A.wali || '.............................')}</b></div></div></div>`);
+  }
+  function arsipCSV(A) {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [['No', 'NIS', 'NISN', 'Nama', ...A.subjects.map(x => x.name), 'Rata-rata', 'Peringkat', 'Sakit', 'Izin', 'Alpa'].map(q).join(';')];
+    arsipRows(A).forEach((r, i) => lines.push([i + 1, r.m.nis, r.m.nisn, r.m.name, ...r.vals.map(v => C.isNum(v) ? String(v).replace('.', ',') : ''), C.isNum(r.avg) ? String(r.avg).replace('.', ',') : '', r.rank || '', ...r.h].map(q).join(';')));
+    download('Arsip ' + A.className + ' ' + A.tahunAjaran.replace('/', '-') + ' ' + A.semester + '.csv', '﻿' + lines.join('\r\n'), 'text/csv');
+  }
+  /** Riwayat nilai murid lintas semester: dikelompokkan per NIS (atau ID murid). */
+  function riwayatIndex() {
+    const idx = new Map();
+    for (const A of (st().arsip || [])) for (const m of A.students) {
+      const k = m.nis ? 'n:' + m.nis : 'i:' + m.id;
+      let e = idx.get(k); if (!e) idx.set(k, e = { key: k, name: m.name, nis: m.nis, nisn: m.nisn, ids: new Set(), items: [] });
+      e.ids.add(m.id); e.name = m.name; e.items.push({ A, m });
+    }
+    for (const e of idx.values()) e.items.sort((a, b) => perOrder(a.A) - perOrder(b.A));
+    return idx;
+  }
+  function riwayatHTML(e, print) {
+    const subs = []; e.items.forEach(({ A }) => A.subjects.forEach(sj => { if (!subs.includes(sj.name)) subs.push(sj.name); }));
+    const rows = e.items.map(({ A, m }) => { const n = (A.nilai || {})[m.id] || {}, by = {}; A.subjects.forEach(sj => { if (n[sj.id]) by[sj.name] = n[sj.id][0]; });
+      const nums = Object.values(by).filter(C.isNum), h = (A.hadir || {})[m.id] || [0, 0, 0];
+      return { A, by, avg: nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length * 10) / 10 : null, h }; });
+    const trend = (i) => { if (!i || !C.isNum(rows[i].avg) || !C.isNum(rows[i - 1].avg)) return ''; const d = Math.round((rows[i].avg - rows[i - 1].avg) * 10) / 10; return d > 0 ? ` <span class="ar-up">▲${d}</span>` : d < 0 ? ` <span class="ar-down">▼${Math.abs(d)}</span>` : ''; };
+    return `<table class="${print ? 'ar-ptable' : 'ar-table'}"><thead><tr><th>Periode</th><th>Kelas</th>${subs.map(n => `<th class="num">${esc(n)}</th>`).join('')}<th class="num">Rata-rata</th><th class="num">S/I/A</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td>${esc(r.A.tahunAjaran)} ${r.A.semester === 'genap' ? 'Genap' : 'Ganjil'}</td><td>${esc(r.A.className)}</td>${subs.map(n => { const v = r.by[n]; return C.isNum(v) ? `<td class="num${v < (r.A.kktp || 75) ? ' ar-low' : ''}">${v}</td>` : '<td class="num muted">–</td>'; }).join('')}<td class="num"><b>${C.isNum(r.avg) ? r.avg : '–'}</b>${print ? '' : trend(i)}</td><td class="num">${r.h.join('/')}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  let arState = { tab: 'arsip', open: null, q: '', stay: {}, plan: {} };
+  function viewArsip() {
+    setTitle('🗄️ Arsip & Naik Kelas', 'Simpan nilai akhir tiap semester secara permanen, lihat riwayat nilai murid, lalu pindah ke semester atau tahun ajaran berikutnya dengan aman.');
+    renderCtx(false);
+    const s = st(), per = S.periode(), list = s.arsip || [], admin = isAdminUser();
+    const tabs = [['arsip', '📦 Arsip Nilai'], ['riwayat', '🧑‍🎓 Riwayat Murid'], ['naik', '🎓 Ganti Semester & Naik Kelas']];
+    const head = `<div class="tabs">${tabs.map(([k, l]) => `<button class="${arState.tab === k ? 'on' : ''}" data-act="ar-tab" data-t="${k}">${l}</button>`).join('')}</div>`;
+    const curDone = s.classes.filter(c => list.some(a => a.id === arsipId(c.id, per)));
+    let body = '';
+    const actions = {
+      'ar-tab': el => { arState.tab = el.dataset.t; arState.open = null; route(); },
+      'ar-make': async () => {
+        if (!s.classes.length) return toast('Belum ada kelas.', 'bad');
+        const m = modal(`<h3>📦 Arsipkan nilai ${esc(perLabel(s.settings.tahunAjaran, s.settings.semester))}</h3>
+          <p class="small muted">Nilai akhir, predikat, deskripsi capaian, kehadiran, dan catatan wali kelas disalin ke arsip permanen. Data asli tidak diubah. Arsip yang sudah ada untuk periode ini akan diperbarui.</p>
+          <div class="ar-pick">${s.classes.map(c => `<label class="check"><input type="checkbox" value="${c.id}" checked> <b>${esc(c.name)}</b> <span class="muted small">${c.students.length} murid${list.some(a => a.id === arsipId(c.id, per)) ? ' · sudah diarsipkan' : ''}</span></label>`).join('')}</div>
+          <div class="btns" style="margin-top:14px"><button class="btn" id="ar-go">📦 Arsipkan</button><button class="btn ghost" data-close>Batal</button></div>`);
+        $('#ar-go', m).onclick = () => { const ids = $$('.ar-pick input:checked', m).map(x => x.value); if (!ids.length) return toast('Pilih minimal satu kelas.', 'bad');
+          ids.forEach(id => saveArsip(buildArsip(S.cls(id)))); S.save(); closeModal(); toast(ids.length + ' kelas diarsipkan.'); route(); };
+      },
+      'ar-open': el => { arState.open = el.dataset.id; route(); window.scrollTo(0, 0); },
+      'ar-back': () => { arState.open = null; route(); },
+      'ar-print': el => { const A = list.find(a => a.id === (el.dataset.id || arState.open)); if (A) arsipPrint(A); },
+      'ar-csv': el => { const A = list.find(a => a.id === (el.dataset.id || arState.open)); if (A) arsipCSV(A); },
+      'ar-del': async el => { const A = list.find(a => a.id === el.dataset.id); if (!A) return;
+        if (!await confirmBox(`Hapus arsip <b>${esc(A.className)}</b> (${esc(perLabel(A.tahunAjaran, A.semester))})? Nilai asli tidak ikut terhapus, tetapi potret nilai di arsip ini hilang.`, 'Hapus Arsip')) return;
+        s.arsip = list.filter(a => a.id !== A.id); S.save(); arState.open = null; route(); },
+      'ar-stu': el => { const A = list.find(a => a.id === arState.open), m = A && A.students.find(x => x.id === el.dataset.s); if (!m) return;
+        const n = A.nilai[m.id] || {}, h = A.hadir[m.id] || [0, 0, 0], c = (A.cat || {})[m.id];
+        modal(`<h3>${esc(m.name)}</h3><p class="small muted" style="margin-top:0">${esc(A.className)} · ${esc(perLabel(A.tahunAjaran, A.semester))}${m.nis ? ' · NIS ' + esc(m.nis) : ''}</p>
+          <div class="table-wrap"><table><thead><tr><th>Mapel</th><th class="num">Nilai</th><th>Capaian kompetensi</th></tr></thead><tbody>${A.subjects.map(sj => { const x = n[sj.id]; return `<tr><td><b>${esc(sj.name)}</b></td><td class="num">${x && C.isNum(x[0]) ? x[0] + (x[1] ? ` <span class="pill">${esc(x[1])}</span>` : '') : '–'}</td><td class="small">${esc(x ? x[2] : '') || '–'}</td></tr>`; }).join('')}</tbody></table></div>
+          <p class="small"><b>Kehadiran:</b> sakit ${h[0]}, izin ${h[1]}, tanpa keterangan ${h[2]} hari${c && c.e ? `<br><b>Ekstrakurikuler:</b> ${esc(c.e)}` : ''}${c && c.c ? `<br><b>Catatan wali kelas:</b> ${esc(c.c)}` : ''}</p>
+          <div class="btns"><button class="btn ghost" data-close>Tutup</button></div>`, { wide: true });
+      }
+    };
+    if (arState.tab === 'arsip' && arState.open) {
+      const A = list.find(a => a.id === arState.open);
+      if (!A) { arState.open = null; return viewArsip(); }
+      const rows = arsipRows(A), avgs = rows.map(r => r.avg).filter(C.isNum), kk = A.kktp || 75;
+      const tuntas = rows.filter(r => C.isNum(r.avg) && r.avg >= kk).length;
+      body = `<div class="card ar-bar"><button class="btn ghost sm" data-act="ar-back">← Semua arsip</button><div style="flex:1;min-width:200px"><b>${esc(A.className)}</b>${A.fase ? ' · Fase ' + esc(A.fase) : ''} <span class="pill pri">${esc(perLabel(A.tahunAjaran, A.semester))}</span>
+        <div class="small muted">🔒 Arsip permanen · diarsipkan ${new Date(A.created).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}${A.by ? ' oleh ' + esc(A.by) : ''}</div></div>
+        <button class="btn sm" data-act="ar-print">🖨 Cetak Leger</button><button class="btn ghost sm" data-act="ar-csv">⬇ Excel (CSV)</button></div>
+        <div class="ar-kpi"><div><b>${A.students.length}</b><span>murid</span></div><div><b>${A.subjects.length}</b><span>mapel</span></div><div><b>${avgs.length ? (Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length * 10) / 10) : '–'}</b><span>rata-rata kelas</span></div><div><b>${tuntas}/${avgs.length}</b><span>rata-rata ≥ KKTP ${kk}</span></div></div>
+        <div class="card"><p class="small muted" style="margin-top:0">Klik nama murid untuk melihat deskripsi capaian, kehadiran, dan catatan wali kelas. Nilai merah = di bawah KKTP.</p><div class="table-wrap">${arsipLegerHTML(A)}</div></div>`;
+    } else if (arState.tab === 'arsip') {
+      const groups = {}; list.forEach(a => { (groups[a.periode] = groups[a.periode] || []).push(a); });
+      const keys = Object.keys(groups).sort((a, b) => perOrder(groups[b][0]) - perOrder(groups[a][0]));
+      body = `<div class="card ar-now"><div class="ar-now-ic">📦</div><div style="flex:1;min-width:220px"><h3 style="margin:0">Periode aktif: ${esc(perLabel(s.settings.tahunAjaran, s.settings.semester))}</h3>
+          <p class="small muted" style="margin:4px 0 0">${curDone.length ? `${curDone.length} dari ${s.classes.length} kelas sudah diarsipkan untuk periode ini.` : 'Belum ada kelas yang diarsipkan untuk periode ini.'} Arsipkan setelah nilai rapor final — arsip tidak berubah walau kelas, murid, atau nilai diubah kemudian.</p>
+          ${s.classes.length ? `<div class="ar-dots">${s.classes.map(c => `<span class="${curDone.includes(c) ? 'ok' : ''}">${curDone.includes(c) ? '✓' : '○'} ${esc(c.name)}</span>`).join('')}</div>` : ''}</div>
+          ${admin ? `<button class="btn" data-act="ar-make">${curDone.length ? '🔄 Arsipkan / perbarui' : '📦 Arsipkan sekarang'}</button>` : ''}</div>
+        ${!keys.length ? `<div class="card empty">🗄️ Belum ada arsip. Arsip juga dibuat otomatis saat Anda pindah semester atau memproses kenaikan kelas di tab <b>Ganti Semester & Naik Kelas</b>.</div>` : keys.map(k => { const g = groups[k].sort((a, b) => a.className.localeCompare(b.className, 'id', { numeric: true })), A0 = g[0];
+          return `<div class="card"><div class="card-head"><h3>🗓️ ${esc(perLabel(A0.tahunAjaran, A0.semester))}</h3><span class="pill">${g.length} kelas</span></div>
+            <div class="ar-list">${g.map(A => { const r = arsipRows(A).map(x => x.avg).filter(C.isNum);
+              return `<div class="ar-item"><div class="ar-item-ic">${esc((A.className.match(/[A-Za-z0-9]+/) || ['?'])[0].slice(0, 4))}</div><div style="flex:1;min-width:0"><b>${esc(A.className)}</b><small>${A.students.length} murid · ${A.subjects.length} mapel · rata-rata ${r.length ? Math.round(r.reduce((a, b) => a + b, 0) / r.length * 10) / 10 : '–'}</small></div>
+                <button class="btn soft sm" data-act="ar-open" data-id="${A.id}">👁 Lihat</button><button class="btn ghost sm" data-act="ar-print" data-id="${A.id}" title="Cetak leger">🖨</button><button class="btn ghost sm" data-act="ar-csv" data-id="${A.id}" title="Unduh CSV">⬇</button>${admin ? `<button class="btn ghost sm" data-act="ar-del" data-id="${A.id}" title="Hapus arsip">🗑</button>` : ''}</div>`; }).join('')}</div></div>`; }).join('')}`;
+    } else if (arState.tab === 'riwayat') {
+      const idx = riwayatIndex(), qq = arState.q.trim().toLowerCase();
+      const found = qq ? Array.from(idx.values()).filter(e => e.name.toLowerCase().includes(qq) || String(e.nis || '').includes(qq) || String(e.nisn || '').includes(qq)).slice(0, 12) : [];
+      body = `<div class="card"><label class="field" style="max-width:460px"><span>Cari murid (nama, NIS, atau NISN)</span><input id="ar-q" value="${esc(arState.q)}" placeholder="mis. Eka atau 3101" autocomplete="off"></label>
+          <p class="small muted" style="margin:0">${idx.size ? `${idx.size} murid tercatat di ${list.length} arsip kelas.` : 'Riwayat diambil dari arsip semester. Belum ada arsip.'}</p></div>
+        <div id="ar-res">${qq && !found.length ? '<div class="card empty">Tidak ditemukan.</div>' : found.map(e => `<div class="card"><div class="card-head"><div><h3 style="margin:0">🧑‍🎓 ${esc(e.name)}</h3><div class="small muted">${e.nis ? 'NIS ' + esc(e.nis) : ''}${e.nisn ? ' · NISN ' + esc(e.nisn) : ''} · ${e.items.length} semester</div></div><button class="btn ghost sm" data-act="ar-rw-print" data-k="${esc(e.key)}">🖨 Cetak riwayat</button></div>
+          <div class="table-wrap">${riwayatHTML(e)}</div></div>`).join('')}</div>`;
+      actions['ar-rw-print'] = el => { const e = riwayatIndex().get(el.dataset.k); if (!e) return;
+        printSheet(`<div class="ar-print">${kopHTML('RIWAYAT NILAI AKHIR MURID', '')}<table class="rx-id" style="margin:3mm 0"><tr><td>Nama</td><td>: <b>${esc(e.name)}</b></td><td>NIS / NISN</td><td>: ${esc(e.nis || '-')} / ${esc(e.nisn || '-')}</td></tr></table>${riwayatHTML(e, true)}<p style="font-size:8.5pt;margin-top:3mm">Sumber: arsip nilai akhir semester. Dicetak ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}.</p></div>`); };
+    } else {
+      body = naikHTML(s, per, list, admin, curDone);
+      Object.assign(actions, naikActions(s));
+    }
+    return { html: head + body, actions, mount: v => {
+      const q = $('#ar-q', v); if (q) { q.oninput = () => { arState.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { route(); const q2 = $('#ar-q'); if (q2) { q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 250); }; }
+      $$('[data-np]', v).forEach(el => el.addEventListener('change', () => { const p = arState.plan[el.dataset.np] = arState.plan[el.dataset.np] || {}; p[el.dataset.k] = el.value; if (el.dataset.k === 'act') route(); }));
+    } };
+  }
+  function naikPlan(s) {
+    return s.classes.map(c => {
+      const g = gradeOf(c.name), p = arState.plan[c.id] || {}, fin = g && [6, 9, 12].includes(g.g);
+      const act = p.act || (fin ? 'lulus' : g ? 'naik' : 'tetap'), name = p.name !== undefined ? p.name : nextClassName(c.name);
+      const fase = p.fase !== undefined ? p.fase : (g && g.g < 12 ? FASE_OF(String(g.g + 1)) || c.fase : c.fase) || '';
+      return { c, g, act, name, fase, stay: arState.stay[c.id] || [] };
+    });
+  }
+  function naikHTML(s, per, list, admin, curDone) {
+    if (!admin) return '<div class="card empty">🔒 Pergantian semester dan kenaikan kelas hanya bisa dilakukan admin sekolah.</div>';
+    const ta = s.settings.tahunAjaran, gj = s.settings.semester !== 'genap', nta = nextTA(ta), plan = naikPlan(s);
+    const FASES = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
+    return `<div class="note">🛡️ <b>Aman untuk data:</b> sebelum berpindah periode, nilai semua kelas <b>diarsipkan otomatis</b>. Asesmen & nilai lama tetap tersimpan dan bisa dibuka lagi dengan memilih periode lama di Pengaturan. <a href="#" data-act="ar-backup">⬇ Unduh cadangan data</a> dulu bila ingin ekstra aman.</div>
+      <div class="ar-steps">
+        <div class="card ar-step ${gj ? 'rec' : ''}"><div class="ar-step-n">1</div><h3>➡️ Lanjut ke Semester Genap</h3>
+          <p class="small muted">Untuk pergantian <b>Ganjil → Genap</b> di tahun ajaran yang sama. Kelas & murid tetap; daftar asesmen dimulai baru untuk semester genap (sumatif akhir memakai SAT).</p>
+          ${gj ? `<div class="ar-flow"><span>${esc(perLabel(ta, s.settings.semester))}</span><b>→</b><span class="to">${esc(perLabel(ta, 'genap'))}</span></div>` : ''}
+          ${gj ? '<button class="btn" data-act="nk-genap">➡️ Arsipkan & lanjut ke Genap</button>' : '<p class="small"><span class="pill ok">✓ Sudah semester genap</span></p>'}</div>
+        <div class="card ar-step ${gj ? '' : 'rec'}"><div class="ar-step-n">2</div><h3>🎓 Kenaikan Kelas & Tahun Ajaran Baru</h3>
+          <p class="small muted">Untuk akhir tahun ajaran: murid naik ke kelas berikutnya, kelas akhir diluluskan, dan murid yang tinggal kelas dipisahkan otomatis.</p>
+          <div class="ar-flow"><span>${esc(perLabel(ta, s.settings.semester))}</span><b>→</b><span class="to">${esc(perLabel(nta, 'ganjil'))}</span></div><p class="small" style="margin:0">⬇️ Atur rencananya pada tabel di bawah, lalu tekan <b>Proses kenaikan kelas</b>.</p></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>🎓 Rencana kenaikan kelas → TA ${esc(nta)}</h3><span class="small muted">Nama kelas baru & fase disarankan otomatis — ubah bila perlu</span></div>
+        ${!s.classes.length ? '<p class="muted">Belum ada kelas.</p>' : `<div class="table-wrap"><table class="nk-table"><thead><tr><th>Kelas sekarang</th><th>Tindakan</th><th>Nama kelas baru</th><th>Fase</th><th>Murid</th></tr></thead><tbody>
+        ${plan.map(p => `<tr class="nk-${p.act}"><td><b>${esc(p.c.name)}</b><div class="small muted">Fase ${esc(p.c.fase || '-')} · ${p.c.students.length} murid</div></td>
+          <td><select data-np="${p.c.id}" data-k="act"><option value="naik" ${p.act === 'naik' ? 'selected' : ''}>⬆️ Naik kelas</option><option value="lulus" ${p.act === 'lulus' ? 'selected' : ''}>🎓 Lulus</option><option value="tetap" ${p.act === 'tetap' ? 'selected' : ''}>⏸ Tidak diubah</option></select></td>
+          <td>${p.act === 'naik' ? `<input data-np="${p.c.id}" data-k="name" value="${esc(p.name)}" style="max-width:160px">` : p.act === 'lulus' ? '<span class="small muted">kelas dihapus dari daftar aktif</span>' : `<span class="small">${esc(p.c.name)}</span>`}</td>
+          <td>${p.act === 'naik' ? `<select data-np="${p.c.id}" data-k="fase">${FASES.map(f => `<option value="${f}" ${f === p.fase ? 'selected' : ''}>${f || '–'}</option>`).join('')}</select>` : '<span class="muted">–</span>'}</td>
+          <td>${p.act === 'tetap' ? '<span class="small muted">tetap</span>' : `<button class="btn ghost sm" data-act="nk-stay" data-c="${p.c.id}">${p.stay.length ? `${p.act === 'lulus' ? '⚠️ ' + p.stay.length + ' tidak lulus' : '⚠️ ' + p.stay.length + ' tinggal kelas'}` : (p.act === 'lulus' ? '✓ semua lulus' : '✓ semua naik')} ✏️</button>`}</td></tr>`).join('')}</tbody></table></div>
+        <div class="btns" style="margin-top:14px"><button class="btn" data-act="nk-go">🎓 Proses kenaikan kelas</button><span class="small muted">Anda akan melihat ringkasan sebelum diproses.</span></div>`}</div>`;
+  }
+  function naikActions(s) {
+    const per = S.periode();
+    const archiveAll = () => { s.classes.forEach(c => saveArsip(buildArsip(c))); };
+    return {
+      'ar-backup': () => download('asesmen-merdeka-cadangan-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(s, (k, v) => k && k[0] === '_' ? undefined : v, 1), 'application/json'),
+      'nk-genap': async () => {
+        if (!await confirmBox(`Arsipkan nilai <b>${s.classes.length} kelas</b> (${esc(perLabel(s.settings.tahunAjaran, 'ganjil'))}) lalu pindah ke <b>Semester Genap</b>?<br><span class="small muted">Asesmen semester ganjil tidak hilang — buka lagi dengan memilih semester Ganjil di Pengaturan.</span>`, 'Lanjut ke Genap')) return;
+        archiveAll(); s.settings.semester = 'genap'; S.save(); toast('Nilai diarsipkan. Sekarang semester Genap ' + s.settings.tahunAjaran + '.'); arState.tab = 'arsip'; route();
+      },
+      'nk-stay': el => {
+        const c = S.cls(el.dataset.c); if (!c) return; const p = naikPlan(s).find(x => x.c.id === c.id), lul = p.act === 'lulus';
+        const cur = new Set(arState.stay[c.id] || []);
+        const m = modal(`<h3>${lul ? '🎓 Murid yang tidak lulus' : '⏸ Murid yang tinggal kelas'} — ${esc(c.name)}</h3>
+          <p class="small muted" style="margin-top:0">${lul ? 'Centang murid yang <b>belum lulus</b>; mereka tetap di kelas ' + esc(c.name) + '. Yang tidak dicentang diluluskan.' : 'Centang murid yang <b>tidak naik</b>; mereka dipindah ke kelas bernama ' + esc(c.name) + ' (dibuat otomatis bila belum ada). Yang lain naik ke ' + esc(p.name) + '.'}</p>
+          <input id="nk-f" placeholder="Cari nama…" style="margin-bottom:8px">
+          <div class="ar-pick nk-pick">${c.students.map(m0 => `<label class="check"><input type="checkbox" value="${m0.id}" ${cur.has(m0.id) ? 'checked' : ''}> ${esc(m0.name)} <span class="small muted">${esc(m0.nis || '')}</span></label>`).join('') || '<p class="muted">Kelas kosong.</p>'}</div>
+          <div class="btns" style="margin-top:14px"><button class="btn" id="nk-ok">Simpan</button><button class="btn ghost" data-close>Batal</button></div>`);
+        $('#nk-f', m).oninput = e => { const q = e.target.value.toLowerCase(); $$('.nk-pick label', m).forEach(l => { l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none'; }); };
+        $('#nk-ok', m).onclick = () => { arState.stay[c.id] = $$('.nk-pick input:checked', m).map(x => x.value); closeModal(); route(); };
+      },
+      'nk-go': async () => {
+        const plan = naikPlan(s), nta = nextTA(s.settings.tahunAjaran);
+        // nama kelas akhir harus unik (kecuali kelompok tinggal kelas yang memang digabung)
+        const finals = []; plan.forEach(p => { if (p.act === 'naik') finals.push(p.name.trim()); else if (p.act === 'tetap' || (p.act === 'lulus' && p.stay.length)) finals.push(p.c.name.trim()); });
+        if (plan.some(p => p.act === 'naik' && !p.name.trim())) return toast('Nama kelas baru belum diisi.', 'bad');
+        const dup = finals.find((n, i) => finals.findIndex(x => x.toLowerCase() === n.toLowerCase()) !== i);
+        if (dup) return toast('Nama kelas bentrok: "' + dup + '". Ubah salah satu nama kelas baru.', 'bad');
+        const nNaik = plan.filter(p => p.act === 'naik').reduce((n, p) => n + p.c.students.length - p.stay.length, 0);
+        const nLulus = plan.filter(p => p.act === 'lulus').reduce((n, p) => n + p.c.students.length - p.stay.length, 0);
+        const nStay = plan.filter(p => p.act !== 'tetap').reduce((n, p) => n + p.stay.length, 0);
+        const ok = await confirmBox(`<b>Ringkasan kenaikan kelas → TA ${esc(nta)}</b><ul class="nk-sum">${plan.map(p => `<li>${esc(p.c.name)} → ${p.act === 'naik' ? '<b>' + esc(p.name) + '</b>' : p.act === 'lulus' ? '🎓 <b>lulus</b>' : 'tidak diubah'}${p.stay.length && p.act !== 'tetap' ? ` <span class="small">(${p.stay.length} ${p.act === 'lulus' ? 'belum lulus' : 'tinggal kelas'})</span>` : ''}</li>`).join('')}</ul>
+          <p>⬆️ ${nNaik} murid naik · 🎓 ${nLulus} murid lulus · 🔁 ${nStay} murid tetap di tingkatnya.</p><p class="small muted">Semua nilai ${esc(perLabel(s.settings.tahunAjaran, s.settings.semester))} diarsipkan dulu secara otomatis. Periode aktif berubah menjadi <b>${esc(perLabel(nta, 'ganjil'))}</b>.</p>`, 'Proses Sekarang');
+        if (!ok) return;
+        archiveAll();
+        const left = [], removed = [];
+        for (const p of plan) {
+          const c = p.c, stay = new Set(p.stay);
+          if (p.act === 'tetap') continue;
+          const tinggal = c.students.filter(m => stay.has(m.id)), lanjut = c.students.filter(m => !stay.has(m.id));
+          if (p.act === 'naik') { if (tinggal.length) left.push({ name: c.name, fase: c.fase, students: tinggal }); c.name = p.name.trim(); c.fase = p.fase || c.fase; c.students = lanjut; }
+          else { if (tinggal.length) c.students = tinggal; else removed.push(c.id); }
+        }
+        s.classes = s.classes.filter(c => !removed.includes(c.id));
+        let made = 0;
+        for (const g of left) {
+          let t = s.classes.find(c => c.name.trim().toLowerCase() === g.name.trim().toLowerCase());
+          if (!t) { t = { id: S.uid('c'), name: g.name, fase: g.fase || '', students: [] }; s.classes.push(t); made++; }
+          t.students.push(...g.students);
+        }
+        s.settings.tahunAjaran = nta; s.settings.semester = 'ganjil';
+        if (s.ui.classId && !S.cls(s.ui.classId)) s.ui.classId = (s.classes[0] || {}).id || null;
+        arState.plan = {}; arState.stay = {}; arState.tab = 'arsip';
+        S.save(); toast(`Selesai! TA ${nta} dimulai: ${nNaik} murid naik, ${nLulus} lulus${made ? ', ' + made + ' kelas baru untuk murid tinggal kelas' : ''}.`); route();
+      }
+    };
+  }
+
+  /* ---------- Perangkat ajar lengkap: CP, ATP, Prota, Promes, KKTP, asesmen, modul (v5.40) ---------- */
+  const PA_SEC = [
+    ['cover', '📕', 'Sampul'], ['sah', '✍️', 'Lembar pengesahan'], ['isi', '📑', 'Daftar isi'], ['cp', '🎯', 'Capaian Pembelajaran (CP)'],
+    ['atp', '🧭', 'Alur Tujuan Pembelajaran (ATP)'], ['me', '📆', 'Rincian minggu efektif'], ['prota', '🗓️', 'Program Tahunan (Prota)'],
+    ['promes', '📅', 'Program Semester (Promes)'], ['kktp', '🎚️', 'Kriteria Ketercapaian TP (KKTP)'], ['asm', '📝', 'Rencana asesmen'], ['modul', '📘', 'Modul ajar']
+  ];
+  const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  let paState = { tab: 'cp', sem: 1, mods: null, cls: null, subj: null };
+  const paYear = ta => parseInt(String(ta || '').slice(0, 4), 10) || new Date().getFullYear();
+  /** Bulan semester 1 (Juli–Desember) atau 2 (Januari–Juni) + jumlah minggu (= jumlah hari Senin). */
+  function paMonths(sem, ta) {
+    const y0 = paYear(ta);
+    return [0, 1, 2, 3, 4, 5].map(i => { const mo = sem === 1 ? 6 + i : i, y = sem === 1 ? y0 : y0 + 1, days = new Date(y, mo + 1, 0).getDate();
+      let w = 0; for (let d = 1; d <= days; d++) if (new Date(y, mo, d).getDay() === 1) w++;
+      return { i, mo, y, label: BLN[mo], weeks: w }; });
+  }
+  const paTpText = t => t.desc || t.text || t.code || '';
+  function paDoc(cls, subj) {
+    const s = st(), ta = s.settings.tahunAjaran, id = 'pa_' + cls.id + '_' + subj.id + '_' + String(ta).replace(/[^0-9]/g, '');
+    let D = (s.perangkat || []).find(x => x.id === id);
+    if (!D) {
+      const ne = {}; const m1 = paMonths(1, ta), m2 = paMonths(2, ta);
+      ne['1:0:0'] = ne['1:0:1'] = 1; ne['1:5:' + (m1[5].weeks - 1)] = ne['1:5:' + (m1[5].weeks - 2)] = 1; ne['2:5:' + (m2[5].weeks - 1)] = ne['2:5:' + (m2[5].weeks - 2)] = 1;
+      D = { id, classId: cls.id, subjectId: subj.id, tahunAjaran: ta, cp: '', jpMinggu: 4, tp: {}, ne, modul: [], guru: (S.user && S.user.name) || s.settings.teacherName || '', nip: '', show: {}, created: Date.now(), _new: true };
+      paBagiRata(D, subj);
+    }
+    return D;
+  }
+  function paCommit(D) { const s = st(); s.perangkat = s.perangkat || []; delete D._new; if (!s.perangkat.includes(D)) { const i = s.perangkat.findIndex(x => x.id === D.id); if (i >= 0) s.perangkat[i] = D; else s.perangkat.push(D); } S.save(); }
+  function paTps(D, subj) {
+    const tps = subj.tps || [], half = Math.ceil(tps.length / 2);
+    return tps.map((t, i) => { const x = D.tp[t.id] || {}; return { t, i, jp: C.isNum(+x.jp) && x.jp !== '' && x.jp != null ? +x.jp : 0, sem: x.sem === 2 || x.sem === 1 ? x.sem : (i < half ? 1 : 2), w: x.w || [] }; });
+  }
+  const paSet = (D, tid, k, v) => { D.tp[tid] = Object.assign({}, D.tp[tid], { [k]: v }); };
+  function paEff(D, sem) { const out = []; paMonths(sem, D.tahunAjaran).forEach(m => { for (let w = 0; w < m.weeks; w++) { const k = sem + ':' + m.i + ':' + w; if (!D.ne[k]) out.push(k); } }); return out; }
+  function paAuto(D, subj, sem) {
+    const keys = paEff(D, sem), jm = Math.max(1, +D.jpMinggu || 1); let idx = 0, over = 0;
+    paTps(D, subj).filter(x => x.sem === sem).forEach(x => { const need = Math.ceil((x.jp || 0) / jm); const w = keys.slice(idx, idx + need); if (w.length < need) over++; idx += need; paSet(D, x.t.id, 'w', w); paSet(D, x.t.id, 'sem', sem); });
+    return over;
+  }
+  function paBagiRata(D, subj) {
+    const jm = Math.max(1, +D.jpMinggu || 1), all = paTps(D, subj);
+    [1, 2].forEach(sem => { const xs = all.filter(x => x.sem === sem); if (!xs.length) return; const eff = paEff(D, sem).length, per = Math.max(1, Math.floor(Math.max(eff - 2, xs.length) / xs.length)); // sisakan ±2 minggu untuk asesmen sumatif
+      xs.forEach(x => { paSet(D, x.t.id, 'jp', per * jm); paSet(D, x.t.id, 'sem', sem); }); paAuto(D, subj, sem); });
+  }
+  const paIdent = (D, cls, subj) => { const s = st(); return `<table class="pa-ident"><tr><td>Satuan Pendidikan</td><td>: ${esc(s.settings.schoolName || '')}</td><td>Fase / Kelas</td><td>: ${esc(cls.fase || '-')} / ${esc(cls.name)}</td></tr>
+    <tr><td>Mata Pelajaran</td><td>: ${esc(subj.name)}</td><td>Tahun Ajaran</td><td>: ${esc(D.tahunAjaran)}</td></tr><tr><td>Penyusun</td><td>: ${esc(D.guru || '')}</td><td>Alokasi</td><td>: ${+D.jpMinggu || 0} JP / minggu</td></tr></table>`; };
+  const paHead = (no, title, D, cls, subj) => `<div class="pa-h"><span>${no}</span><h2>${title}</h2></div>${paIdent(D, cls, subj)}`;
+  function paMeTable(D, sem) {
+    const ms = paMonths(sem, D.tahunAjaran); let T = 0, N = 0;
+    const rows = ms.map((m, i) => { let ne = 0; for (let w = 0; w < m.weeks; w++) if (D.ne[sem + ':' + m.i + ':' + w]) ne++; T += m.weeks; N += ne; return `<tr><td class="c">${i + 1}</td><td>${m.label} ${m.y}</td><td class="c">${m.weeks}</td><td class="c">${ne}</td><td class="c"><b>${m.weeks - ne}</b></td></tr>`; }).join('');
+    return `<table class="pa-t"><thead><tr><th style="width:9mm">No</th><th>Bulan</th><th>Jumlah minggu</th><th>Minggu tidak efektif</th><th>Minggu efektif</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><td></td><td><b>Jumlah</b></td><td class="c"><b>${T}</b></td><td class="c"><b>${N}</b></td><td class="c"><b>${T - N}</b></td></tr></tfoot></table>
+      <p class="pa-note">Jumlah jam pelajaran efektif semester ${sem} = ${T - N} minggu × ${+D.jpMinggu || 0} JP = <b>${(T - N) * (+D.jpMinggu || 0)} JP</b>.</p>`;
+  }
+  function paPromesTable(D, subj, sem, edit) {
+    const ms = paMonths(sem, D.tahunAjaran), xs = paTps(D, subj).filter(x => x.sem === sem);
+    const wk = []; ms.forEach(m => { for (let w = 0; w < m.weeks; w++) wk.push(sem + ':' + m.i + ':' + w); });
+    return `<table class="pa-t pa-promes${edit ? ' edit' : ''}"><thead><tr><th rowspan="2" style="width:7mm">No</th><th rowspan="2" class="pa-tpcol">Tujuan Pembelajaran</th><th rowspan="2" style="width:9mm">JP</th>${ms.map(m => `<th colspan="${m.weeks}">${m.label}</th>`).join('')}</tr>
+      <tr>${wk.map(k => `<th class="pa-wk${D.ne[k] ? ' ne' : ''}" ${edit ? `data-act="pa-ne" data-k="${k}" title="Klik: tandai minggu ${D.ne[k] ? 'efektif' : 'TIDAK efektif (libur/ujian/MPLS)'}"` : ''}>${+k.split(':')[2] + 1}</th>`).join('')}</tr></thead>
+      <tbody>${xs.length ? xs.map((x, i) => { const on = new Set(x.w); return `<tr><td class="c">${i + 1}</td><td class="pa-tpcol"><b>${esc(x.t.code || '')}</b> ${esc(paTpText(x.t))}</td><td class="c">${x.jp || ''}</td>${wk.map(k => `<td class="pa-cell${D.ne[k] ? ' ne' : on.has(k) ? ' on' : ''}" ${edit && !D.ne[k] ? `data-act="pa-cell" data-t="${x.t.id}" data-k="${k}"` : ''}>${on.has(k) && !D.ne[k] ? (edit ? '' : '●') : ''}</td>`).join('')}</tr>`; }).join('')
+        : `<tr><td colspan="${3 + wk.length}" class="c" style="padding:4mm">Belum ada TP di semester ${sem}.</td></tr>`}</tbody></table>
+      <p class="pa-note"><span class="pa-key on"></span> jadwal pembelajaran TP &nbsp; <span class="pa-key ne"></span> minggu tidak efektif (libur, asesmen sumatif, kegiatan sekolah)</p>`;
+  }
+  function paKktpHTML(D, subj) {
+    const s = st(), kk = s.settings.kktp || 75, bands = (s.settings.bands || C.DEFAULT_SETTINGS.bands).slice().sort((a, b) => b.min - a.min);
+    const iv = [[0, kk - 1, 'Belum mencapai ketuntasan', 'Remedial pada bagian TP yang belum dikuasai'], [kk, 89, 'Sudah mencapai ketuntasan', 'Penguatan / tidak perlu remedial'], [90, 100, 'Melampaui ketuntasan', 'Pengayaan atau tantangan lebih']];
+    return `<p>KKTP ditetapkan dengan pendekatan <b>interval nilai</b>. Murid dinyatakan mencapai tujuan pembelajaran bila memperoleh nilai minimal <b>${kk}</b>.</p>
+      <table class="pa-t"><thead><tr><th>Interval nilai</th><th>Keterangan</th><th>Tindak lanjut</th></tr></thead><tbody>${iv.map(r => `<tr><td class="c"><b>${r[0]} – ${r[1]}</b></td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table>
+      <h3 class="pa-h3">Predikat nilai rapor</h3><table class="pa-t"><thead><tr><th>Rentang</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${bands.map((b, i) => `<tr><td class="c">${b.min} – ${i ? bands[i - 1].min - 1 : 100}</td><td class="c"><b>${esc(b.label)}</b></td><td>${esc(b.name)}</td></tr>`).join('')}</tbody></table>
+      <h3 class="pa-h3">KKTP per tujuan pembelajaran</h3><table class="pa-t"><thead><tr><th style="width:9mm">No</th><th>Tujuan Pembelajaran</th><th style="width:22mm">KKTP</th><th style="width:40mm">Teknik asesmen</th></tr></thead>
+      <tbody>${paTps(D, subj).map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.t.code || '')}</b> ${esc(paTpText(x.t))}</td><td class="c">${kk}</td><td>Tes tertulis / penugasan / observasi</td></tr>`).join('')}</tbody></table>`;
+  }
+  function paAsmList(D, cls, subj) {
+    const s = st(), ta = D.tahunAjaran;
+    return s.assessments.filter(a => a.classId === cls.id && a.subjectId === subj.id && String(a.periode || S.periode()).indexOf(ta) === 0)
+      .sort((a, b) => String(a.periode || '').localeCompare(String(b.periode || '')) || (a.date || '').localeCompare(b.date || ''));
+  }
+  /** Seluruh paket perangkat ajar (HTML siap cetak). mods = dokumen modul ajar yang dipilih. */
+  function paBundle(D, cls, subj, mods) {
+    const s = st(), K = Object.assign(kartuDefaults(s), s.settings.kartu || {}), sh = k => D.show[k] !== false;
+    const xs = paTps(D, subj), tglTtd = (K.kota ? K.kota + ', ' : '') + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const ttd = `<div class="pa-ttd"><div>Mengetahui,<br>Kepala Sekolah<div class="pa-sign"></div><b>${esc(K.kepala || '..............................')}</b><br>NIP. ${esc(K.nip || '..............................')}</div><div>${esc(tglTtd)}<br>Guru Mata Pelajaran<div class="pa-sign"></div><b>${esc(D.guru || '..............................')}</b><br>NIP. ${esc(D.nip || '..............................')}</div></div>`;
+    const secs = []; let L = 0; const letter = () => String.fromCharCode(65 + (L++));
+    const add = (k, title, html, land) => { if (sh(k)) secs.push({ k, no: 'BAGIAN ' + letter(), title, html, land }); };
+    add('cp', 'Capaian Pembelajaran', `<div class="pa-cp">${D.cp ? esc(D.cp).replace(/\n/g, '<br>') : '<i>(Capaian pembelajaran belum diisi.)</i>'}</div>`);
+    add('atp', 'Alur Tujuan Pembelajaran', `<p>Tujuan pembelajaran disusun berurutan dari yang mendasar menuju yang lebih kompleks sebagai alur pembelajaran selama satu tahun ajaran.</p>
+      <table class="pa-t"><thead><tr><th style="width:9mm">No</th><th style="width:18mm">Kode</th><th>Tujuan Pembelajaran</th><th style="width:20mm">Alokasi (JP)</th><th style="width:20mm">Semester</th></tr></thead>
+      <tbody>${xs.map((x, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(x.t.code || '')}</td><td>${esc(paTpText(x.t))}</td><td class="c">${x.jp || '-'}</td><td class="c">${x.sem}</td></tr>`).join('')}</tbody></table>`);
+    add('me', 'Rincian Minggu Efektif', `<h3 class="pa-h3">Semester 1 (Ganjil)</h3>${paMeTable(D, 1)}<h3 class="pa-h3">Semester 2 (Genap)</h3>${paMeTable(D, 2)}`);
+    add('prota', 'Program Tahunan', `<table class="pa-t"><thead><tr><th style="width:20mm">Semester</th><th style="width:9mm">No</th><th>Tujuan Pembelajaran / Materi</th><th style="width:24mm">Alokasi waktu</th></tr></thead><tbody>
+      ${[1, 2].map(sem => { const g = xs.filter(x => x.sem === sem), tot = g.reduce((n, x) => n + (x.jp || 0), 0); return g.map((x, i) => `<tr>${i === 0 ? `<td class="c" rowspan="${g.length + 1}"><b>${sem}</b><br>${sem === 1 ? 'Ganjil' : 'Genap'}</td>` : ''}<td class="c">${i + 1}</td><td><b>${esc(x.t.code || '')}</b> ${esc(paTpText(x.t))}</td><td class="c">${x.jp || 0} JP</td></tr>`).join('') + (g.length ? `<tr class="pa-sub"><td colspan="2"><b>Jumlah semester ${sem}</b></td><td class="c"><b>${tot} JP</b></td></tr>` : ''); }).join('')}
+      <tr class="pa-sub"><td colspan="3"><b>JUMLAH SATU TAHUN</b></td><td class="c"><b>${xs.reduce((n, x) => n + (x.jp || 0), 0)} JP</b></td></tr></tbody></table>`);
+    if (sh('promes')) [1, 2].forEach(sem => secs.push({ k: 'promes', no: 'BAGIAN ' + letter(), title: 'Program Semester ' + sem + (sem === 1 ? ' (Ganjil)' : ' (Genap)'), html: paPromesTable(D, subj, sem, false), land: true }));
+    add('kktp', 'Kriteria Ketercapaian Tujuan Pembelajaran', paKktpHTML(D, subj));
+    const asm = paAsmList(D, cls, subj);
+    add('asm', 'Rencana & Daftar Asesmen', `<p>Asesmen dirancang untuk memantau proses (formatif) dan mengukur capaian (sumatif) setiap tujuan pembelajaran.</p>
+      <table class="pa-t"><thead><tr><th style="width:9mm">No</th><th style="width:18mm">Semester</th><th style="width:34mm">Jenis asesmen</th><th>Judul / cakupan</th><th style="width:24mm">Tanggal</th><th style="width:28mm">TP</th></tr></thead>
+      <tbody>${asm.length ? asm.map((a, i) => `<tr><td class="c">${i + 1}</td><td class="c">${/genap/.test(a.periode || '') ? '2' : '1'}</td><td>${esc((T[a.type] || {}).name || a.type)}</td><td>${esc(a.title || '')}</td><td class="c">${a.date ? tgl(a.date) : '-'}</td><td>${(a.tpIds || []).map(id => { const t = (subj.tps || []).find(x => x.id === id); return t ? esc(t.code || '') : ''; }).filter(Boolean).join(', ') || '-'}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="c" style="padding:4mm">Belum ada asesmen yang dibuat untuk kelas & mapel ini.</td></tr>'}</tbody></table>
+      <p class="pa-note">Diagnostik di awal pembelajaran · Formatif selama proses · SLM di akhir lingkup materi · STS di tengah semester · SAS/SAT di akhir semester/tahun.</p>`);
+    const modDocs = sh('modul') ? (mods || []) : [];
+    const isi = secs.map(x => `<li><span>${x.no}</span>${esc(x.title)}</li>`).concat(modDocs.map((m, i) => `<li><span>LAMPIRAN ${i + 1}</span>Modul Ajar: ${esc((m.doc.m || {}).judul || m.title || '')}</li>`)).join('');
+    const cover = sh('cover') ? `<section class="pa-pg pa-cover"><div class="pa-cv-frame"><div class="pa-cv-k">KURIKULUM MERDEKA</div><h1>PERANGKAT AJAR</h1><div class="pa-cv-m">${esc(subj.name)}</div>
+      ${K.logo ? `<img src="${K.logo}" class="pa-cv-logo" alt="">` : '<div class="pa-cv-logo pa-cv-ph">🏫</div>'}
+      <table class="pa-cv-t"><tr><td>Kelas / Fase</td><td>: ${esc(cls.name)} / ${esc(cls.fase || '-')}</td></tr><tr><td>Tahun Ajaran</td><td>: ${esc(D.tahunAjaran)}</td></tr><tr><td>Disusun oleh</td><td>: <b>${esc(D.guru || '')}</b></td></tr>${D.nip ? `<tr><td>NIP</td><td>: ${esc(D.nip)}</td></tr>` : ''}</table>
+      <div class="pa-cv-s">${esc(s.settings.schoolName || '')}<small>${esc(K.kota || '')} · ${esc(D.tahunAjaran)}</small></div></div></section>` : '';
+    const sah = sh('sah') ? `<section class="pa-pg"><div class="pa-h"><span>&nbsp;</span><h2>Lembar Pengesahan</h2></div>
+      <p style="margin-top:6mm">Perangkat ajar mata pelajaran <b>${esc(subj.name)}</b> kelas <b>${esc(cls.name)}</b> (Fase ${esc(cls.fase || '-')}) tahun ajaran <b>${esc(D.tahunAjaran)}</b> pada <b>${esc(s.settings.schoolName || '')}</b> ini telah disusun berdasarkan Kurikulum Merdeka dan diperiksa untuk digunakan sebagai pedoman pelaksanaan pembelajaran dan asesmen.</p>
+      <p>Perangkat ajar ini memuat: ${secs.map(x => x.title).concat(modDocs.length ? ['Modul Ajar (' + modDocs.length + ')'] : []).join(', ')}.</p>${ttd}</section>` : '';
+    const daftar = sh('isi') ? `<section class="pa-pg"><div class="pa-h"><span>&nbsp;</span><h2>Daftar Isi</h2></div><ol class="pa-toc">${isi}</ol></section>` : '';
+    return `<div class="pa-print">${cover}${sah}${daftar}${secs.map(x => `<section class="pa-pg${x.land ? ' pa-land' : ''}">${paHead(x.no, x.title, D, cls, subj)}${x.html}${x.k === 'prota' || x.k === 'kktp' ? ttd : ''}</section>`).join('')}
+      ${modDocs.map(m => `<div class="ma-print pa-mod">${modulHTML(m.doc)}</div>`).join('')}</div>`;
+  }
+
+  function viewPerangkat() {
+    setTitle('🗂️ Perangkat Ajar Lengkap', 'Susun CP, ATP, Prota, Promes, minggu efektif, KKTP, dan rencana asesmen — lalu cetak satu paket rapi bersama modul ajar Anda.');
+    renderCtx(false);
+    const s = st();
+    if (!s.classes.length || !s.subjects.length) return { html: '<div class="card empty">Buat kelas dan mata pelajaran (beserta TP) dulu di <a href="#/data">Kelas, Murid & Mapel</a>.</div>' };
+    const cls = S.cls(paState.cls) || S.cls(s.ui.classId) || s.classes[0], subj = S.subj(paState.subj) || S.subj(s.ui.subjectId) || s.subjects[0];
+    paState.cls = cls.id; paState.subj = subj.id;
+    const D = paDoc(cls, subj), xs = paTps(D, subj), sv = S.mode === 'server';
+    if (sv && paState.mods === null) { paState.mods = 'loading'; S.api('ai/modul').then(r => { paState.mods = r.items || []; if (/^#\/perangkat/.test(location.hash)) route(); }).catch(() => { paState.mods = []; }); }
+    const sum = sem => xs.filter(x => x.sem === sem).reduce((n, x) => n + (x.jp || 0), 0), cap = sem => paEff(D, sem).length * (+D.jpMinggu || 0);
+    const tabs = [['cp', '1 · CP & Identitas'], ['atp', '2 · ATP & Prota'], ['promes', '3 · Promes & Minggu Efektif'], ['cetak', '4 · Cetak Paket']];
+    const filled = { cp: !!D.cp.trim(), atp: xs.length > 0 && xs.every(x => x.jp > 0), promes: xs.length > 0 && xs.every(x => !x.jp || x.w.length) };
+    const head = `<div class="card pa-bar"><label class="field"><span>Kelas</span><select id="pa-cls">${s.classes.map(c => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="field"><span>Mata pelajaran</span><select id="pa-subj">${s.subjects.map(m => `<option value="${m.id}" ${m.id === subj.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+        <label class="field" style="max-width:120px"><span>JP / minggu</span><input type="number" min="1" max="20" id="pa-jpm" value="${+D.jpMinggu || 4}"></label>
+        <div class="pa-ta"><small>Tahun ajaran</small><b>${esc(D.tahunAjaran)}</b></div></div>
+      <div class="tabs pa-tabs">${tabs.map(([k, l]) => `<button class="${paState.tab === k ? 'on' : ''}" data-act="pa-tab" data-t="${k}">${filled[k] ? '<span class="pa-ok">✓</span>' : ''}${l}</button>`).join('')}</div>`;
+    let body = '';
+    if (!xs.length && paState.tab !== 'cp') body = `<div class="card empty">🎯 Mapel <b>${esc(subj.name)}</b> belum punya Tujuan Pembelajaran. <a href="#/data/mapel">Isi TP di menu Kelas, Murid & Mapel</a> — ATP, Prota, dan Promes akan tersusun otomatis.</div>`;
+    else if (paState.tab === 'cp') body = `<div class="card"><h3 style="margin-top:0">🎯 Capaian Pembelajaran</h3>
+        <p class="small muted">Tempel teks CP resmi untuk mapel & fase ini (rasional, tujuan, karakteristik, dan capaian per elemen). Baris baru dipertahankan saat dicetak.</p>
+        <textarea id="pa-cp" rows="12" placeholder="Contoh: Pada akhir Fase ${esc(cls.fase || 'D')}, peserta didik mampu …">${esc(D.cp)}</textarea></div>
+      <div class="card"><h3 style="margin-top:0">✍️ Identitas penyusun</h3><div class="row"><label class="field"><span>Nama guru penyusun</span><input id="pa-guru" value="${esc(D.guru || '')}"></label><label class="field"><span>NIP</span><input id="pa-nip" value="${esc(D.nip || '')}"></label></div>
+        <p class="small muted" style="margin:0">Nama sekolah, logo, kepala sekolah, NIP & kota diambil dari <a href="#/kartu">Kartu Ujian → identitas sekolah</a>.</p></div>`;
+    else if (paState.tab === 'atp') body = `<div class="card"><div class="card-head"><h3>🧭 Alur Tujuan Pembelajaran & alokasi waktu</h3><div class="btns"><button class="btn soft sm" data-act="pa-rata">⚖️ Bagi rata JP</button></div></div>
+        <p class="small muted" style="margin-top:0">Urutan TP mengikuti urutan di menu Mapel. Atur JP dan semester setiap TP — Prota dan Promes menyesuaikan otomatis.</p>
+        <div class="table-wrap"><table class="pa-edit"><thead><tr><th>No</th><th>Tujuan Pembelajaran</th><th class="num">JP</th><th>Semester</th><th class="num">Minggu</th></tr></thead><tbody>
+        ${xs.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.t.code || '')}</b> ${esc(paTpText(x.t))}</td><td class="num"><input type="number" min="0" max="400" data-pj="${x.t.id}" value="${x.jp || ''}" style="width:76px"></td>
+          <td><select data-ps="${x.t.id}"><option value="1" ${x.sem === 1 ? 'selected' : ''}>1 · Ganjil</option><option value="2" ${x.sem === 2 ? 'selected' : ''}>2 · Genap</option></select></td><td class="num">${Math.ceil((x.jp || 0) / Math.max(1, +D.jpMinggu || 1))}</td></tr>`).join('')}</tbody></table></div>
+        <div class="pa-cap">${[1, 2].map(sem => { const a = sum(sem), c = cap(sem), pct = c ? Math.min(100, Math.round(a / c * 100)) : 0; return `<div><div class="pa-cap-h"><b>Semester ${sem}</b><span class="${a > c ? 'bad' : ''}">${a} / ${c} JP efektif</span></div><div class="onb-bar"><i style="width:${pct}%;${a > c ? 'background:#ef4444' : ''}"></i></div>${a > c ? '<small class="bad">Melebihi JP efektif — kurangi JP atau pindahkan TP.</small>' : `<small class="muted">Sisa ${c - a} JP untuk asesmen & penguatan.</small>`}</div>`; }).join('')}</div></div>`;
+    else if (paState.tab === 'promes') body = `<div class="card"><div class="card-head"><div class="tabs" style="margin:0">${[1, 2].map(sem => `<button class="${paState.sem === sem ? 'on' : ''}" data-act="pa-sem" data-s="${sem}">Semester ${sem} · ${sem === 1 ? 'Jul–Des' : 'Jan–Jun'}</button>`).join('')}</div>
+        <div class="btns"><button class="btn soft sm" data-act="pa-auto">🪄 Susun otomatis</button></div></div>
+        <p class="small muted" style="margin-top:0">Klik <b>nomor minggu</b> untuk menandai minggu tidak efektif (libur, MPLS, asesmen sumatif). Klik <b>kotak</b> untuk menambah/menghapus jadwal TP. <b>Susun otomatis</b> mengisi minggu efektif berurutan sesuai JP.</p>
+        <div class="table-wrap pa-paper">${paPromesTable(D, subj, paState.sem, true)}</div></div>
+      <div class="card"><h3 style="margin-top:0">📆 Rincian minggu efektif — semester ${paState.sem}</h3><div class="pa-paper">${paMeTable(D, paState.sem)}</div></div>`;
+    else {
+      const mods = Array.isArray(paState.mods) ? paState.mods : [];
+      body = `<div class="pa-grid"><div class="card"><h3 style="margin-top:0">📦 Isi paket</h3><div class="pa-secs">${PA_SEC.map(([k, ic, l]) => `<label class="check"><input type="checkbox" data-sh="${k}" ${D.show[k] !== false ? 'checked' : ''}> ${ic} ${l}</label>`).join('')}</div>
+          ${sv ? `<h4 style="margin:14px 0 6px">📘 Modul ajar yang dilampirkan</h4>${paState.mods === 'loading' || paState.mods === null ? '<p class="small muted">Memuat modul…</p>' : mods.length ? `<div class="pa-mods">${mods.map(m => `<label class="check"><input type="checkbox" data-mod="${m.id}" ${(D.modul || []).includes(m.id) ? 'checked' : ''}> ${esc(m.title)}</label>`).join('')}</div>` : '<p class="small muted">Belum ada modul ajar. <a href="#/ai">Susun modul ajar dengan AI</a>.</p>'}` : ''}
+          <div class="btns" style="margin-top:16px"><button class="btn" data-act="pa-print">🖨 Cetak / Simpan PDF</button></div>
+          <p class="small muted">Tips: pada jendela cetak pilih <b>Simpan sebagai PDF</b>. Promes otomatis dicetak mendatar (landscape).</p></div>
+        <div class="card pa-prev-card"><div class="card-head"><h3>👁 Pratinjau</h3><span class="small muted">tanpa modul ajar</span></div><div class="pa-prev">${paBundle(D, cls, subj, [])}</div></div></div>`;
+    }
+    const persist = (re) => { paCommit(D); if (re) route(); };
+    return { html: head + body, actions: {
+      'pa-tab': el => { paState.tab = el.dataset.t; route(); },
+      'pa-sem': el => { paState.sem = +el.dataset.s; route(); },
+      'pa-rata': async () => { if (!await confirmBox('Bagi JP rata untuk semua TP berdasarkan minggu efektif, lalu susun ulang Promes?', 'Bagi Rata')) return; paBagiRata(D, subj); persist(true); toast('JP dibagi rata dan Promes disusun ulang.'); },
+      'pa-auto': () => { const over = paAuto(D, subj, paState.sem); persist(true); toast(over ? over + ' TP tidak muat di minggu efektif — kurangi JP atau tandai lebih sedikit minggu libur.' : 'Promes semester ' + paState.sem + ' tersusun.', over ? 'bad' : undefined); },
+      'pa-ne': el => { const k = el.dataset.k; if (D.ne[k]) delete D.ne[k]; else D.ne[k] = 1; Object.keys(D.tp).forEach(t => { if (D.tp[t].w && D.ne[k]) D.tp[t].w = D.tp[t].w.filter(x => x !== k); }); persist(true); },
+      'pa-cell': el => { const t = el.dataset.t, k = el.dataset.k, w = new Set((D.tp[t] || {}).w || []); if (w.has(k)) w.delete(k); else w.add(k); paSet(D, t, 'w', Array.from(w)); persist(true); },
+      'pa-print': async () => {
+        const ids = D.show.modul !== false ? (D.modul || []) : [], mods = [];
+        if (ids.length) { toast('Menyiapkan modul ajar…'); for (const id of ids) { try { mods.push(await S.api('ai/modul/' + id)); } catch (e) { /* modul terhapus */ } } }
+        printSheet(paBundle(D, cls, subj, mods));
+      }
+    }, mount: v => {
+      const on = (sel, ev, fn) => { const el = $(sel, v); if (el) el.addEventListener(ev, fn); };
+      on('#pa-cls', 'change', e => { paState.cls = e.target.value; route(); });
+      on('#pa-subj', 'change', e => { paState.subj = e.target.value; route(); });
+      on('#pa-jpm', 'change', e => { D.jpMinggu = Math.max(1, Math.min(20, +e.target.value || 4)); persist(true); });
+      on('#pa-cp', 'input', e => { D.cp = e.target.value; persist(false); });
+      on('#pa-guru', 'input', e => { D.guru = e.target.value; persist(false); });
+      on('#pa-nip', 'input', e => { D.nip = e.target.value; persist(false); });
+      $$('[data-pj]', v).forEach(el => el.addEventListener('change', () => { paSet(D, el.dataset.pj, 'jp', Math.max(0, +el.value || 0)); persist(true); }));
+      $$('[data-ps]', v).forEach(el => el.addEventListener('change', () => { paSet(D, el.dataset.ps, 'sem', +el.value); paSet(D, el.dataset.ps, 'w', []); persist(true); }));
+      $$('[data-sh]', v).forEach(el => el.addEventListener('change', () => { D.show[el.dataset.sh] = el.checked; persist(true); }));
+      $$('[data-mod]', v).forEach(el => el.addEventListener('change', () => { const set = new Set(D.modul || []); if (el.checked) set.add(el.dataset.mod); else set.delete(el.dataset.mod); D.modul = Array.from(set); persist(false); }));
+    } };
   }
 
   /* ---------- Langkah awal guru baru (v5.39) ---------- */

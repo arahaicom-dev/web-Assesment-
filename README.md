@@ -136,6 +136,27 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Arsip Semester, Naik Kelas & Perangkat Ajar Lengkap (v5.40)
+
+- **🗄️ Arsip & Naik Kelas** (menu Nilai & Rapor, khusus admin):
+  - **Arsip nilai** menyimpan potret permanen per kelas: nilai akhir, predikat, deskripsi capaian, kehadiran, dan catatan wali kelas. Arsip tidak berubah walau data diubah kemudian. Leger arsip bisa dicetak (A4 mendatar) atau diunduh sebagai CSV.
+  - **Riwayat murid** menampilkan nilai lintas semester (dicari dengan nama, NIS, atau NISN) beserta tren naik/turun, dan bisa dicetak.
+  - **Pindah semester:** Ganjil → Genap dalam satu klik. Semua kelas diarsipkan otomatis lebih dulu.
+  - **Kenaikan kelas:** nama kelas dan fase baru disarankan otomatis (VII A → VIII A, 4B → 5B). Kelas akhir (6, 9, 12) disarankan lulus. Murid yang tinggal kelas atau belum lulus dipilih per kelas. Sebelum diproses, ditampilkan ringkasan. Setelah diproses, tahun ajaran berganti.
+  - Asesmen dan nilai lama tidak dihapus.
+- **🧾 Perangkat Ajar Lengkap:** per kelas, mapel, dan tahun ajaran. Isinya:
+  - CP
+  - ATP dengan alokasi JP dan semester (ada tombol "Bagi rata")
+  - Prota
+  - Promes, dengan grid minggu yang bisa diklik dan susun otomatis
+  - Rincian minggu efektif (dihitung dari kalender, minggu libur bisa ditandai)
+  - KKTP (interval dan predikat)
+  - Rencana asesmen
+  - Lampiran modul ajar AI
+
+  Semuanya dicetak sebagai satu paket berisi sampul, lembar pengesahan, dan daftar isi. Promes otomatis dicetak landscape.
+- Penyimpanan: jenis dokumen baru `arsip` dan `perangkat` (tabel `docs`, tanpa perubahan skema). Guru yang dibatasi mapel hanya dapat melihat dan menulis arsip yang berisi mapelnya sendiri.
+
 ## Langkah Awal, Kebijakan Privasi & Statistik Pemakaian (v5.39)
 
 - **Langkah Awal** di Beranda guru baru: 7 langkah (identitas sekolah, kelas & murid, TP, soal, asesmen & nilai, kelas online, rapor) yang otomatis tercentang sesuai data. Bisa disembunyikan dan dimunculkan lagi dari *Pengaturan & Tema → Panduan & Privasi*.

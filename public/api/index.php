@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.39.0');
+define('APP_VERSION', '5.40.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -266,7 +266,7 @@ try {
   }
 
   /* ---------- data aplikasi per sekolah ---------- */
-  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek');
+  $DOC_KINDS = array('settings', 'classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek', 'arsip', 'perangkat');
   $exam_code_of = function ($kind, $data) {
     return ($kind === 'assessments' && prop($data, 'examOpen') && prop($data, 'examCode')) ? substr(strtoupper((string)$data->examCode), 0, 16) : null;
   };
@@ -274,7 +274,7 @@ try {
   if ($route === 'state') {
     $u = auth(); $tid = tenant_of($u);
     try { token_sweep_expired($tid); } catch (Exception $e) { log_error('sweep: ' . $e->getMessage()); }
-    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array(), 'jadwal' => array(), 'projek' => array());
+    $settings = '{}'; $lists = array('classes' => array(), 'subjects' => array(), 'assessments' => array(), 'questionSets' => array(), 'lmsItems' => array(), 'presensi' => array(), 'jurnal' => array(), 'raporx' => array(), 'jadwal' => array(), 'projek' => array(), 'arsip' => array(), 'perangkat' => array());
     $names = array(); foreach (rows('SELECT id, name FROM users WHERE tenant_id = ?', array($tid)) as $x) $names[(int)$x['id']] = $x['name'];
     $allowed = user_mapel($u); $okAsm = array();
     foreach (rows('SELECT kind, id, data, updated_by FROM docs WHERE tenant_id = ?', array($tid)) as $d) {
@@ -334,6 +334,7 @@ try {
         $kind = prop($d, 'kind'); $id = clean_id(prop($d, 'id')); $data = prop($d, 'data');
         if (!in_array($kind, $DOC_KINDS, true) || !$id || !is_object($data)) continue;
         if ($allowed && !mapel_ok($allowed, $kind, $id, $data)) { $rejected++; continue; }
+        if ($allowed && $kind === 'arsip') { $oa = one("SELECT data FROM docs WHERE tenant_id = ? AND kind = 'arsip' AND id = ?", array($tid, $id)); if ($oa && !mapel_ok($allowed, 'arsip', $id, json_decode($oa['data']))) { $rejected++; continue; } }
         if ($kind === 'questionSets') {
           $owner = $qsOwner($id);
           if ($owner === false) { if (!prop($data, 'ownerId') || !$isAdmin) { $data->ownerId = $uid; $data->ownerName = $u['name']; } }
@@ -374,7 +375,7 @@ try {
         if ($kind === 'lmsItems' && !$isAdmin) { $owner = $lmsOwner($id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
         if ($kind === 'jurnal' && !$isAdmin) { $owner = $docOwner('jurnal', $id); if ($owner !== false && (int)$owner !== $uid) { $rejected++; continue; } }
         if ($kind === 'assessments' && !$canAsm($id)) { $rejected++; continue; }
-        if (($kind === 'classes' || $kind === 'subjects') && !$isAdmin) { $rejected++; continue; }
+        if (($kind === 'classes' || $kind === 'subjects' || $kind === 'arsip') && !$isAdmin) { $rejected++; continue; }
         q('DELETE FROM docs WHERE tenant_id = ? AND kind = ? AND id = ?', array($tid, $kind, $id)); $n++;
       }
       foreach ((array)prop($body, 'scores', array()) as $s) {
@@ -419,7 +420,7 @@ try {
     try {
       foreach (array('docs', 'scores', 'submissions') as $t) q("DELETE FROM `$t` WHERE tenant_id = ?", array($tid));
       if (is_object(prop($d, 'settings'))) q('INSERT INTO docs (tenant_id, kind, id, data) VALUES (?,?,?,?)', array($tid, 'settings', 'main', jenc($d->settings)));
-      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek') as $kind) {
+      foreach (array('classes', 'subjects', 'assessments', 'questionSets', 'lmsItems', 'presensi', 'jurnal', 'raporx', 'jadwal', 'projek', 'arsip', 'perangkat') as $kind) {
         foreach ((array)prop($d, $kind, array()) as $it) {
           if (is_object($it) && clean_id(prop($it, 'id'))) q('INSERT INTO docs (tenant_id, kind, id, data, exam_code) VALUES (?,?,?,?,?)', array($tid, $kind, $it->id, jenc($it), $exam_code_of($kind, $it)));
         }
@@ -713,7 +714,7 @@ try {
           foreach ($docs as $d) if ($d['kind'] === 'settings') { $so = $d['o'] ?: new stdClass(); $so->teacherName = $x['name']; $ins('settings', $d['id'], $so); }
           foreach ($pick as $kind => $list) foreach ($list as $d) { $o2 = json_decode($d['raw']); if ($kind === 'classes') unset($o2->lmsCode); $ins($kind, $d['id'], $o2); }
           $clsIds = array_keys($pick['classes']);
-          foreach ($docs as $d) if (($d['kind'] === 'presensi' || $d['kind'] === 'raporx') && $d['o'] && in_array((string)prop($d['o'], 'classId', ''), $clsIds, true)) $ins($d['kind'], $d['id'], json_decode($d['raw']));
+          foreach ($docs as $d) if (in_array($d['kind'], array('presensi', 'raporx', 'arsip', 'perangkat'), true) && $d['o'] && in_array((string)prop($d['o'], 'classId', ''), $clsIds, true)) $ins($d['kind'], $d['id'], json_decode($d['raw']));
           foreach ($docs as $d) if ($d['kind'] === 'jadwal' && $d['o'] && array_intersect(array_map('strval', (array)prop($d['o'], 'classIds', array())), $clsIds)) $ins('jadwal', $d['id'], json_decode($d['raw'])); // jadwal ujian kelasnya ikut
           foreach ($docs as $d) if ($d['kind'] === 'projek' && $d['o'] && array_intersect(array_map('strval', (array)prop($d['o'], 'classIds', array())), $clsIds)) $ins('projek', $d['id'], json_decode($d['raw'])); // projek P5 kelasnya ikut
           $aids = array_keys($pick['assessments']);
