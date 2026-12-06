@@ -126,6 +126,7 @@ function lms_public_item($it, $withBody) {
     $o['questionCount'] = $qs ? count((array)prop($qs, 'questions', array())) : 0;
     $o['attempts'] = (int)prop($it, 'attempts', 1); $o['duration'] = (int)prop($it, 'duration', 0);
     $o['showScore'] = prop($it, 'showScore') !== false; $o['reveal'] = (string)prop($it, 'reveal', 'submit');
+    if (ad_n($it)) { $o['adaptif'] = ad_n($it); $o['questionCount'] = min($o['questionCount'], ad_n($it)); }
   }
   if ($withBody) { $o['body'] = (string)prop($it, 'body', ''); $o['images'] = array_values((array)prop($it, 'images', array())); $o['youtube'] = (string)prop($it, 'youtube', ''); $o['links'] = array_values((array)prop($it, 'links', array())); }
   return $o;
@@ -136,6 +137,53 @@ function lms_questions($tid, $it) {
   $out = array(); foreach ((array)prop($qs, 'questions', array()) as $q) if (in_array(prop($q, 'type'), q_types(), true)) $out[] = $q;
   return array($out, $qs);
 }
+
+
+/* ---------- Latihan adaptif (v5.41) ---------- */
+/** Jenis soal yang bisa dinilai otomatis — hanya ini yang dipakai di latihan adaptif. */
+// kunci untuk umpan balik adaptif: opsi PG diacak, jadi tampilkan teksnya saja (tanpa huruf asli)
+function ad_key($q) {
+  $t = prop($q, 'type');
+  if ($t === 'pg' || $t === 'pgk') {
+    $out = array();
+    foreach (explode(',', (string)prop($q, 'answer')) as $l) { foreach (arr_of(prop($q, 'options', array())) as $o) { $o = arr_of($o); if ($o['label'] === trim($l)) $out[] = (isset($o['text']) && $o['text'] !== '') ? $o['text'] : ('opsi ' . $l); } }
+    if ($out) return implode('; ', $out);
+  }
+  return key_text($q);
+}
+function ad_types() { return array('pg', 'pgk', 'bs', 'isian', 'angka', 'jodoh', 'urut', 'kelompok', 'seret', 'dropdown', 'titik', 'label'); }
+function ad_n($it) { $a = prop($it, 'adaptif'); return $a ? max(3, min(50, (int)prop($a, 'n', 10))) : 0; }
+/** Tingkat kesulitan tiap soal (1 mudah, 2 sedang, 3 sulit): pilihan guru → data jawaban murid → urutan soal. */
+function ad_levels($tid, $it, $questions) {
+  $set = (array)prop(prop($it, 'adaptif'), 'lvl', new stdClass()); $lv = array(); $need = array();
+  foreach ($questions as $q) { $x = isset($set[$q->id]) ? (int)$set[$q->id] : 0; if ($x >= 1 && $x <= 3) $lv[$q->id] = $x; else $need[$q->id] = true; }
+  if ($need) {
+    $st = array();
+    foreach (rows('SELECT result FROM lms_work WHERE tenant_id = ? AND submitted_at IS NOT NULL ORDER BY updated_at DESC LIMIT 600', array($tid)) as $r) {
+      $res = json_decode((string)$r['result'], true); if (!$res || empty($res['detail'])) continue;
+      foreach ($res['detail'] as $d) { if (!isset($need[$d['id']]) || empty($d['pts']) || !$d['auto']) continue; if (!isset($st[$d['id']])) $st[$d['id']] = array(0, 0); $st[$d['id']][0] += $d['got'] / $d['pts']; $st[$d['id']][1]++; }
+    }
+    $i = 0; $n = count($questions);
+    foreach ($questions as $q) {
+      $i++; if (!isset($need[$q->id])) continue;
+      if (isset($st[$q->id]) && $st[$q->id][1] >= 8) { $p = $st[$q->id][0] / $st[$q->id][1]; $lv[$q->id] = $p >= 0.75 ? 1 : ($p < 0.45 ? 3 : 2); }
+      else $lv[$q->id] = $i <= ceil($n / 3) ? 1 : ($i > ceil(2 * $n / 3) ? 3 : 2);
+    }
+  }
+  return $lv;
+}
+/** Pilih soal berikutnya: tingkat terdekat dengan kemampuan saat ini, acak di antara yang setara. */
+function ad_pick($questions, $lv, $th, $used, $seed) {
+  $best = null; $cand = array();
+  foreach ($questions as $q) { if (isset($used[$q->id])) continue; $d = abs($lv[$q->id] - round($th)); if ($best === null || $d < $best) { $best = $d; $cand = array(); } if ($d === $best) $cand[] = $q; }
+  if (!$cand) return null;
+  return $cand[crc32($seed . count($used)) % count($cand)];
+}
+function ad_score($seq, $th) {
+  if (!$seq) return 0; $g = 0; foreach ($seq as $x) $g += $x['got'];
+  return round(($g / count($seq)) * 60 + (($th - 1) / 2) * 40, 1);
+}
+function ad_tingkat($th) { return $th >= 2.5 ? 'Mahir' : ($th >= 1.75 ? 'Cakap' : 'Dasar'); }
 
 /* ---------- Pengumuman & Diskusi kelas ---------- */
 function kabar_ready() { if (!has_table(db(), 'class_posts')) migrate(); }
@@ -297,6 +345,59 @@ function lms_route($route, $seg, $method, $body) {
       list($questions, $qs) = lms_questions($tid, $it);
       $w = lms_work_summary($tid, $it->id, $me['sid']);
       $max = (int)prop($it, 'attempts', 1);
+      // ---- latihan adaptif: satu soal per langkah, tingkat kesulitan menyesuaikan jawaban ----
+      if (ad_n($it) && ($sub === 'mulai' || $sub === 'jawab') && $method === 'POST') {
+        $pool = array_values(array_filter($questions, function ($q) { return in_array(prop($q, 'type'), ad_types(), true); }));
+        if (!$pool) bad(400, 'Paket soal ini tidak berisi soal yang bisa dinilai otomatis. Hubungi guru.');
+        $N = min(ad_n($it), count($pool)); $lv = ad_levels($tid, $it, $pool); $byId = array(); foreach ($pool as $q) $byId[$q->id] = $q;
+        $att = $w['open'];
+        if ($att === null) {
+          if ($sub === 'jawab') bad(409, 'Latihan ini sudah selesai. Mulai latihan baru.');
+          if ($max > 0 && count($w['done']) >= $max) bad(409, 'Kesempatan mengerjakan sudah habis.');
+          if (lms_due_passed($it) && prop($it, 'lockAfterDue')) bad(409, 'Batas waktu tugas sudah lewat.');
+          $att = count($w['done']) + 1;
+          q('INSERT INTO lms_work (tenant_id, item_id, student_id, attempt, answers, started_ms) VALUES (?,?,?,?,?,?)', array($tid, $it->id, $me['sid'], $att, '{}', now_ms()));
+        }
+        $row = one('SELECT answers FROM lms_work WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array($tid, $it->id, $me['sid'], $att));
+        $A = json_decode((string)$row['answers'], true); if (!is_array($A)) $A = array();
+        $ad = isset($A['_ad']) && is_array($A['_ad']) ? $A['_ad'] : array('seq' => array(), 'th' => 2.0, 'cur' => '');
+        $seed = $it->id . $me['sid'] . $att;
+        $used = array(); foreach ($ad['seq'] as $x) $used[$x['id']] = true;
+        $fb = null;
+        if ($sub === 'jawab') {
+          $cur = (string)$ad['cur']; if ($cur === '' || !isset($byId[$cur]) || (string)prop($body, 'qid', '') !== $cur) bad(409, 'Soal sudah berganti. Muat ulang halaman.');
+          $q = $byId[$cur]; $ans = clean_answer($tid, prop($body, 'answer', ''));
+          $f = grade_one($q, $ans); $f = $f === null || $f === false ? 0 : (float)$f; $ok = $f >= 0.999;
+          $ad['seq'][] = array('id' => $cur, 'l' => $lv[$cur], 'got' => round($f, 3), 'th' => $ad['th']);
+          $A[$cur] = $ans; $used[$cur] = true;
+          // benar: naik setengah tingkat (lebih besar bila soalnya di atas kemampuan); salah: turun setengah tingkat
+          $ad['th'] = max(1.0, min(3.0, $ad['th'] + ($ok ? 0.5 : ($f > 0 ? -0.25 : -0.5))));
+          $rev = (string)prop($it, 'reveal', 'submit');
+          $fb = array('correct' => $ok, 'partial' => !$ok && $f > 0, 'key' => $rev === 'never' ? null : ad_key($q), 'level' => $lv[$cur]);
+          $ad['cur'] = '';
+        }
+        $nq = null;
+        if (count($ad['seq']) < $N) {
+          if ($ad['cur'] !== '' && isset($byId[$ad['cur']])) $nq = $byId[$ad['cur']];
+          else { $nq = ad_pick($pool, $lv, $ad['th'], $used, $seed); $ad['cur'] = $nq ? $nq->id : ''; }
+        }
+        $A['_ad'] = $ad;
+        $done = $nq === null;
+        if ($done) {
+          $score = ad_score($ad['seq'], $ad['th']); $detail = array(); $earned = 0;
+          foreach ($ad['seq'] as $x) { $pts = 1; $earned += $x['got']; $detail[] = array('id' => $x['id'], 'got' => $x['got'], 'pts' => $pts, 'status' => $x['got'] >= 0.999 ? 'benar' : ($x['got'] > 0 ? 'sebagian' : 'salah'), 'auto' => true, 'lvl' => $x['l']); }
+          $res = array('score' => $score, 'earned' => $earned, 'total' => count($ad['seq']), 'detail' => $detail, 'needsReview' => false, 'adaptif' => array('th' => $ad['th'], 'tingkat' => ad_tingkat($ad['th'])));
+          q('UPDATE lms_work SET answers = ?, result = ?, score = ?, submitted_at = NOW() WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL', array(jenc($A), jenc($res), $score, $tid, $it->id, $me['sid'], $att));
+          lms_apply_remedial($tid, $it, $me['sid'], $score);
+        } else q('UPDATE lms_work SET answers = ? WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ?', array(jenc($A), $tid, $it->id, $me['sid'], $att));
+        $show = prop($it, 'showScore') !== false;
+        out(array('adaptif' => true, 'attempt' => $att, 'n' => $N, 'step' => count($ad['seq']) + ($done ? 0 : 1), 'th' => $ad['th'], 'tingkat' => ad_tingkat($ad['th']),
+          'path' => array_map(function ($x) { return array('l' => $x['l'], 'ok' => $x['got'] >= 0.999, 'p' => $x['got'] > 0 && $x['got'] < 0.999); }, $ad['seq']),
+          'feedback' => $fb, 'question' => $nq ? public_q($nq, $seed, true) : null, 'level' => $nq ? $lv[$nq->id] : null, 'instructions' => (string)prop($qs, 'instructions', ''),
+          'done' => $done ? array('score' => $show ? $score : null, 'correct' => count(array_filter($ad['seq'], function ($x) { return $x['got'] >= 0.999; })), 'total' => count($ad['seq']),
+            'canReview' => (string)prop($it, 'reveal', 'submit') === 'submit' || ((string)prop($it, 'reveal', 'submit') === 'due' && lms_due_passed($it)),
+            'attemptsLeft' => $max > 0 ? max(0, $max - count($w['done']) - 1) : null) : null));
+      }
       if ($sub === 'mulai' && $method === 'POST') {
         $att = $w['open'];
         if ($att === null) {
@@ -316,6 +417,7 @@ function lms_route($route, $seg, $method, $body) {
         $c = array(); $g = prop($body, 'answers'); if (is_object($g)) foreach (get_object_vars($g) as $k => $v) if (isset($ids[$k])) $c[$k] = clean_answer($tid, $v);
         return $c;
       };
+      if (ad_n($it) && ($sub === 'simpan' || $sub === 'kumpul')) bad(409, 'Latihan adaptif dikerjakan per soal. Muat ulang halaman.');
       if ($sub === 'simpan' && $method === 'POST') {
         if ($w['open'] === null) out(array('submitted' => true));
         q('UPDATE lms_work SET answers = ? WHERE tenant_id = ? AND item_id = ? AND student_id = ? AND attempt = ? AND submitted_at IS NULL', array(jenc((object)$clean()), $tid, $it->id, $me['sid'], $w['open']));
@@ -353,7 +455,7 @@ function lms_route($route, $seg, $method, $body) {
         if (!$row) bad(404, 'Belum ada jawaban yang dikumpulkan.');
         $ans = json_decode((string)$row['answers'], true) ?: array(); $res = json_decode((string)$row['result'], true) ?: array();
         $st = array(); foreach ((array)(isset($res['detail']) ? $res['detail'] : array()) as $d) $st[$d['id']] = $d;
-        $list = array();
+        $list = array(); if (ad_n($it)) { $order = array_keys($st); $byQ = array(); foreach ($questions as $q) $byQ[$q->id] = $q; $questions = array(); foreach ($order as $k) if (isset($byQ[$k])) $questions[] = $byQ[$k]; }
         foreach ($questions as $q) { $p = public_q($q, '', false); $p['yours'] = isset($ans[$q->id]) ? $ans[$q->id] : ''; $p['key'] = key_text($q); $p['status'] = isset($st[$q->id]) ? $st[$q->id]['status'] : ''; $list[] = $p; }
         out(array('questions' => $list, 'showScore' => prop($it, 'showScore') !== false, 'score' => prop($it, 'showScore') !== false && isset($res['score']) ? $res['score'] : null));
       }

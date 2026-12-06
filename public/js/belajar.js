@@ -188,6 +188,7 @@
       const canStart = w.open !== null || left === null || left > 0;
       view.innerHTML = `${back}<div class="bl-card bl-tugas pop" style="--c:${c}"><div class="bl-sub">${esc(subjName(d.subjectId))}</div><h1>${esc(d.title)}</h1>
         ${d.desc ? `<div class="bl-text">${QT.rich(d.desc)}</div>` : ''}
+        ${d.adaptif ? `<div class="ad-intro"><span class="ad-intro-ic">🧠</span><div><b>Latihan adaptif</b><small>Soal muncul satu per satu dan menyesuaikan kemampuanmu: jawab benar → soal lebih menantang, salah → soal lebih mudah. Kamu langsung tahu jawabannya benar atau belum.</small></div></div>` : ''}
         <div class="bl-facts"><span>📋 ${d.questionCount} soal</span><span>⏱ ${d.duration ? d.duration + ' menit' : 'Tanpa batas waktu'}</span><span>🔁 ${d.attempts > 0 ? d.attempts + ' kesempatan' : 'Kesempatan tak terbatas'}</span>${d.due ? `<span class="${d.late ? 'late' : ''}">📅 Batas ${esc(tglJam(d.due))}${d.late ? ' (lewat)' : ''}</span>` : ''}</div>
         ${w.done.length ? `<h3 class="bl-h">Riwayat</h3><div class="bl-att">${w.done.map(x => `<div><span>Percobaan ${x.attempt}</span><small>${esc(tglJam(x.at))}</small><b>${x.score === null ? '✔ Terkirim' : fmtN(x.score)}</b>${x.needsReview ? '<small>menunggu koreksi guru</small>' : ''}</div>`).join('')}</div>` : ''}
         <div class="btns" style="margin-top:16px">${canStart ? `<button class="btn lg bl-go" id="start">${w.open !== null ? '▶ Lanjutkan Mengerjakan' : w.done.length ? '🔁 Kerjakan Lagi' : '🚀 Mulai Mengerjakan'}</button>` : '<div class="note">Kesempatan mengerjakan sudah habis.</div>'}
@@ -204,6 +205,7 @@
 
   /* ---------- 4. Mengerjakan ---------- */
   async function startTask(item) {
+    if (item.adaptif) return adStart(item);
     let r; try { r = await api('item/' + encodeURIComponent(item.id) + '/mulai', {}); } catch (e) { return toast(e.message, 'bad'); }
     if (window.Quran) await Quran.fixAll(r.questions);
     S.run = { item, qs: r.questions, ans: r.answers || {}, idx: 0, startedAt: r.startedAt, duration: r.duration, skew: Date.now() - r.serverTime, attempt: r.attempt, sending: false, watch: typeof r.watch === 'number' ? r.watch : -1 };
@@ -276,6 +278,66 @@
       if ($('#rev')) $('#rev').onclick = () => review(R.item, r.attempt);
       $('#home').onclick = home; S.run = null;
     } catch (e) { R.sending = false; toast(e.message, 'bad'); if (e.status === 409) openItem(R.item.id); else renderQ(); }
+  }
+
+  /* ---------- Latihan adaptif (v5.41) ---------- */
+  const AD_LV = { 1: ['🌱', 'Mudah', '#22c55e'], 2: ['🌿', 'Sedang', '#f59e0b'], 3: ['🌳', 'Sulit', '#ef4444'] };
+  function adPath(path, n) {
+    const cells = []; for (let i = 0; i < n; i++) { const x = path[i]; cells.push(x ? `<i class="${x.ok ? 'ok' : x.p ? 'pt' : 'no'}" style="--lv:${x.l}" title="Soal ${i + 1}: ${AD_LV[x.l][1]} — ${x.ok ? 'benar' : x.p ? 'sebagian' : 'belum tepat'}"></i>` : `<i class="${i === path.length ? 'cur' : ''}"></i>`); }
+    return `<div class="ad-path">${cells.join('')}</div>`;
+  }
+  function adMeter(th) { const pct = Math.round((th - 1) / 2 * 100); return `<div class="ad-meter" title="Perkiraan kemampuanmu"><span>Kemampuan</span><div><i style="width:${Math.max(6, pct)}%"></i></div><b>${th >= 2.5 ? 'Mahir' : th >= 1.75 ? 'Cakap' : 'Dasar'}</b></div>`; }
+  async function adStart(item) {
+    let r; try { r = await api('item/' + encodeURIComponent(item.id) + '/mulai', {}); } catch (e) { return toast(e.message, 'bad'); }
+    S.run = { item, ad: r, ans: {} };
+    if (r.instructions && r.step === 1 && !r.path.length) {
+      view.innerHTML = `<div class="bl-card pop"><h2>📋 Petunjuk</h2>${QT.instructionsHTML(r.instructions, [])}<button class="btn lg bl-go" id="go">Mulai →</button></div>`;
+      $('#go').onclick = adRender;
+    } else adRender();
+  }
+  async function adRender() {
+    const R = S.run, d = R.ad; if (!d) return;
+    if (d.done) return adDone();
+    const q = d.question; if (window.Quran) await Quran.fixAll([q]);
+    const L = AD_LV[d.level] || AD_LV[2];
+    view.innerHTML = `<div class="bl-run-top"><button class="btn ghost sm" id="pause">⏸ Lanjut nanti</button>${adPath(d.path, d.n)}<span class="bl-count">${d.step}/${d.n}</span></div>
+      <div class="bl-card bl-q pop ad-q" style="--adc:${L[2]}"><div class="bl-qn"><span>${d.step}</span><small>Soal ${d.step} dari ${d.n}</small><em class="ad-lv">${L[0]} ${L[1]}</em></div>
+        ${QT.passageHTML(q)}
+        ${q.image && ['titik', 'label', 'gambar'].indexOf(q.type) < 0 ? `<img src="${q.image}" alt="" class="q-img zoomable">` : ''}
+        ${q.type === 'seret' || q.type === 'dropdown' ? '' : `${QT.speakBtn(q)}<div class="q-text bl-qt">${QT.rich(q.text, q)}</div>`}
+        <div id="qt-host"></div>
+        <div id="ad-fb"></div>
+        <div class="bl-nav"><span></span><button class="btn lg" id="ad-go" disabled>✔ Periksa Jawaban</button></div></div>
+      <div class="bl-card">${adMeter(d.th)}</div>`;
+    let val = '';
+    QT.mount($('#qt-host'), q, '', { onChange: v => { val = v; $('#ad-go').disabled = !isAns(v); } });
+    $('#pause').onclick = () => { toast('Progresmu tersimpan. Lanjutkan kapan saja.'); openItem(R.item.id); };
+    $('#ad-go').onclick = async () => {
+      const b = $('#ad-go'); if (b.disabled) return; b.disabled = true;
+      let r; try { r = await api('item/' + encodeURIComponent(R.item.id) + '/jawab', { qid: q.id, answer: val }); } catch (e) { b.disabled = false; toast(e.message, 'bad'); if (e.status === 409) openItem(R.item.id); return; }
+      const f = r.feedback || {};
+      $$('#qt-host input, #qt-host button, #qt-host select, #qt-host textarea').forEach(x => { x.disabled = true; });
+      $('#qt-host').classList.add('ad-locked');
+      $('#ad-fb').innerHTML = `<div class="ad-fb ${f.correct ? 'ok' : f.partial ? 'pt' : 'no'} pop"><div class="ad-fb-ic">${f.correct ? '🎉' : f.partial ? '🙂' : '💡'}</div><div><b>${f.correct ? ['Benar! Hebat!', 'Tepat sekali!', 'Mantap, benar!'][d.step % 3] : f.partial ? 'Hampir benar!' : 'Belum tepat, tidak apa-apa!'}</b>
+        ${f.key ? `<small>Jawaban benar: <b>${esc(f.key)}</b></small>` : ''}<small>${r.done ? 'Latihan selesai — lihat hasilnya.' : f.correct ? 'Soal berikutnya sedikit lebih menantang.' : 'Soal berikutnya disesuaikan agar kamu bisa menguatkan pemahaman.'}</small></div></div>`;
+      b.textContent = r.done ? '🏁 Lihat Hasil' : 'Soal Berikutnya →'; b.disabled = false; b.classList.add('ok');
+      const top = $('.ad-path'); if (top) top.outerHTML = adPath(r.path, r.n);
+      b.onclick = () => { R.ad = r; adRender(); window.scrollTo(0, 0); };
+    };
+  }
+  function adDone() {
+    const R = S.run, d = R.ad, x = d.done, sc = x.score;
+    const lv = d.path.map(p => p.l), up = lv.length ? lv[lv.length - 1] - lv[0] : 0;
+    view.innerHTML = `<div class="bl-card bl-result pop"><div class="bl-hero">${d.th >= 2.5 ? '🏆' : d.th >= 1.75 ? '🌟' : '💪'}</div><h1>Latihan selesai!</h1>
+      <p class="muted">${x.correct} dari ${x.total} soal benar · tingkat akhir <b>${esc(d.tingkat)}</b></p>
+      ${sc !== null ? `<div class="bl-score">${fmtN(sc)}</div>` : ''}
+      <div class="ad-chart">${d.path.map((p, i) => `<div class="ad-col"><i class="${p.ok ? 'ok' : p.p ? 'pt' : 'no'}" style="height:${p.l * 30}%"></i><small>${i + 1}</small></div>`).join('')}</div>
+      <p class="small muted">Tinggi batang = tingkat kesulitan soal (🌱 mudah, 🌿 sedang, 🌳 sulit). ${up > 0 ? 'Kamu berhasil naik ke soal yang lebih sulit — keren!' : up < 0 ? 'Ulangi latihan setelah membaca materi lagi, kamu pasti bisa naik tingkat.' : 'Terus berlatih untuk naik ke tingkat berikutnya.'}</p>
+      <div class="btns" style="justify-content:center;margin-top:14px">${x.canReview ? '<button class="btn soft lg" id="rev">💡 Pembahasan</button>' : ''}${x.attemptsLeft === null || x.attemptsLeft > 0 ? '<button class="btn soft lg" id="again">🔁 Latihan Lagi</button>' : ''}<button class="btn lg" id="home">🏠 Beranda</button></div></div>`;
+    if (sc !== null && sc >= 75) confetti();
+    if ($('#rev')) $('#rev').onclick = () => review(R.item, d.attempt);
+    if ($('#again')) $('#again').onclick = () => adStart(R.item);
+    $('#home').onclick = () => { S.run = null; home(); };
   }
   async function review(item, attempt) {
     let d; try { d = await api('item/' + encodeURIComponent(item.id) + '/pembahasan' + (attempt ? '?attempt=' + attempt : '')); } catch (e) { return toast(e.message, 'bad'); }

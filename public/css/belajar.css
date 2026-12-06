@@ -88,3 +88,33 @@ html[data-mode="dark"] .bl-ans > div { background: #26205a; } html[data-mode="da
 .kz-confetti i { position: absolute; top: -12px; width: 10px; height: 14px; border-radius: 2px; animation: blFall linear forwards; }
 @keyframes blFall { to { transform: translateY(110vh) rotate(720deg); } }
 .bl-wrap { padding-bottom: 150px; }
+
+/* ---------- Latihan adaptif (v5.41) ---------- */
+.ad-intro { display: flex; gap: 12px; align-items: center; margin: 12px 0; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, #f3e8ff, #e0f2fe); }
+html[data-mode="dark"] .ad-intro { background: linear-gradient(120deg, #2e1f5e, #17345a); }
+.ad-intro-ic { font-size: 2rem; } .ad-intro b { display: block; } .ad-intro small { display: block; opacity: .85; line-height: 1.35; }
+.ad-path { flex: 1; display: flex; gap: 4px; align-items: center; min-width: 0; }
+.ad-path i { flex: 1; height: 12px; border-radius: 99px; background: #e9e4ff; transition: background .3s; }
+html[data-mode="dark"] .ad-path i { background: #2c2560; }
+.ad-path i.cur { background: #c4b5fd; animation: adPulse 1.2s infinite; }
+.ad-path i.ok { background: #22c55e; } .ad-path i.pt { background: #f59e0b; } .ad-path i.no { background: #f87171; }
+@keyframes adPulse { 50% { opacity: .45; } }
+.bl-count { font-weight: 800; font-size: .9rem; white-space: nowrap; }
+.ad-lv { margin-left: auto; font-style: normal; font-weight: 800; font-size: .8rem; padding: 4px 10px; border-radius: 99px; color: var(--adc); background: color-mix(in srgb, var(--adc) 16%, transparent); }
+.ad-q { border-top: 5px solid var(--adc); }
+.ad-locked { pointer-events: none; opacity: .85; }
+.ad-fb { display: flex; gap: 12px; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 16px; border: 2px solid; }
+.ad-fb b { display: block; font-size: 1.05rem; } .ad-fb small { display: block; margin-top: 2px; }
+.ad-fb.ok { border-color: #22c55e; background: #dcfce7; color: #14532d; }
+.ad-fb.pt { border-color: #f59e0b; background: #fef3c7; color: #78350f; }
+.ad-fb.no { border-color: #fb7185; background: #ffe4e6; color: #881337; }
+.ad-fb-ic { font-size: 2rem; }
+.ad-meter { display: flex; align-items: center; gap: 10px; font-size: .85rem; }
+.ad-meter > div { flex: 1; height: 10px; border-radius: 99px; background: #e9e4ff; overflow: hidden; }
+html[data-mode="dark"] .ad-meter > div { background: #2c2560; }
+.ad-meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); transition: width .4s; }
+.ad-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin: 16px auto 6px; max-width: 460px; padding: 8px; border-radius: 14px; background: rgba(124, 92, 255, .07); }
+.ad-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.ad-col i { width: 100%; border-radius: 6px 6px 2px 2px; }
+.ad-col i.ok { background: #22c55e; } .ad-col i.pt { background: #f59e0b; } .ad-col i.no { background: #f87171; }
+.ad-col small { font-size: .65rem; opacity: .7; }

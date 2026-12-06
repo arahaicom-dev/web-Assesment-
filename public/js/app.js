@@ -274,6 +274,7 @@ B. VII B</pre></div></div></div>
   const ICO = {
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
     archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
     sprout: '<path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 14c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/>',
@@ -342,6 +343,7 @@ B. VII B</pre></div></div></div>
     { href: 'panitia', ic: '🎫', sv: 'ticket', label: 'Kartu Panitia' },
     { group: 'Bank Soal' },
     { href: 'perpustakaan', ic: '📚', sv: 'library', label: 'Perpustakaan Soal' },
+    { href: 'komunitas', ic: '🌐', sv: 'globe', label: 'Bank Soal Komunitas', server: true, tag: 'Baru' },
     { href: 'bank-soal', ic: '⬆️', sv: 'upload', label: 'Unggah & Buat Soal' },
     { href: 'panduan-soal', ic: '📘', sv: 'help', label: 'Panduan Jenis Soal', tag: '17' },
     { group: 'Nilai & Rapor' },
@@ -520,6 +522,7 @@ B. VII B</pre></div></div></div>
       else if (r === 'projek') out = viewProjek(parts[1] || '');
       else if (r === 'arsip' && isAdminUser()) out = viewArsip();
       else if (r === 'perangkat') out = viewPerangkat();
+      else if (r === 'komunitas' && S.mode === 'server') out = viewKomunitas(parts[1] || '');
       else if (r === 'sertifikat' && S.mode === 'server') out = viewSertifikat();
       else if (r === 'rapor') out = viewRapor();
       else if (r === 'data') out = viewData(parts[1]);
@@ -3306,6 +3309,7 @@ B. VII B</pre></div></div></div>
       can && { ic: '✏️', label: 'Edit soal', run: () => { location.hash = '#/bank-soal/' + q.id; } },
       { ic: '⧉', label: 'Duplikat', sub: can ? '' : 'salinan jadi milik Anda', run: () => { const c = dupQset(q); toast('Salinan dibuat.'); location.hash = '#/perpustakaan/' + c.id; } },
       can && { ic: '📁', label: 'Pindahkan ke folder', run: () => folderModal(q, after) },
+      can && S.mode === 'server' && q.questions.length >= 3 && { ic: '🌐', label: 'Bagikan ke Komunitas', sub: 'bantu guru lain se-Indonesia', run: () => komShareModal({ qsetId: q.id }) },
       { ic: '📊', label: 'Lihat hasil ujiannya', run: () => { location.hash = '#/hasil?qs=' + q.id; } },
       can && '-',
       can && { ic: '🗑', label: 'Hapus', danger: true, run: async () => {
@@ -4518,6 +4522,164 @@ B. VII B</pre></div></div></div>
       $$('[data-sh]', v).forEach(el => el.addEventListener('change', () => { D.show[el.dataset.sh] = el.checked; persist(true); }));
       $$('[data-mod]', v).forEach(el => el.addEventListener('change', () => { const set = new Set(D.modul || []); if (el.checked) set.add(el.dataset.mod); else set.delete(el.dataset.mod); D.modul = Array.from(set); persist(false); }));
     } };
+  }
+
+  /* ---------- Bank Soal Komunitas (v5.41) ---------- */
+  const kom = { tab: 'jelajah', q: '', mapel: '', jenjang: '', sort: 'new', page: 0, list: null, total: 0, mapels: [], mine: null, det: null, busy: false };
+  const KOM_FASE = { A: 'Fase A · Kelas 1–2 SD', B: 'Fase B · Kelas 3–4 SD', C: 'Fase C · Kelas 5–6 SD', D: 'Fase D · SMP', E: 'Fase E · Kelas 10', F: 'Fase F · Kelas 11–12' };
+  const komEmoji = x => { const m = SUBJ_EMOJI.find(y => y[0].test(x.mapel + ' ' + x.title)); return m ? m[1] : '📝'; };
+  const komHue = x => { let h = 0; for (const c of String(x.mapel || x.title)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
+  const komTypes = x => (x.types || []).slice(0, 6).map(t => QT.TYPES[t] ? `<span title="${esc(TYPE_LABEL[t] || t)}">${QT.TYPES[t].icon}</span>` : '').join('');
+  function komCard(x) {
+    return `<div class="kom-card" data-kom="${x.id}"><div class="kom-cover" style="--ch:${komHue(x)}"><span class="kom-em">${komEmoji(x)}</span><span class="kom-n">${x.n} soal</span>${x.jenjang ? `<span class="kom-jj">${esc(x.jenjang)} · ${esc(x.fase)}</span>` : ''}</div>
+      <div class="kom-body"><b class="kom-title">${esc(x.title)}</b><div class="kom-mp">${esc(x.mapel)}${x.topik ? ' · ' + esc(x.topik) : ''}</div>
+        <div class="kom-by">👤 ${esc(x.author)}${x.school ? ' · ' + esc(x.school) : ''}</div>
+        <div class="kom-foot"><span class="kom-ty">${komTypes(x)}</span><span title="Diambil guru lain">⬇ ${x.uses}</span><span title="Disukai">${x.liked ? '❤️' : '🤍'} ${x.likes}</span>${x.taken ? '<span class="pill ok" title="Sudah Anda ambil">✓</span>' : ''}${x.mine ? '<span class="pill pri">Milik Anda</span>' : ''}</div></div></div>`;
+  }
+  async function komLoad(more) {
+    if (kom.busy) return; kom.busy = true;
+    const qs = new URLSearchParams({ q: kom.q, mapel: kom.mapel, jenjang: kom.jenjang, sort: kom.sort, page: more ? kom.page + 1 : 0 });
+    try { const r = await S.api('komunitas?' + qs); kom.page = r.page; kom.total = r.total; kom.mapels = r.mapels; kom.list = more ? (kom.list || []).concat(r.items) : r.items; }
+    catch (e) { toast(e.message, 'bad'); kom.list = kom.list || []; }
+    kom.busy = false; if (/^#\/komunitas$/.test(location.hash)) komDraw();
+  }
+  function komDraw() {
+    const box = $('#kom-res'); if (!box) return;
+    if (!kom.list) { box.innerHTML = '<div class="card muted">Memuat bank soal komunitas…</div>'; return; }
+    box.innerHTML = kom.list.length ? `<p class="small muted" style="margin:0 0 10px">${kom.total} paket soal${kom.q || kom.mapel || kom.jenjang ? ' cocok dengan pencarian' : ' dibagikan guru se-Indonesia'}</p>
+        <div class="kom-grid">${kom.list.map(komCard).join('')}</div>${kom.list.length < kom.total ? '<div class="btns" style="justify-content:center;margin-top:16px"><button class="btn soft" id="kom-more">Muat lebih banyak</button></div>' : ''}`
+      : `<div class="card empty"><div class="big">🌱</div>${kom.q || kom.mapel || kom.jenjang ? 'Belum ada paket soal yang cocok. Coba kata kunci lain.' : 'Bank soal komunitas masih kosong.'}<br><button class="btn" style="margin-top:12px" data-act="kom-share">📤 Jadilah yang pertama berbagi</button></div>`;
+    $$('[data-kom]', box).forEach(c => c.onclick = () => { location.hash = '#/komunitas/' + c.dataset.kom; });
+    const mb = $('#kom-more'); if (mb) mb.onclick = () => { mb.disabled = true; mb.textContent = 'Memuat…'; komLoad(true); };
+  }
+  function komShareModal(pre) {
+    const s = st(), mine = s.questionSets.filter(q => canEditQset(q) && (q.questions || []).length >= 3);
+    if (!mine.length) return toast('Anda belum punya paket soal (minimal 3 soal) untuk dibagikan.', 'bad');
+    const q0 = S.qset(pre && pre.qsetId) || mine[0], ex = pre && pre.existing;
+    const mapels = Array.from(new Set(MAPEL_LIST.concat(s.subjects.map(x => x.name)))).sort((a, b) => a.localeCompare(b, 'id'));
+    const guessMapel = q => { const sj = s.subjects.find(x => x.id === q.subjectId) || s.subjects[0]; return (ex && ex.mapel) || (sj ? sj.name : ''); };
+    const cls = S.cls(s.ui.classId) || s.classes[0];
+    const m = modal(`<h2>📤 Bagikan ke Bank Soal Komunitas</h2><p class="small muted" style="margin-top:0">Paket soal Anda bisa dicari, dipratinjau, dan diambil salinannya oleh guru lain di seluruh Indonesia. Yang dibagikan <b>hanya soal & kunci</b> — tanpa data murid, nilai, atau kelas.</p>
+      <label class="field"><span>Paket soal</span><select id="ks-qs">${mine.map(q => `<option value="${q.id}" ${q === q0 ? 'selected' : ''}>${esc(q.title)} — ${q.questions.length} soal</option>`).join('')}</select></label>
+      <label class="field"><span>Judul di komunitas</span><input id="ks-t" maxlength="200" value="${esc((ex && ex.title) || q0.title)}"></label>
+      <div class="row"><label class="field"><span>Mata pelajaran</span><select id="ks-mp"><option value="">— pilih —</option>${mapels.map(x => `<option ${x === guessMapel(q0) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label class="field" style="max-width:220px"><span>Fase</span><select id="ks-f">${Object.keys(KOM_FASE).map(f => `<option value="${f}" ${f === ((ex && ex.fase) || (cls && cls.fase) || 'D') ? 'selected' : ''}>${KOM_FASE[f]}</option>`).join('')}</select></label>
+        <label class="field" style="max-width:110px"><span>Kelas</span><input id="ks-k" maxlength="20" value="${esc((ex && ex.kelas) || (cls ? (gradeOf(cls.name) || {}).g || '' : ''))}" placeholder="mis. 7"></label></div>
+      <label class="field"><span>Topik / bab</span><input id="ks-tp" maxlength="200" value="${esc((ex && ex.topik) || '')}" placeholder="mis. Klasifikasi makhluk hidup"></label>
+      <label class="field"><span>Keterangan singkat <small class="muted">(opsional)</small></span><textarea id="ks-d" maxlength="1500" style="min-height:60px" placeholder="mis. Cocok untuk SLM bab 1, sudah dipakai di kelas 7, tingkat kesulitan campuran.">${esc((ex && ex.desc) || '')}</textarea></label>
+      <label class="check"><input type="checkbox" id="ks-anon" ${ex && ex.author === 'Guru Indonesia' ? 'checked' : ''}> Sembunyikan nama saya & sekolah (tampil sebagai "Guru Indonesia")</label>
+      <label class="check ks-ok"><input type="checkbox" id="ks-ok"> Saya menyatakan soal ini <b>karya sendiri atau boleh dibagikan</b>, tidak melanggar hak cipta, tidak memuat data pribadi murid, serta tidak mengandung SARA/pornografi. Saya bisa menariknya kapan saja.</label>
+      <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="ks-go">📤 ${ex ? 'Perbarui' : 'Bagikan'}</button></div>`, { wide: true, noFocus: true });
+    $('#ks-qs', m).onchange = e => { const q = S.qset(e.target.value); $('#ks-t', m).value = q.title; };
+    $('#ks-go', m).onclick = async () => {
+      const body = { qsetId: $('#ks-qs', m).value, title: $('#ks-t', m).value.trim(), mapel: $('#ks-mp', m).value, fase: $('#ks-f', m).value, kelas: $('#ks-k', m).value.trim(), topik: $('#ks-tp', m).value.trim(), desc: $('#ks-d', m).value.trim(), anon: $('#ks-anon', m).checked, setuju: $('#ks-ok', m).checked };
+      if (!body.title) return toast('Isi judulnya.', 'bad'); if (!body.mapel) return toast('Pilih mata pelajaran.', 'bad'); if (!body.setuju) return toast('Centang pernyataan berbagi terlebih dahulu.', 'bad');
+      const b = $('#ks-go', m); b.disabled = true; b.textContent = 'Mengirim…';
+      try { const r = await S.api('komunitas/bagikan', { body }); closeModal(); toast(r.updated ? 'Paket di komunitas diperbarui.' : 'Terima kasih sudah berbagi! 🎉 Paket soal Anda kini bisa dipakai guru lain.'); kom.mine = null; kom.list = null; location.hash = '#/komunitas/' + r.id; }
+      catch (e) { b.disabled = false; b.textContent = '📤 Bagikan'; toast(e.message, 'bad'); }
+    };
+  }
+  async function komTake(x) {
+    try {
+      const r = await S.api('komunitas/' + encodeURIComponent(x.id) + '/ambil', { body: {} });
+      const qs = { id: S.uid('qs'), title: r.title, questions: JSON.parse(JSON.stringify(r.questions || [])), instructions: r.instructions || '', folder: 'Dari Komunitas', created: Date.now(),
+        source: '🌐 Komunitas · ' + r.author + (r.school ? ' (' + r.school + ')' : ''), komId: r.id, ...ownerStamp() };
+      st().questionSets.push(qs); S.save();
+      toast('Tersalin ke Perpustakaan Soal (folder "Dari Komunitas"). Silakan sesuaikan.');
+      return qs;
+    } catch (e) { toast(e.message, 'bad'); return null; }
+  }
+  function viewKomunitas(id) {
+    if (id) return viewKomunitasItem(id);
+    setTitle('🌐 Bank Soal Komunitas', 'Ribuan soal dari guru se-Indonesia — cari, pratinjau, ambil salinannya, lalu sesuaikan. Bagikan paket soal Anda untuk membantu guru lain.');
+    renderCtx(false);
+    const tabs = `<div class="tabs"><button class="${kom.tab === 'jelajah' ? 'on' : ''}" data-act="kom-tab" data-t="jelajah">🔎 Jelajahi</button><button class="${kom.tab === 'saya' ? 'on' : ''}" data-act="kom-tab" data-t="saya">📤 Dibagikan Saya</button></div>`;
+    let html;
+    if (kom.tab === 'jelajah') {
+      if (!kom.list) komLoad(false);
+      html = `<div class="card kom-hero"><div class="kom-hero-t"><h3>🌐 Temukan soal siap pakai</h3><p class="small muted" style="margin:2px 0 0">Semua paket bisa dipratinjau sebelum diambil. Salinan menjadi milik Anda dan bisa diubah bebas.</p></div><button class="btn" data-act="kom-share">📤 Bagikan Paket Soal</button>
+          <div class="kom-tools"><input id="kom-q" type="search" placeholder="🔎 Cari judul, topik, penyusun, sekolah…" value="${esc(kom.q)}">
+            <select id="kom-mp"><option value="">Semua mapel</option>${Array.from(new Set(kom.mapels.concat(kom.mapel ? [kom.mapel] : []))).map(x => `<option ${x === kom.mapel ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+            <select id="kom-sort">${[['new', 'Terbaru'], ['pop', 'Paling banyak diambil'], ['like', 'Paling disukai']].map(([v, l]) => `<option value="${v}" ${kom.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="seg kom-jjs" style="margin:10px 0 0">${[['', 'Semua jenjang'], ['SD', 'SD/MI'], ['SMP', 'SMP/MTs'], ['SMA', 'SMA/SMK/MA']].map(([v, l]) => `<button class="${kom.jenjang === v ? 'on' : ''}" data-act="kom-jj" data-v="${v}">${l}</button>`).join('')}</div></div>
+        <div id="kom-res"></div>`;
+    } else {
+      if (!kom.mine) S.api('komunitas/saya').then(r => { kom.mine = r.items; if (/^#\/komunitas$/.test(location.hash)) route(); }).catch(e => { kom.mine = []; toast(e.message, 'bad'); });
+      const L = kom.mine || [], uses = L.reduce((n, x) => n + x.uses, 0), likes = L.reduce((n, x) => n + x.likes, 0);
+      html = `<div class="ar-kpi"><div><b>${L.length}</b><span>paket dibagikan</span></div><div><b>${uses}</b><span>kali diambil guru lain</span></div><div><b>${likes}</b><span>suka</span></div></div>
+        <div class="card"><div class="card-head"><h3>📤 Paket soal yang saya bagikan</h3><button class="btn sm" data-act="kom-share">＋ Bagikan paket</button></div>
+        ${!kom.mine ? '<p class="muted">Memuat…</p>' : L.length ? `<div class="kom-mine">${L.map(x => `<div class="kom-mrow"><div class="kom-cover sm" style="--ch:${komHue(x)}"><span class="kom-em">${komEmoji(x)}</span></div>
+          <div style="flex:1;min-width:0"><b>${esc(x.title)}</b> ${x.status === 'pub' ? '<span class="pill ok">Tayang</span>' : '<span class="pill warn" title="Dilaporkan beberapa guru — sedang ditinjau pemilik platform">⏸ Ditinjau</span>'}
+            <div class="small muted">${esc(x.mapel)} · ${esc(x.jenjang)} ${esc(x.fase)} · ${x.n} soal · ⬇ ${x.uses} · ❤ ${x.likes} · diperbarui ${new Date(x.updated).toLocaleDateString('id-ID')}</div></div>
+          <a class="btn ghost sm" href="#/komunitas/${x.id}">👁</a>${S.qset(x.sourceId) ? `<button class="btn soft sm" data-act="kom-upd" data-q="${x.sourceId}" data-id="${x.id}" title="Kirim isi terbaru paket soal">🔄 Perbarui</button>` : ''}<button class="btn ghost sm" data-act="kom-pull" data-id="${x.id}" title="Tarik dari komunitas">🗑</button></div>`).join('')}</div>`
+          : '<div class="empty"><div class="big">🤝</div>Belum ada. Bagikan paket soal terbaik Anda — guru lain akan sangat terbantu.</div>'}</div>`;
+    }
+    return { html: tabs + html, actions: {
+      'kom-tab': el => { kom.tab = el.dataset.t; route(); },
+      'kom-jj': el => { kom.jenjang = el.dataset.v; kom.list = null; route(); },
+      'kom-share': () => komShareModal(),
+      'kom-upd': el => { const x = (kom.mine || []).find(y => y.id === el.dataset.id); komShareModal({ qsetId: el.dataset.q, existing: x }); },
+      'kom-pull': async el => { if (!await confirmBox('Tarik paket ini dari komunitas? Salinan yang sudah diambil guru lain tetap ada pada mereka.', 'Tarik')) return;
+        try { await S.api('komunitas/' + el.dataset.id + '/tarik', { body: {} }); kom.mine = null; kom.list = null; toast('Paket ditarik.'); route(); } catch (e) { toast(e.message, 'bad'); } }
+    }, mount: v => {
+      komDraw();
+      const q = $('#kom-q', v); if (q) q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(() => { kom.q = q.value.trim(); komLoad(false); }, 350); };
+      const mp = $('#kom-mp', v); if (mp) mp.onchange = () => { kom.mapel = mp.value; komLoad(false); };
+      const so = $('#kom-sort', v); if (so) so.onchange = () => { kom.sort = so.value; komLoad(false); };
+    } };
+  }
+  function viewKomunitasItem(id) {
+    setTitle('🌐 Bank Soal Komunitas', 'Pratinjau paket soal sebelum diambil');
+    renderCtx(false);
+    if (!kom.det || kom.det.id !== id) {
+      if (!kom.det || kom.det._loading !== id) { kom.det = { _loading: id }; S.api('komunitas/' + encodeURIComponent(id)).then(r => { kom.det = r; if (location.hash === '#/komunitas/' + id) route(); }).catch(e => { kom.det = { id, _err: e.message }; if (location.hash === '#/komunitas/' + id) route(); }); }
+      return { html: '<div class="card muted">Memuat paket soal…</div>' };
+    }
+    const x = kom.det, back = '<div class="btns no-print" style="margin-bottom:12px"><a class="btn ghost sm" href="#/komunitas">← Bank Soal Komunitas</a></div>';
+    if (x._err) return { html: back + `<div class="card empty">${esc(x._err)}</div>` };
+    const qs = x.questions || [], pts = qs.reduce((t, q) => t + (+q.points || 0), 0);
+    const html = `${back}<div class="card kom-det"><div class="kom-cover big" style="--ch:${komHue(x)}"><span class="kom-em">${komEmoji(x)}</span><span class="kom-n">${x.n} soal</span></div>
+      <div style="flex:1;min-width:0"><h2 style="margin:0 0 6px">${esc(x.title)}</h2>
+        <div class="btns" style="gap:6px"><span class="pill pri">${esc(x.mapel)}</span>${x.jenjang ? `<span class="pill">${esc(x.jenjang)} · ${esc(KOM_FASE[x.fase] || x.fase)}</span>` : ''}${x.kelas ? `<span class="pill">Kelas ${esc(x.kelas)}</span>` : ''}${x.topik ? `<span class="pill">📌 ${esc(x.topik)}</span>` : ''}${x.status !== 'pub' ? '<span class="pill warn">⏸ Sedang ditinjau</span>' : ''}</div>
+        <p class="small" style="margin:10px 0 4px">👤 <b>${esc(x.author)}</b>${x.school ? ' · ' + esc(x.school) : ''} · dibagikan ${new Date(x.created).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <p class="small muted" style="margin:0 0 8px">${typeSummary(qs)} · ${fmt(pts)} poin · ⬇ diambil ${x.uses}× · ❤ ${x.likes}</p>
+        ${x.desc ? `<p class="kom-desc">${esc(x.desc)}</p>` : ''}
+        <div class="btns"><button class="btn lg" data-act="kom-take">${x.taken ? '⬇ Ambil lagi' : '⬇ Ambil ke Perpustakaan Saya'}</button>
+          ${x.mine ? '' : `<button class="btn ${x.liked ? 'soft' : 'ghost'}" data-act="kom-like">${x.liked ? '❤️ Disukai' : '🤍 Suka'}</button><button class="btn ghost" data-act="kom-report" ${x.reported ? 'disabled' : ''}>${x.reported ? '⚑ Sudah dilaporkan' : '⚑ Laporkan'}</button>`}</div>
+        ${x.taken ? '<p class="small muted" style="margin:6px 0 0">✓ Anda pernah mengambil paket ini.</p>' : ''}</div></div>
+      <div class="grid kom-det-grid"><div>${QT.instructionsHTML(x.instructions, qs.map(q => q.type))}<div id="kom-pv">${qs.map((q, k) => previewCard(q, k, qs)).join('')}</div></div>
+        <div><div class="card"><h3 style="margin-top:0">💡 Setelah diambil</h3><ul class="small kom-tips"><li>Salinan masuk ke <b>Perpustakaan Soal → 📁 Dari Komunitas</b>.</li><li>Ubah, tambah, atau hapus soal sesuka Anda — paket asli tidak berubah.</li><li>Pakai untuk kuis, ujian online, tugas Kelas Online, atau latihan adaptif.</li></ul></div>
+        ${(x.more || []).length ? `<div class="card"><h3 style="margin-top:0">Paket lain dari ${esc(x.author)}</h3>${x.more.map(y => `<a class="kom-mini" href="#/komunitas/${y.id}"><span class="kom-em">${komEmoji(y)}</span><span><b>${esc(y.title)}</b><small>${y.n} soal · ⬇ ${y.uses}</small></span></a>`).join('')}</div>` : ''}</div></div>`;
+    return { html, mount: v => mountPreviews(v, qs), actions: {
+      'kom-take': async () => { const q = await komTake(x); if (q) { x.taken = true; x.uses += x.mine || x.taken0 ? 0 : 1; x.taken0 = true; kom.list = null;
+        const m = modal(`<h2>✅ Paket soal tersalin</h2><p>"${esc(q.title)}" sekarang ada di Perpustakaan Soal Anda (folder <b>Dari Komunitas</b>) dengan ${q.questions.length} soal.</p>
+          <div class="foot"><button class="btn ghost" data-close>Tetap di sini</button><a class="btn soft" href="#/bank-soal/${q.id}">✏️ Sesuaikan soal</a><a class="btn" href="#/perpustakaan/${q.id}">📚 Buka di Perpustakaan</a></div>`);
+        $$('a', m).forEach(a => a.addEventListener('click', closeModal)); } },
+      'kom-like': async () => { try { const r = await S.api('komunitas/' + x.id + '/suka', { body: {} }); x.liked = r.liked; x.likes = r.likes; kom.list = null; route(); } catch (e) { toast(e.message, 'bad'); } },
+      'kom-report': () => {
+        const m = modal(`<h2>⚑ Laporkan paket soal</h2><p class="small muted" style="margin-top:0">Laporan dikirim ke pengelola platform. Paket otomatis disembunyikan bila dilaporkan beberapa sekolah.</p>
+          <div class="kom-why">${['Kunci jawaban banyak yang salah', 'Melanggar hak cipta (menyalin buku/penerbit)', 'Mengandung data pribadi murid', 'Konten tidak pantas / SARA', 'Spam atau bukan soal'].map((t, i) => `<label class="check"><input type="radio" name="kw" value="${esc(t)}" ${i ? '' : 'checked'}> ${t}</label>`).join('')}</div>
+          <label class="field"><span>Keterangan tambahan <small class="muted">(opsional)</small></span><input id="kw-x" maxlength="200" placeholder="mis. soal no. 4 kuncinya B, bukan C"></label>
+          <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn danger" id="kw-go">Kirim laporan</button></div>`);
+        $('#kw-go', m).onclick = async () => { const why = ($('input[name=kw]:checked', m) || {}).value + ($('#kw-x', m).value.trim() ? ' — ' + $('#kw-x', m).value.trim() : '');
+          try { await S.api('komunitas/' + x.id + '/lapor', { body: { alasan: why } }); x.reported = true; closeModal(); toast('Terima kasih, laporan terkirim.'); route(); } catch (e) { toast(e.message, 'bad'); } };
+      }
+    } };
+  }
+  /* ---- Pemilik: moderasi komunitas ---- */
+  async function drawOwnerKom(box) {
+    box.innerHTML = '<div class="card muted">Memuat…</div>';
+    let r; try { r = await S.api('owner/komunitas'); } catch (e) { box.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+    const rep = r.items.filter(x => x.reports || x.status !== 'pub');
+    box.innerHTML = `<div class="ar-kpi"><div><b>${r.total}</b><span>paket di komunitas</span></div><div><b>${r.published}</b><span>tayang</span></div><div><b>${r.uses}</b><span>kali diambil</span></div><div><b>${rep.length}</b><span>perlu ditinjau</span></div></div>
+      <div class="card"><h3 style="margin-top:0">⚑ Dilaporkan / disembunyikan</h3>${rep.length ? rep.map(x => `<div class="kom-mrow"><div style="flex:1;min-width:0"><b>${esc(x.title)}</b> ${x.status === 'pub' ? '<span class="pill ok">Tayang</span>' : '<span class="pill warn">Disembunyikan</span>'} <span class="pill bad">⚑ ${x.reports}</span>
+          <div class="small muted">${esc(x.mapel)} · ${x.n} soal · ${esc(x.author)}${x.school ? ' · ' + esc(x.school) : ''} · tenant #${x.tenantId}</div>${x.notes.length ? `<ul class="small" style="margin:4px 0 0;padding-left:18px">${x.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>
+          <a class="btn ghost sm" href="#/komunitas/${x.id}" target="_blank">👁</a>${x.status === 'pub' ? `<button class="btn soft sm" data-ok="${x.id}" data-a="sembunyikan">⏸ Sembunyikan</button>` : `<button class="btn ok sm" data-ok="${x.id}" data-a="tampilkan">✔ Tayangkan</button>`}<button class="btn danger sm" data-ok="${x.id}" data-a="hapus">🗑</button></div>`).join('') : '<p class="muted">Tidak ada laporan. 👍</p>'}</div>
+      <div class="card"><h3 style="margin-top:0">🆕 Terbaru</h3>${r.items.slice(0, 30).map(x => `<div class="kom-mrow"><div style="flex:1;min-width:0"><b>${esc(x.title)}</b><div class="small muted">${esc(x.mapel)} · ${esc(x.jenjang)} ${esc(x.fase)} · ${x.n} soal · ${esc(x.author)} · ⬇ ${x.uses} · ❤ ${x.likes}</div></div><a class="btn ghost sm" href="#/komunitas/${x.id}">👁</a>${x.status === 'pub' ? `<button class="btn ghost sm" data-ok="${x.id}" data-a="sembunyikan" title="Sembunyikan">⏸</button>` : ''}</div>`).join('') || '<p class="muted">Belum ada.</p>'}</div>`;
+    $$('[data-ok]', box).forEach(b => b.onclick = async () => {
+      if (b.dataset.a === 'hapus' && !await confirmBox('Hapus paket ini dari komunitas secara permanen?', 'Hapus')) return;
+      try { await S.api('owner/komunitas/' + b.dataset.ok, { body: { action: b.dataset.a } }); toast('Tersimpan.'); drawOwnerKom(box); } catch (e) { toast(e.message, 'bad'); }
+    });
   }
 
   /* ---------- Langkah awal guru baru (v5.39) ---------- */
@@ -6094,7 +6256,7 @@ B. VII B</pre></div></div></div>
         const sub = S.subj(it.subjectId), n = size(it), done = it.kind === 'tugas' ? (sum.submitted[it.id] || 0) : (sum.viewed[it.id] || 0), qs = it.kind === 'tugas' ? S.qset(it.qsetId) : null;
         const late = it.due && new Date(it.due) < new Date();
         return `<div class="lms-item ${it.published ? '' : 'draft'}"><div class="lms-ic ${it.kind}">${it.kind === 'tugas' ? '📝' : lmsSubjIc(it.subjectId)}</div>
-          <div class="lms-body"><div class="lms-t"><b>${esc(it.title || '(tanpa judul)')}</b> ${it.published ? '' : '<span class="pill">Draf</span>'} <span class="pill ${it.kind === 'tugas' ? 'pri' : 'ok'}">${it.kind === 'tugas' ? 'Tugas' : 'Materi'}</span>${it.studentIds && it.studentIds.length ? ` <span class="pill warn" title="Hanya untuk murid tertentu">🎯 ${it.studentIds.length} murid</span>` : ''}</div>
+          <div class="lms-body"><div class="lms-t"><b>${esc(it.title || '(tanpa judul)')}</b> ${it.published ? '' : '<span class="pill">Draf</span>'} <span class="pill ${it.kind === 'tugas' ? 'pri' : 'ok'}">${it.kind === 'tugas' ? 'Tugas' : 'Materi'}</span>${it.adaptif ? ` <span class="pill" style="background:color-mix(in srgb,#8b5cf6 18%,transparent);color:#8b5cf6" title="Latihan adaptif ${it.adaptif.n} soal">🧠 Adaptif</span>` : ''}${it.studentIds && it.studentIds.length ? ` <span class="pill warn" title="Hanya untuk murid tertentu">🎯 ${it.studentIds.length} murid</span>` : ''}</div>
             <div class="small muted">${esc(sub ? sub.name : 'Tanpa mapel')} · ${esc((it.classIds || []).map(id => (S.cls(id) || {}).name).filter(Boolean).join(', '))}${it.kind === 'tugas' ? ` · ${qs ? qs.questions.length + ' soal' : '<b style="color:var(--bad)">paket soal hilang</b>'}${it.due ? ' · batas ' + esc(tglJam(it.due)) + (late ? ' (lewat)' : '') : ''}` : ''}${it.ownerName ? ' · ' + esc(it.ownerName) : ''}</div>
             <div class="lms-prog"><div class="bar"><i style="width:${n ? Math.round(done / n * 100) : 0}%"></i></div><span class="small">${done}/${n} ${it.kind === 'tugas' ? 'mengumpulkan' : 'membuka'}</span></div></div>
           <div class="btns lms-act"><button class="btn soft sm" data-act="lms-res" data-id="${it.id}">📊 Hasil</button>${lmsCanEdit(it) ? `<button class="btn ghost sm" data-act="lms-edit" data-id="${it.id}">✏️</button><button class="btn ghost sm" data-act="lms-pub" data-id="${it.id}" title="${it.published ? 'Sembunyikan dari siswa' : 'Terbitkan ke siswa'}">${it.published ? '🙈' : '🚀'}</button><button class="btn ghost sm" data-act="lms-del" data-id="${it.id}">🗑</button>` : ''}</div></div>`;
@@ -6122,8 +6284,26 @@ B. VII B</pre></div></div></div>
             <div class="field" style="justify-content:flex-end"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-score" ${it.showScore !== false ? 'checked' : ''}> Tampilkan nilai ke siswa</label>
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-shuf" ${it.shuffle ? 'checked' : ''}> Acak urutan soal & pilihan</label>
             <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lm-lock" ${it.lockAfterDue ? 'checked' : ''}> Tutup setelah batas waktu</label></div></div>
-          <label class="field"><span>🛡 Anti-nyontek (siswa tidak boleh keluar dari halaman soal)</span><select id="lm-viol">${[[-1, 'Mati — tugas rumah biasa'], [0, 'Layar penuh, peringatan & catat pelanggaran'], [1, 'Kumpulkan otomatis setelah 1× keluar'], [2, 'Kumpulkan otomatis setelah 2× keluar'], [3, 'Kumpulkan otomatis setelah 3× keluar'], [5, 'Kumpulkan otomatis setelah 5× keluar']].map(([v, l]) => `<option value="${v}" ${(it.maxViol === undefined || it.maxViol === null ? -1 : +it.maxViol) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
+          <label class="field"><span>🛡 Anti-nyontek (siswa tidak boleh keluar dari halaman soal)</span><select id="lm-viol">${[[-1, 'Mati — tugas rumah biasa'], [0, 'Layar penuh, peringatan & catat pelanggaran'], [1, 'Kumpulkan otomatis setelah 1× keluar'], [2, 'Kumpulkan otomatis setelah 2× keluar'], [3, 'Kumpulkan otomatis setelah 3× keluar'], [5, 'Kumpulkan otomatis setelah 5× keluar']].map(([v, l]) => `<option value="${v}" ${(it.maxViol === undefined || it.maxViol === null ? -1 : +it.maxViol) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="lm-ad"><label class="lm-ad-h"><input type="checkbox" id="lm-ad" ${it.adaptif ? 'checked' : ''}><span><b>🧠 Latihan adaptif</b><small>Soal muncul satu per satu. Jawaban benar → soal berikutnya lebih sulit; salah → lebih mudah. Murid langsung tahu benar/salah dan kunci jawabannya. Cocok untuk latihan mandiri & remedial.</small></span></label>
+            <div id="lm-ad-o" class="${it.adaptif ? '' : 'hidden'}"><div class="row"><label class="field" style="max-width:220px"><span>Jumlah soal per latihan</span><input type="number" id="lm-adn" min="3" max="50" value="${(it.adaptif || {}).n || 10}"></label>
+              <p class="small muted" style="flex:1;align-self:center;margin:0">Nilai = 60% ketepatan + 40% tingkat kesulitan yang dicapai. Hanya soal yang dinilai otomatis yang dipakai (uraian/rekaman dilewati).</p></div>
+              <details class="lm-ad-lv"><summary>🎚 Atur tingkat kesulitan soal <small class="muted">(opsional — "Otomatis" memakai data jawaban murid, atau urutan soal)</small></summary><div id="lm-ad-list"></div></details></div></div>`}
         <div class="foot"><button class="btn ghost" data-close>Batal</button><button class="btn" id="lm-ok">💾 Simpan</button></div>`, { wide: true, noFocus: true });
+      const adLvl = Object.assign({}, (it.adaptif || {}).lvl);
+      const AD_AUTO = ['pg', 'pgk', 'bs', 'isian', 'angka', 'jodoh', 'urut', 'kelompok', 'seret', 'dropdown', 'titik', 'label'];
+      const drawAd = () => {
+        const box = $('#lm-ad-list', m); if (!box) return; const q0 = S.qset($('#lm-qs', m).value);
+        const list = q0 ? q0.questions.filter(q => AD_AUTO.includes(q.type)) : [];
+        box.innerHTML = list.length ? `<div class="lm-ad-rows">${list.map((q, i) => `<div class="lm-ad-row"><span class="lm-ad-n">${i + 1}</span><span class="lm-ad-t">${esc(String(q.text || '').replace(/\[\[|\]\]/g, '').slice(0, 110)) || '(soal bergambar)'}</span>
+            <div class="seg lm-ad-seg">${[[0, 'Otomatis'], [1, '🌱 Mudah'], [2, '🌿 Sedang'], [3, '🌳 Sulit']].map(([v, l]) => `<button type="button" class="${(+adLvl[q.id] || 0) === v ? 'on' : ''}" data-adq="${q.id}" data-adv="${v}">${l}</button>`).join('')}</div></div>`).join('')}</div>
+            <p class="small muted">${list.length} soal bisa dipakai${q0.questions.length > list.length ? ` · ${q0.questions.length - list.length} soal uraian/rekaman/polling dilewati` : ''}.</p>` : '<p class="small muted">Paket soal ini belum punya soal yang dinilai otomatis.</p>';
+        $$('[data-adq]', box).forEach(b => b.onclick = () => { const v = +b.dataset.adv; if (v) adLvl[b.dataset.adq] = v; else delete adLvl[b.dataset.adq]; drawAd(); });
+      };
+      if (kind === 'tugas') {
+        $('#lm-ad', m).onchange = e => { $('#lm-ad-o', m).classList.toggle('hidden', !e.target.checked); if (e.target.checked) drawAd(); };
+        $('#lm-qs', m).addEventListener('change', drawAd); if (it.adaptif) drawAd();
+      }
       let imgs = (it.images || []).slice();
       const drawImgs = async () => {
         const box = $('#lm-imgs', m); if (!box) return;
@@ -6152,6 +6332,8 @@ B. VII B</pre></div></div></div>
           const dv = $('#lm-due', m).value; it.due = dv ? new Date(dv).toISOString() : '';
           it.duration = Math.max(0, +$('#lm-dur', m).value || 0); it.attempts = +$('#lm-att', m).value; it.reveal = $('#lm-rev', m).value;
           it.showScore = $('#lm-score', m).checked; it.shuffle = $('#lm-shuf', m).checked; it.lockAfterDue = $('#lm-lock', m).checked; it.maxViol = +$('#lm-viol', m).value;
+          if ($('#lm-ad', m).checked) { const q0 = S.qset(it.qsetId), okN = q0 ? q0.questions.filter(q => AD_AUTO.includes(q.type)).length : 0; if (okN < 3) return toast('Latihan adaptif butuh minimal 3 soal yang dinilai otomatis (PG, benar-salah, isian, dll).', 'bad');
+            const lvl = {}; Object.keys(adLvl).forEach(k => { if (q0.questions.some(q => q.id === k)) lvl[k] = adLvl[k]; }); it.adaptif = { n: Math.max(3, Math.min(50, +$('#lm-adn', m).value || 10)), lvl }; } else delete it.adaptif;
         }
         it.updated = Date.now(); if (!it.created) it.created = Date.now();
         const i = s.lmsItems.findIndex(x => x.id === it.id); if (i >= 0) s.lmsItems[i] = it; else s.lmsItems.push(it);
@@ -6181,7 +6363,8 @@ B. VII B</pre></div></div></div>
             const a = await S.api('lms/jawaban?item=' + encodeURIComponent(it.id) + '&student=' + encodeURIComponent(b.dataset.ans) + '&attempt=' + b.dataset.att);
             const det = {}; ((a.result && a.result.detail) || []).forEach(x => { det[x.id] = x; });
             const sm = modal(`<h2>Jawaban ${esc(b.dataset.n)} · percobaan ${b.dataset.att}</h2><p class="small">Nilai <b>${a.score === null ? '–' : fmt(a.score, 1)}</b> · dikumpulkan ${esc(tglJam(a.at))}</p>
-              ${qs.questions.map((q, i) => { const x = det[q.id] || {}; return `<div class="card" style="margin-bottom:8px"><div class="small muted">No. ${i + 1} · ${esc(x.status || '')} · ${fmt(x.got || 0, 1)}/${fmt(x.pts || 0, 1)}</div><div>${QT.rich(q.text, q)}</div><div style="margin-top:6px"><b>Jawaban:</b> ${QT.answerHTML(q, (a.answers || {})[q.id])}</div><div class="small muted"><b>Kunci:</b> ${esc(QT.keyText(q))}</div></div>`; }).join('')}
+              ${a.result && a.result.adaptif ? `<p class="small">🧠 Latihan adaptif · tingkat akhir <b>${esc(a.result.adaptif.tingkat)}</b> · ${((a.result.detail) || []).filter(x => x.status === 'benar').length} dari ${((a.result.detail) || []).length} soal benar</p>` : ''}
+              ${(it.adaptif && a.result ? (a.result.detail || []).map(x => qs.questions.find(q => q.id === x.id)).filter(Boolean) : qs.questions).map((q, i) => { const x = det[q.id] || {}; return `<div class="card" style="margin-bottom:8px"><div class="small muted">No. ${i + 1} · ${esc(x.status || '')} · ${fmt(x.got || 0, 1)}/${fmt(x.pts || 0, 1)}</div><div>${QT.rich(q.text, q)}</div><div style="margin-top:6px"><b>Jawaban:</b> ${QT.answerHTML(q, (a.answers || {})[q.id])}</div><div class="small muted"><b>Kunci:</b> ${esc(QT.keyText(q))}</div></div>`; }).join('')}
               <div class="foot"><button class="btn" data-close>Tutup</button></div>`, { wide: true });
             fillPhotos(sm);
           } catch (e) { toast(e.message, 'bad'); }
@@ -6384,7 +6567,7 @@ B. VII B</pre></div></div></div>
     setTitle('👑 Panel Pemilik', 'Kelola sekolah pelanggan, pembayaran, harga, dan rekening');
     renderCtx(false);
     const out = {
-      html: `<div class="tabs"><button class="${tab === 'sekolah' ? 'on' : ''}" data-act="tab" data-t="sekolah">🏫 Sekolah</button><button class="${tab === 'bayar' ? 'on' : ''}" data-act="tab" data-t="bayar">💸 Pembayaran <span id="pend-badge"></span></button><button class="${tab === 'statistik' ? 'on' : ''}" data-act="tab" data-t="statistik">📊 Statistik</button><button class="${tab === 'atur' ? 'on' : ''}" data-act="tab" data-t="atur">⚙️ Harga & Rekening</button></div><div id="owner" class="muted">Memuat…</div>`,
+      html: `<div class="tabs"><button class="${tab === 'sekolah' ? 'on' : ''}" data-act="tab" data-t="sekolah">🏫 Sekolah</button><button class="${tab === 'bayar' ? 'on' : ''}" data-act="tab" data-t="bayar">💸 Pembayaran <span id="pend-badge"></span></button><button class="${tab === 'statistik' ? 'on' : ''}" data-act="tab" data-t="statistik">📊 Statistik</button><button class="${tab === 'komunitas' ? 'on' : ''}" data-act="tab" data-t="komunitas">🌐 Komunitas</button><button class="${tab === 'atur' ? 'on' : ''}" data-act="tab" data-t="atur">⚙️ Harga & Rekening</button></div><div id="owner" class="muted">Memuat…</div>`,
       async mount(v) {
         let d;
         try { d = await S.api('owner/overview'); } catch (e) { $('#owner', v).innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
@@ -6412,6 +6595,8 @@ B. VII B</pre></div></div></div>
           $('#t-q', box).oninput = e => { const f = e.target.value.toLowerCase(); $$('#t-table tbody tr', box).forEach(tr => { tr.style.display = !f || tr.dataset.q.includes(f) ? '' : 'none'; }); };
         } else if (tab === 'statistik') {
           drawStatistik(box);
+        } else if (tab === 'komunitas') {
+          drawOwnerKom(box);
         } else if (tab === 'bayar') {
           const r = await S.api('owner/payments?status=' + (out.all ? 'all' : 'pending'));
           box.innerHTML = `<div class="card"><div class="card-head"><h3>${out.all ? 'Semua Pembayaran' : 'Menunggu Verifikasi'}</h3><button class="btn ghost sm" data-act="toggle-all">${out.all ? 'Tampilkan yang menunggu saja' : 'Tampilkan semua'}</button></div>

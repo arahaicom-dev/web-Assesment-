@@ -11,7 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-define('APP_VERSION', '5.40.0');
+define('APP_VERSION', '5.41.0');
 define('CONFIG_FILE', __DIR__ . '/config.php');
 define('SESSION_DAYS', 30);
 require __DIR__ . '/lib.php';
@@ -22,6 +22,7 @@ require __DIR__ . '/ai.php';
 require __DIR__ . '/sertifikat.php';
 require __DIR__ . '/sekolah.php';
 require __DIR__ . '/statistik.php';
+require __DIR__ . '/komunitas.php';
 
 $CFG = null;
 if (is_file(CONFIG_FILE)) { $CFG = include CONFIG_FILE; if (!is_array($CFG)) $CFG = null; }
@@ -83,6 +84,7 @@ try {
   cert_route($route, $seg, $method, $body);
   grup_route($route, $seg, $method, $body);
   stat_route($route, $seg, $method, $body);
+  kom_route($route, $seg, $method, $body);
 
   /* ---------- pemasangan pertama: akun pemilik platform ---------- */
   if ($route === 'setup' && $method === 'POST') {

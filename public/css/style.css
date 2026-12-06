@@ -1313,7 +1313,7 @@ body.awas-on .pwa-bar, body.awas-on .pwa-install { display: none !important; }
 .wr-go-n { font-size: 7rem; font-weight: 900; color: var(--primary); animation: wrPop .9s ease; }
 @keyframes wrPop { from { transform: scale(2); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); } }
 
-/* ===== v5.40.0: ikon menu garis berwarna, tombol tautan rapi ===== */
+/* ===== v5.41.0: ikon menu garis berwarna, tombol tautan rapi ===== */
 .svi { width: 18px; height: 18px; display: block; flex: none; }
 .nav a .ic, .nav a.active .ic { width: 32px; height: 32px; border-radius: 10px; background: hsl(var(--ih, 215) 85% 62% / .15); color: hsl(var(--ih, 215) 80% 68%); box-shadow: inset 0 0 0 1px hsl(var(--ih, 215) 80% 65% / .18); transition: transform .18s, background .18s; }
 [data-mode="light"] .nav a .ic { background: hsl(var(--ih, 215) 85% 55% / .12); color: hsl(var(--ih, 215) 70% 42%); }
@@ -2155,3 +2155,50 @@ input.ai-filled { outline: 2px solid #8b5cf6; }
 .pa-secs label, .pa-mods label { display: flex; gap: 8px; align-items: flex-start; }
 .ar-list { grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
 @media (max-width: 560px) { .ar-item { flex-wrap: wrap; } .ar-item > div { flex: 1 1 calc(100% - 52px) !important; } .ar-item .btn.soft { margin-left: 48px; } }
+
+/* ---------- Latihan adaptif — editor guru (v5.41) ---------- */
+.lm-ad { margin-top: 10px; padding: 12px 14px; border-radius: 14px; border: 1px dashed color-mix(in srgb, #8b5cf6 55%, var(--border)); background: color-mix(in srgb, #8b5cf6 7%, var(--surface)); }
+.lm-ad-h { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.lm-ad-h input { margin-top: 4px; } .lm-ad-h small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.35; margin-top: 2px; }
+#lm-ad-o { margin-top: 10px; }
+.lm-ad-lv summary { cursor: pointer; font-weight: 700; font-size: .88rem; }
+.lm-ad-rows { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-height: 320px; overflow: auto; }
+.lm-ad-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.lm-ad-n { width: 24px; text-align: center; font-weight: 800; color: var(--muted); flex: none; }
+.lm-ad-t { flex: 1; min-width: 0; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-ad-seg { margin: 0; flex: none; padding: 2px; }
+.lm-ad-seg button { font-size: .74rem; padding: 4px 8px; }
+@media (max-width: 640px) { .lm-ad-row { flex-wrap: wrap; } .lm-ad-t { flex-basis: calc(100% - 40px); white-space: normal; } }
+
+/* ---------- Bank soal komunitas (v5.41) ---------- */
+.kom-hero { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: linear-gradient(120deg, color-mix(in srgb, #0ea5e9 14%, var(--surface)), color-mix(in srgb, var(--primary) 10%, var(--surface))); }
+.kom-hero-t { flex: 1; min-width: 240px; } .kom-hero-t h3 { margin: 0; }
+.kom-tools { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+.kom-tools input { flex: 1 1 260px; } .kom-tools select { flex: 0 1 210px; }
+.kom-jjs { margin-bottom: 0 !important; flex-wrap: wrap; }
+.kom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.kom-card { border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); cursor: pointer; transition: transform .15s, box-shadow .15s; display: flex; flex-direction: column; }
+.kom-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,.18); }
+.kom-cover { position: relative; height: 108px; display: grid; place-items: center; background: linear-gradient(135deg, hsl(var(--ch) 70% 58%), hsl(calc(var(--ch) + 40) 75% 48%)); flex: none; }
+.kom-cover.sm { width: 52px; height: 52px; border-radius: 14px; } .kom-cover.sm .kom-em { font-size: 1.6rem; }
+.kom-cover.big { width: 170px; height: 170px; border-radius: 22px; } .kom-cover.big .kom-em { font-size: 4.2rem; }
+.kom-em { font-size: 3rem; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); }
+.kom-n, .kom-jj { position: absolute; bottom: 8px; font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: rgba(0,0,0,.38); color: #fff; }
+.kom-n { right: 8px; } .kom-cover .kom-jj { left: 8px; }
+.kom-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.kom-title { font-size: 1rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kom-mp { font-size: .8rem; color: var(--primary); font-weight: 700; }
+.kom-by { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kom-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 8px; font-size: .8rem; color: var(--muted); }
+.kom-ty { flex: 1; display: flex; gap: 2px; }
+.kom-det { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.kom-desc { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; white-space: pre-line; }
+.kom-det-grid { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; margin-top: 16px; }
+@media (max-width: 960px) { .kom-det-grid { grid-template-columns: 1fr; } .kom-cover.big { width: 100%; height: 130px; } }
+.kom-tips { padding-left: 18px; margin: 0; } .kom-tips li { margin-bottom: 6px; }
+.kom-mini { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 12px; text-decoration: none; color: inherit; }
+.kom-mini:hover { background: var(--surface-2); } .kom-mini .kom-em { font-size: 1.6rem; } .kom-mini small { display: block; color: var(--muted); }
+.kom-mine { display: flex; flex-direction: column; gap: 8px; }
+.kom-mrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 8px; flex-wrap: wrap; }
+.kom-why { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.ks-ok { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #f59e0b 10%, var(--surface)); border: 1px solid color-mix(in srgb, #f59e0b 40%, var(--border)); font-size: .86rem; }

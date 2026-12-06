@@ -136,6 +136,20 @@ Soal bisa diunggah dari PDF **atau dibuat langsung** di Bank Soal → **＋ Tamb
 - Kode sumber di folder `android/`. Membangun ulang: siapkan Android SDK, salin kunci ke `android/keystore/` (`asesmen-release.jks` + `keystore.properties`, **tidak** disimpan di GitHub), naikkan `appVersionCode` di `android/gradle.properties`, lalu `cd android && ./gradlew assembleRelease`. Alamat website bisa diubah di `appUrl`.
 - **Simpan baik-baik file kunci (keystore)**: pembaruan APK harus ditandatangani kunci yang sama, kalau tidak HP menolak memperbarui aplikasi.
 
+## Bank Soal Komunitas & Latihan Adaptif (v5.41)
+
+**Bank Soal Komunitas** (menu Soal → 🌐 Bank Soal Komunitas, mode server)
+- Guru membagikan paket soal (min. 3 soal yang dinilai otomatis) beserta mapel, fase/kelas, topik, dan deskripsi. Nama boleh disamarkan ("Guru Indonesia"). Wajib mencentang pernyataan bahwa soal adalah karya sendiri/boleh dibagikan.
+- Guru lain dapat mencari (judul, topik, penyusun, sekolah), menyaring per mapel & jenjang (SD/SMP/SMA), mengurutkan (terbaru, terpopuler, disukai), mempratinjau seluruh soal, lalu **mengambil salinan** ke Perpustakaan Soal → folder "Dari Komunitas". Salinan bebas diubah; paket asli tidak berubah.
+- Suka, jumlah diambil, dan laporan (paket otomatis disembunyikan bila dilaporkan oleh 3 sekolah berbeda). Tab "Dibagikan Saya" untuk memperbarui atau menarik paket.
+- Panel Pemilik → tab 🌐 Komunitas untuk moderasi (sembunyikan, tampilkan, hapus).
+- Tabel baru `community_sets` dan `community_marks` dibuat otomatis; tidak ada data lama yang diubah.
+
+**Latihan Adaptif** (Kelas Online → Tugas → centang "🧠 Latihan adaptif")
+- Soal muncul satu per satu; jawaban benar → soal berikutnya lebih sulit, salah → lebih mudah. Murid langsung melihat benar/salah dan kuncinya.
+- Tingkat kesulitan soal: diatur guru (Mudah/Sedang/Sulit), atau otomatis dari data jawaban murid sebelumnya, atau dari urutan soal.
+- Nilai = 60% ketepatan + 40% tingkat kesulitan yang dicapai; tingkat akhir Dasar / Cakap / Mahir. Nilai masuk ke rekap dan remedial otomatis seperti tugas biasa.
+
 ## Arsip Semester, Naik Kelas & Perangkat Ajar Lengkap (v5.40)
 
 - **🗄️ Arsip & Naik Kelas** (menu Nilai & Rapor, khusus admin):
